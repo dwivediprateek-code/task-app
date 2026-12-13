@@ -16,4 +16,10 @@ export const messages = {
   somethingWrong: "Something went wrong. Try again.",
   tooLongNote: (remove: number) =>
     `Shorten the note by ${remove} ${remove === 1 ? "character" : "characters"}.`,
+  wordsMissing: "Write the first step.",
+  wordsTooLong: (remove: number) =>
+    `Shorten the first step by ${remove} ${remove === 1 ? "character" : "characters"}.`,
+  placeMissing: "Choose a place.",
+  noteOriginalTooLong: "The note is too long to keep the original words.",
+  useOriginalWords: "Use the original words",
 } as const;
