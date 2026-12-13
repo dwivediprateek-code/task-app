@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
+import { useNote } from "../../data/use-note.ts";
+import { useUnsorted } from "../../data/use-unsorted.ts";
 import { Button } from "../../ui/button.tsx";
-import { Note } from "./note.tsx";
+import { Note } from "../../ui/note.tsx";
 import type { TasksProps } from "./types.ts";
-import { useUnsorted } from "./use-unsorted.ts";
 import "./tasks.css";
 
 /** Says "Saving" only when the save takes over a second (AC-001.5). */
@@ -20,6 +21,33 @@ function Saving({ since }: { since: Date }) {
   }, [since]);
 
   return slow ? <span className="thought-state">Saving</span> : null;
+}
+
+function SavedThought({
+  accountId,
+  thought,
+}: {
+  accountId: string;
+  thought: { id: string; words: string; hasNote: boolean };
+}) {
+  const [wanted, setWanted] = useState(false);
+  const note = useNote(accountId, thought.id, wanted);
+
+  return (
+    <li className="thought">
+      <span className="thought-words">{thought.words}</span>
+      {thought.hasNote ? (
+        <Note
+          open={wanted}
+          onOpen={() => setWanted(true)}
+          isPending={note.isPending}
+          isError={note.isError}
+          {...(note.data ? { note: note.data.note } : {})}
+          onRetry={() => void note.refetch()}
+        />
+      ) : null}
+    </li>
+  );
 }
 
 export function Unsorted({ accountId, unsaved }: TasksProps) {
@@ -63,10 +91,7 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
           </li>
         ))}
         {saved.map((thought) => (
-          <li className="thought" key={thought.id}>
-            <span className="thought-words">{thought.words}</span>
-            {thought.hasNote ? <Note accountId={accountId} id={thought.id} /> : null}
-          </li>
+          <SavedThought accountId={accountId} thought={thought} key={thought.id} />
         ))}
       </ul>
 

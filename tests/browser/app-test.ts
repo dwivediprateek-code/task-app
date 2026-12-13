@@ -14,7 +14,9 @@ export const test = base.extend<Helpers & { watch: undefined }>({
     await provide(async (control) => {
       if (hasTouch) return control.tap();
       await control.focus();
-      await page.keyboard.press("Enter");
+      // A checkbox or radio button is switched with Space, not Enter, on a keyboard.
+      const type = await control.getAttribute("type");
+      await page.keyboard.press(type === "checkbox" || type === "radio" ? "Space" : "Enter");
     });
   },
 

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { messages } from "../../shared/messages.ts";
-import { queryClient } from "../data/query-client.ts";
+import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
@@ -49,8 +49,7 @@ export function App() {
     forgetPageAccount();
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
-    queryClient.removeQueries({ queryKey: ["tasks"] });
-    queryClient.removeQueries({ queryKey: ["thought"] });
+    forgetAccountLists();
   }
 
   if (state.kind === "checking") {
@@ -79,8 +78,7 @@ export function App() {
         onContinue={() => {
           // Continue opens the account the browser now has, and drops the first account's queue.
           unsaved.discard();
-          queryClient.removeQueries({ queryKey: ["tasks"] });
-          queryClient.removeQueries({ queryKey: ["thought"] });
+          forgetAccountLists();
           becomeAccount(state.account);
           void queryClient.invalidateQueries({ queryKey: ["session"] });
         }}

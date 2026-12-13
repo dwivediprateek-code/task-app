@@ -3,9 +3,9 @@ import { Link, useLocation } from "react-router";
 import type { Account } from "../data/session.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
+import { useUnsorted } from "../data/use-unsorted.ts";
 import { ThoughtBox } from "../features/tasks/thought-box.tsx";
 import { UnsavedStrip } from "../features/tasks/unsaved-strip.tsx";
-import { useUnsorted } from "../features/tasks/use-unsorted.ts";
 import { ShortcutDialog } from "./shortcut-dialog.tsx";
 import { useShortcutKeys } from "./shortcuts.ts";
 

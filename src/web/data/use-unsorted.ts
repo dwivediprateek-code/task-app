@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { listUnsorted } from "../../data/tasks.ts";
+import { listUnsorted } from "./tasks.ts";
 
 /** AC-001.5: the newest received first, straight from the server. */
 export function useUnsorted(accountId: string) {

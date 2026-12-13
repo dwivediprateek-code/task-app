@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
 import "../ui/tokens.css";
 import { queryClient } from "../data/query-client.ts";
 import { App } from "./app.tsx";
@@ -9,12 +9,13 @@ import { App } from "./app.tsx";
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 
+// AC-002.4: a router makes it possible to ask before Back and menu links leave a changed card.
+const router = createBrowserRouter([{ path: "*", element: <App /> }]);
+
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
 );
