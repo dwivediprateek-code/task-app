@@ -1,17 +1,5 @@
-import type { Page } from "@playwright/test";
 import { expect, test } from "./app-test.ts";
-
-function aFreshEmail(): string {
-  return `${globalThis.crypto.randomUUID()}@example.com`;
-}
-
-async function signUpByHand(page: Page, email: string, password: string) {
-  await page.goto("/sign-up");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
-}
+import { aFreshEmail, signUpByHand } from "./setup.ts";
 
 test("AC-001.1 someone can create an account and land on Unsorted", async ({
   page,

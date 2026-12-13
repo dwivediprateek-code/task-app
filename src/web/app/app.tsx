@@ -4,8 +4,11 @@ import { messages } from "../../shared/messages.ts";
 import { useSession } from "../data/session.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
 import { SignUp } from "../features/accounts/sign-up.tsx";
+import { Unsorted } from "../features/tasks/unsorted.tsx";
 import { Button } from "../ui/button.tsx";
+import { AppLayout } from "./app-layout.tsx";
 import { OtherAccount } from "./other-account.tsx";
+import { unsaved } from "./unsaved.ts";
 import "./app.css";
 
 function Waiting({ children }: { children: ReactNode }) {
@@ -45,20 +48,6 @@ export function App() {
   if (state.kind === "other-account") return <OtherAccount account={state.account} />;
 
   const signedIn = state.kind === "signed-in";
-  // Signed out at any screen, the sign-in form shows there, so no "return to" address is needed.
-  const appScreen = (screen: ReactNode) =>
-    signedIn ? (
-      <div className="app">
-        <header className="app-top">
-          <span className="app-name">Task app</span>
-        </header>
-        <main className="app-main">{screen}</main>
-      </div>
-    ) : (
-      <AuthPage>
-        <SignIn />
-      </AuthPage>
-    );
 
   return (
     <Routes>
@@ -89,12 +78,17 @@ export function App() {
       />
       <Route
         path="/unsorted"
-        element={appScreen(
-          <section className="unsorted">
-            <h1>Unsorted</h1>
-            <p role="status">No thoughts yet.</p>
-          </section>,
-        )}
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Unsorted accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            <AuthPage>
+              <SignIn />
+            </AuthPage>
+          )
+        }
       />
       <Route path="*" element={<Navigate to="/unsorted" replace />} />
     </Routes>

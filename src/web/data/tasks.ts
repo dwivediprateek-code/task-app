@@ -1,0 +1,37 @@
+import { z } from "zod";
+import { request } from "./request.ts";
+import { pageAccountNow } from "./session.ts";
+
+export const thoughtItem = z.object({ id: z.string(), words: z.string(), hasNote: z.boolean() });
+export type ThoughtItem = z.infer<typeof thoughtItem>;
+
+const thoughtList = z.array(thoughtItem);
+const thoughtDetail = z.object({ id: z.string(), words: z.string(), note: z.string() });
+export type ThoughtDetail = z.infer<typeof thoughtDetail>;
+
+function accountHeader(): string | null {
+  return pageAccountNow()?.id ?? null;
+}
+
+export function listUnsorted(signal?: AbortSignal) {
+  return request("/api/tasks?state=unsorted", thoughtList, {
+    account: accountHeader(),
+    ...(signal ? { signal } : {}),
+  });
+}
+
+/** AC-001.5 and AC-001.7: the ID is made here, so trying again can't make a second task. */
+export function catchThought(thought: { id: string; words: string; note: string }) {
+  return request("/api/tasks", thoughtItem, {
+    method: "POST",
+    body: thought,
+    account: accountHeader(),
+  });
+}
+
+export function getThought(id: string, signal?: AbortSignal) {
+  return request(`/api/tasks/${encodeURIComponent(id)}`, thoughtDetail, {
+    account: accountHeader(),
+    ...(signal ? { signal } : {}),
+  });
+}

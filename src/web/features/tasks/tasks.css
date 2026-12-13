@@ -1,0 +1,180 @@
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.thought-box {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.thought-input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0.6rem 0.65rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  /* At least 16 pixels, so iPhones don't zoom when it is focused. */
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.35;
+  resize: vertical;
+}
+
+.thought-box .button {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.thought-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.thought-hint-touch {
+  display: block;
+}
+
+.thought-hint-keyboard {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .thought-hint-touch {
+    display: none;
+  }
+
+  .thought-hint-keyboard {
+    display: block;
+  }
+}
+
+.thought-problem {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border: 2px solid #a3271c;
+  border-radius: 6px;
+  color: #a3271c;
+  font-weight: 700;
+}
+
+.unsaved-strip {
+  grid-column: 1 / -1;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--coral);
+}
+
+.unsaved-count {
+  margin: 0 0 0.35rem;
+  font-weight: 700;
+}
+
+.unsaved-strip ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.unsaved-strip li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+.unsaved-words {
+  overflow-wrap: anywhere;
+}
+
+.unsaved-state {
+  font-weight: 700;
+}
+
+.unsorted h1 {
+  margin: 0.5rem 0 1rem;
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  letter-spacing: -0.02em;
+}
+
+.thoughts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.thought {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #d8dde3;
+}
+
+.thought-words {
+  overflow-wrap: anywhere;
+}
+
+.thought-state {
+  flex: none;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.thought-note {
+  flex: none;
+}
+
+.thought-note summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 0.5rem;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.thought-note-words {
+  margin: 0.5rem 0 0;
+  max-width: 40ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.thoughts-empty,
+.thoughts-problem {
+  margin: 1rem 0 0;
+}
+
+.thoughts-problem {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 2px solid #a3271c;
+  border-radius: 6px;
+}
+
+.thoughts-problem p {
+  margin: 0;
+}

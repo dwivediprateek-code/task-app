@@ -5,17 +5,24 @@
 }
 
 .app-top {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-height: 3.5rem;
-  padding: 0 1rem;
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
   border-bottom: 2px solid var(--ink);
 }
 
-.app-name {
-  font-weight: 800;
-  letter-spacing: -0.02em;
+.app-menu a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 0.5rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.app-menu a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .app-main {
@@ -43,14 +50,17 @@
   text-align: center;
 }
 
-.unsorted h1 {
-  margin: 0.5rem 0 1rem;
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
-  letter-spacing: -0.02em;
-}
-
 @media (min-width: 720px) {
-  .app-top,
+  .app-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    padding-inline: 2rem;
+  }
+
+  .app-menu {
+    grid-column: 2;
+  }
+
   .app-main {
     padding-inline: 2rem;
   }

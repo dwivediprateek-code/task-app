@@ -1,0 +1,43 @@
+import { type ReactNode, useEffect } from "react";
+import { Link, useLocation } from "react-router";
+import type { Account } from "../data/session.ts";
+import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
+import { ThoughtBox } from "../features/tasks/thought-box.tsx";
+import { UnsavedStrip } from "../features/tasks/unsaved-strip.tsx";
+import { useUnsorted } from "../features/tasks/use-unsorted.ts";
+import { unsaved } from "./unsaved.ts";
+
+/** The box, the menu and the Not saved strip are on every signed-in screen (R-003). */
+export function AppLayout({ account, children }: { account: Account; children: ReactNode }) {
+  const at = useLocation();
+  const queue = useUnsavedThoughts(unsaved);
+  const list = useUnsorted(account.id);
+
+  useEffect(() => {
+    unsaved.belongTo(account.id);
+  }, [account.id]);
+
+  // A thought the list already holds came from this queue, so it isn't shown twice.
+  useEffect(() => {
+    if (list.data) unsaved.dropSaved(list.data.map((thought) => thought.id));
+  }, [list.data]);
+
+  const queued = new Set(queue.queue.map((thought) => thought.id));
+  const saved = (list.data ?? []).filter((thought) => !queued.has(thought.id)).length;
+  const count = saved + queue.waiting;
+
+  return (
+    <div className="app">
+      <header className="app-top">
+        <ThoughtBox unsaved={unsaved} />
+        <nav className="app-menu" aria-label="Main">
+          <Link to="/unsorted" aria-current={at.pathname === "/unsorted" ? "page" : undefined}>
+            Unsorted ({count})
+          </Link>
+        </nav>
+        <UnsavedStrip unsaved={unsaved} />
+      </header>
+      <main className="app-main">{children}</main>
+    </div>
+  );
+}
