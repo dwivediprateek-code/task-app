@@ -688,3 +688,21 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" to the draft and its seven choices.
 - **Date:** 2026-12-13
 - **Affects:** feature 004, R-005 to R-008
+
+## D-073 · Architecture · Cheap
+
+- **Question:** How is feature 004 built?
+- **Answer:** As in its `plan.md` and `design.md`. The main choices: stuck is worked out and never stored, a project in Later hides its tasks without changing them, changes take turns within an account, the server says when a choice is needed, and words typed for a next step are kept in memory per project. Two bugs found while testing are fixed first: a lost letter on the sort card, and focus that jumps back to a task that was closed.
+- **Decided by:** Agent default, agreed by the owner in D-074
+- **Why:** The database change, its undo and the lock were tried on this computer on 2026-12-13, and both bugs were reproduced. No new packages, and no one-way doors.
+- **Date:** 2026-12-13
+- **Affects:** feature 004, architecture, every later change to a task
+
+## D-074 · Scope · Cheap
+
+- **Question:** Is the plan for feature 004 agreed?
+- **Answer:** Yes, as in D-073, and the build may start.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "next" to the approach and its risks. There are no one-way doors.
+- **Date:** 2026-12-13
+- **Affects:** feature 004, plan and design

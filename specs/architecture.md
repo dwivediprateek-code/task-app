@@ -22,7 +22,7 @@ One server program sends the screens and answers their requests. There are no ot
 |---|---|---|
 | `src/shared` | Message shapes, and pure rules such as order, due words, stuck and reset weeks | Nothing else of ours |
 | `src/server/db` | Connections, roles, table types | `shared` |
-| `src/server/features/<area>` | One area each: accounts, tasks, places, projects, resets | `shared`, `server/db` |
+| `src/server/features/<area>` | One area each: accounts, tasks, places, projects, resets. `project-changes` holds requests that touch projects and tasks together | `shared`, `server/db`. `tasks` may call `places` and `projects`, and `project-changes` may call `projects` and `tasks`, never the other way round |
 | `src/server/config.ts`, `main.ts` | Reads the settings, starts the server | Anything in `server` |
 | `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
 | `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
@@ -89,6 +89,7 @@ Tests use throwaway databases named `test_…` and refuse to run against any oth
 - A new record carries an ID made on the device, so sending it twice creates one.
 - An edit sends only the fields that changed.
 - A change of state is one request with everything that goes with it, saved together or not at all.
+- Changes to existing tasks and projects take turns within an account, through one database lock (from feature 004). Other accounts never wait.
 - A change of state also carries its own ID. A repeat isn't done twice, and undo is refused if something else has changed the task since.
 
 ## Moving it later (N-005)
