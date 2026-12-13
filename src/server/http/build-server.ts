@@ -58,9 +58,15 @@ export async function buildServer({
     }
   });
 
-  // Every answer that can hold a person's data is fresh from the server.
+  // Every answer that can hold a person's data is fresh from the server, and a screen is never stale.
   server.addHook("onSend", async (request, reply) => {
-    if (request.url.startsWith("/api")) reply.header("cache-control", "no-store");
+    if (request.url.startsWith("/api")) {
+      reply.header("cache-control", "no-store");
+      return;
+    }
+    if (String(reply.getHeader("content-type") ?? "").startsWith("text/html")) {
+      reply.header("cache-control", "no-cache");
+    }
   });
 
   await server.register(helmet, {

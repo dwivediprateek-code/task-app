@@ -47,7 +47,7 @@ Each task is one small commit that leaves the check green. Write the test first.
 - [x] 12. **Account changed in another tab** (AC-001.12, and Back in AC-001.2). `src/web/app/other-account.tsx`.
 - [x] 13. **Keeping up with the other device** (AC-001.8). The query settings in `src/web/app/main.tsx`, and the "may be out of date" line in `src/web/features/tasks/`.
 - [x] 14. **Shortcuts and their switch** (AC-001.9). `src/web/app/shortcuts.ts`, the shortcut list as a dialog and in Settings.
-- [ ] 15. **Everything together** (AC-001.5, AC-001.9). `tests/browser/whole-journey.spec.ts` by touch, keyboard and mouse, with 2,000 thoughts. Update `CHANGELOG.md`.
+- [x] 15. **Everything together** (AC-001.5, AC-001.9). `tests/browser/whole-journey.spec.ts` by touch, keyboard and mouse, with 2,000 thoughts. Update `CHANGELOG.md`.
 
 ## Test strategy
 

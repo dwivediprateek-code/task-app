@@ -29,6 +29,17 @@ export function AppLayout({ account, children }: { account: Account; children: R
     if (list.data) unsaved.dropSaved(list.data.map((thought) => thought.id));
   }, [list.data]);
 
+  // AC-001.7: closing or reloading with something unsaved asks first, where the browser allows it.
+  useEffect(() => {
+    function askFirst(event: BeforeUnloadEvent) {
+      if (queue.waiting === 0 && queue.draft === "") return;
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    window.addEventListener("beforeunload", askFirst);
+    return () => window.removeEventListener("beforeunload", askFirst);
+  }, [queue.waiting, queue.draft]);
+
   const queued = new Set(queue.queue.map((thought) => thought.id));
   const saved = (list.data ?? []).filter((thought) => !queued.has(thought.id)).length;
   const count = saved + queue.waiting;

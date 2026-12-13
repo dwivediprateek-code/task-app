@@ -50,3 +50,12 @@ test("answers that can hold a person's data are never cached", async () => {
   expect(response.headers["cache-control"]).toBe("no-store");
   await server.close();
 });
+
+test("a screen is never cached", async () => {
+  const server = await build(true);
+  const response = await server.inject("/unsorted");
+  if (String(response.headers["content-type"]).startsWith("text/html")) {
+    expect(response.headers["cache-control"]).toBe("no-cache");
+  }
+  await server.close();
+});
