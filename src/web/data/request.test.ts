@@ -7,6 +7,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+test("a failed answer keeps the question's counts", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ code: "choose", counts: { tasks: 3, done: 1 } }), {
+          status: 409,
+          headers: { "content-type": "application/json" },
+        }),
+    ),
+  );
+
+  const answer = await request("/api/projects/1/move", null, { method: "POST" });
+  expect(answer).toEqual({
+    ok: false,
+    status: 409,
+    code: "choose",
+    counts: { tasks: 3, done: 1 },
+  });
+});
+
 test("AC-001.7 no answer in 10 seconds is a failure, not a wait forever", async () => {
   const controller = new AbortController();
   const timeout = vi.spyOn(AbortSignal, "timeout");

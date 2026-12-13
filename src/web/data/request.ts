@@ -4,12 +4,20 @@ import { queryClient } from "./query-client.ts";
 const errorAnswer = z.object({
   code: z.string(),
   fields: z.record(z.string(), z.string()).optional(),
+  /** AC-004.8 and AC-004.10: a question always counts what is really there. */
+  counts: z.object({ tasks: z.number(), done: z.number() }).optional(),
 });
 
 export type Answer<T> =
   | { ok: true; data: T }
   | { ok: false; status: 0; code: "unreachable" }
-  | { ok: false; status: number; code: string; fields?: Record<string, string> };
+  | {
+      ok: false;
+      status: number;
+      code: string;
+      fields?: Record<string, string>;
+      counts?: { tasks: number; done: number };
+    };
 
 type Options = {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
@@ -58,11 +66,13 @@ export async function request<T>(
   if (!response.ok) {
     let code = "error";
     let fields: Record<string, string> | undefined;
+    let counts: { tasks: number; done: number } | undefined;
     try {
       const parsed = errorAnswer.safeParse(await response.json());
       if (parsed.success) {
         code = parsed.data.code;
         fields = parsed.data.fields;
+        counts = parsed.data.counts;
       }
     } catch {
       // An answer that isn't ours is still just a failure to the screen.
@@ -80,6 +90,7 @@ export async function request<T>(
       status: response.status,
       code,
       ...(fields ? { fields } : {}),
+      ...(counts ? { counts } : {}),
     };
   }
 

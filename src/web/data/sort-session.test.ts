@@ -45,6 +45,8 @@ function sessionOf({ sort, move, undoSort }: { sort?: Sort; move?: Move; undoSor
       words: input.words,
       placeId: input.placeId ?? "computer",
       readySince: "2026-12-13T09:00:00.000Z",
+      projectId: null,
+      projectName: null,
     },
   });
   const sortMock = vi.fn<Sort>(async (input) => saved(input));
@@ -138,6 +140,8 @@ describe("AC-002.1 the card and the quickest path", () => {
         words: "Only once",
         placeId: "computer",
         readySince: "2026-12-13T09:00:00.000Z",
+        projectId: null,
+        projectName: null,
       },
     });
     await session.file();
@@ -155,6 +159,8 @@ describe("AC-002.1 the card and the quickest path", () => {
           words: input.words,
           placeId: input.placeId as string,
           readySince: "now",
+          projectId: null,
+          projectName: null,
         },
       }));
     const { session } = sessionOf({ sort });
@@ -212,6 +218,8 @@ describe("AC-002.2 and AC-002.3 what is missing or too long", () => {
           words: input.words,
           placeId: input.placeId as string,
           readySince: "now",
+          projectId: null,
+          projectName: null,
         },
       }));
     const { session } = sessionOf({ sort });
@@ -386,6 +394,8 @@ describe("AC-002.5 and AC-002.6 undo", () => {
         words: "Closed while saving",
         placeId: "computer",
         readySince: "2026-12-13T09:00:00.000Z",
+        projectId: null,
+        projectName: null,
       },
     });
     await filed;

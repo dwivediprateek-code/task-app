@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { uuidv7 } from "uuidv7";
 import { compareReady } from "../../shared/ready.ts";
 import { queryClient } from "./query-client.ts";
+import { refreshAfterChange } from "./refresh.ts";
 import { pageAccountNow } from "./session.ts";
 import {
   createSortSession,
@@ -81,6 +82,7 @@ const session = createSortSession({
             return [...list, readyTask].sort(compareReady);
           });
         }
+        void refreshAfterChange(queryClient, accountId);
       } else if (outcome.kind === "already_sorted" || outcome.kind === "not_found") {
         // The server proved it is no longer a loose end, so the list and its count drop it now.
         void queryClient.cancelQueries({ queryKey: looseKey });
@@ -104,9 +106,7 @@ const session = createSortSession({
         list ? list.filter((task) => task.id !== input.id) : list,
       );
       // The loose end's old position comes back with the fresh list, by its caught moment.
-      void queryClient.invalidateQueries({ queryKey: looseKey });
-      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
-      void queryClient.invalidateQueries({ queryKey: ["task", accountId] });
+      void refreshAfterChange(queryClient, accountId);
     }
     return outcome;
   },
@@ -133,11 +133,7 @@ const session = createSortSession({
     } else outcome = { kind: "failed" };
     if (outcome.kind === "saved") {
       const accountId = pageAccountNow()?.id;
-      if (accountId) {
-        void queryClient.cancelQueries({ queryKey: ["tasks"] });
-        void queryClient.invalidateQueries({ queryKey: ["tasks"] });
-        void queryClient.invalidateQueries({ queryKey: ["task", accountId] });
-      }
+      if (accountId) void refreshAfterChange(queryClient, accountId);
     }
     return outcome;
   },

@@ -4,7 +4,14 @@ import type { ReadyItem } from "./tasks.ts";
 import { createTickList, type TickOutcome } from "./tick-list.ts";
 
 function taskOf(words: string): ReadyItem {
-  return { id: uuidv7(), words, placeId: "place", readySince: "2026-12-13T09:00:00.000Z" };
+  return {
+    id: uuidv7(),
+    words,
+    placeId: "place",
+    readySince: "2026-12-13T09:00:00.000Z",
+    projectId: null,
+    projectName: null,
+  };
 }
 
 function deferred<T>() {

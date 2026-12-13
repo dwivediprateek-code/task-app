@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { uuidv7 } from "uuidv7";
 import { compareReady } from "../../shared/ready.ts";
 import { queryClient } from "./query-client.ts";
+import { refreshAfterChange } from "./refresh.ts";
 import { pageAccountNow } from "./session.ts";
 import { finishTask, type ReadyItem, undoFinish } from "./tasks.ts";
 import { createTickList, type TickOutcome, type TickSnapshot } from "./tick-list.ts";
@@ -40,6 +41,7 @@ const list = createTickList({
     queryClient.setQueryData<ReadyItem[]>(key, (ready) =>
       ready ? ready.filter((item) => item.id !== task.id) : ready,
     );
+    void refreshAfterChange(queryClient, accountId);
   },
   onUndone(task) {
     const accountId = pageAccountNow()?.id;
@@ -51,6 +53,7 @@ const list = createTickList({
       if (ready.some((item) => item.id === task.id)) return ready;
       return [...ready, task].sort(compareReady);
     });
+    void refreshAfterChange(queryClient, accountId);
   },
 });
 

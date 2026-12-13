@@ -41,8 +41,18 @@ export const readyItem = z.object({
   words: z.string(),
   placeId: z.string(),
   readySince: z.string(),
+  /** AC-004.2: Ready shows a task's project under its words. */
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
 });
 export type ReadyItem = z.infer<typeof readyItem>;
+
+/** AC-004.9: a state change may say where the task went, or what it left behind. */
+export const readyAnswer = readyItem.extend({
+  hiddenIn: z.string().nullable(),
+  leftProject: z.string().nullable(),
+});
+export type ReadyAnswer = z.infer<typeof readyAnswer>;
 
 export function listReady(signal?: AbortSignal) {
   return request("/api/tasks?state=ready", z.array(readyItem), {
@@ -60,7 +70,7 @@ export function finishTask(id: string, changeId: string) {
 }
 
 export function undoFinish(id: string, changeId: string, undoes: string) {
-  return request(`/api/tasks/${encodeURIComponent(id)}/undo-done`, readyItem, {
+  return request(`/api/tasks/${encodeURIComponent(id)}/undo-done`, readyAnswer, {
     method: "POST",
     body: { changeId, undoes },
     account: accountHeader(),
@@ -75,8 +85,13 @@ export const withOthersCard = z.object({
   readySince: z.null(),
   withWhom: z.string(),
   handedOverOn: z.string(),
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
 });
 export type WithOthersCard = z.infer<typeof withOthersCard>;
+
+/** AC-004.4: a card may join an existing project or make one from its words. */
+export type CardProject = { id: string; name?: string };
 
 export function sortTask(input: {
   id: string;
@@ -84,6 +99,7 @@ export function sortTask(input: {
   words: string;
   placeId?: string;
   withWhom?: string;
+  project?: CardProject;
 }) {
   return request(`/api/tasks/${encodeURIComponent(input.id)}/sort`, readyItem.or(withOthersCard), {
     method: "POST",
@@ -92,27 +108,35 @@ export function sortTask(input: {
       words: input.words,
       ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
       ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
+      ...(input.project === undefined ? {} : { project: input.project }),
     },
     account: accountHeader(),
   });
 }
 
+export const undoCardResult = z.object({
+  id: z.string(),
+  words: z.string(),
+  /** AC-004.4: the project the card made, if it is still there. */
+  project: z.object({ id: z.string(), name: z.string() }).nullable(),
+  projectKept: z.boolean(),
+});
+export type UndoCardResult = z.infer<typeof undoCardResult>;
+
 export function undoSortTask(input: { id: string; changeId: string; undoes: string }) {
-  return request(
-    `/api/tasks/${encodeURIComponent(input.id)}/undo-card`,
-    z.object({ id: z.string(), words: z.string() }),
-    {
-      method: "POST",
-      body: { changeId: input.changeId, undoes: input.undoes },
-      account: accountHeader(),
-    },
-  );
+  return request(`/api/tasks/${encodeURIComponent(input.id)}/undo-card`, undoCardResult, {
+    method: "POST",
+    body: { changeId: input.changeId, undoes: input.undoes },
+    account: accountHeader(),
+  });
 }
 
 export const taskState = z.enum(["unsorted", "ready", "with_others", "later", "done", "trashed"]);
 export type TaskState = z.infer<typeof taskState>;
 
 export const listItem = z.object({
+  /** AC-004.10: Later, Done and Trash hold projects among their tasks. */
+  kind: z.enum(["task", "project"]),
   id: z.string(),
   lastChangeId: z.string().nullable(),
   words: z.string(),
@@ -122,6 +146,9 @@ export const listItem = z.object({
   doneAt: z.string().nullable(),
   trashedAt: z.string().nullable(),
   daysLeft: z.number().nullable(),
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
+  trashedWithProject: z.boolean(),
 });
 export type ListItem = z.infer<typeof listItem>;
 
@@ -144,8 +171,17 @@ export const movedTask = z.object({
   handedOverOn: z.string().nullable(),
   doneAt: z.string().nullable(),
   trashedAt: z.string().nullable(),
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
 });
 export type MovedTask = z.infer<typeof movedTask>;
+
+/** AC-004.9: a move or reopen may say what the task left, or that it is hidden for now. */
+export const movedAnswer = movedTask.extend({
+  hiddenIn: z.string().nullable(),
+  leftProject: z.string().nullable(),
+});
+export type MovedAnswer = z.infer<typeof movedAnswer>;
 
 export const taskDetail = z.object({
   id: z.string(),
@@ -159,6 +195,9 @@ export const taskDetail = z.object({
   doneAt: z.string().nullable(),
   trashedAt: z.string().nullable(),
   lastChangeId: z.string().nullable(),
+  /** AC-004.11: the project it is in, and its name, both null for a task in none. */
+  projectId: z.string().nullable(),
+  projectName: z.string().nullable(),
 });
 export type TaskDetail = z.infer<typeof taskDetail>;
 
@@ -166,6 +205,8 @@ export const restoreResult = z.object({
   ok: z.literal(true),
   task: movedTask,
   placeReplaced: z.boolean(),
+  hiddenIn: z.string().nullable(),
+  leftProject: z.string().nullable(),
 });
 export type RestoreResult = z.infer<typeof restoreResult>;
 
@@ -199,8 +240,9 @@ export function moveTask(input: {
   words?: string;
   placeId?: string;
   withWhom?: string;
+  project?: CardProject;
 }) {
-  return request(`/api/tasks/${encodeURIComponent(input.id)}/move`, movedTask, {
+  return request(`/api/tasks/${encodeURIComponent(input.id)}/move`, movedAnswer, {
     method: "POST",
     body: {
       changeId: input.changeId,
@@ -208,6 +250,7 @@ export function moveTask(input: {
       ...(input.words === undefined ? {} : { words: input.words }),
       ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
       ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
+      ...(input.project === undefined ? {} : { project: input.project }),
     },
     account: accountHeader(),
   });
@@ -227,6 +270,7 @@ export function editTask(input: {
   words?: string;
   note?: string;
   placeId?: string | null;
+  projectId?: string | null;
 }) {
   return request(`/api/tasks/${encodeURIComponent(input.id)}`, taskDetail, {
     method: "PATCH",
@@ -235,6 +279,7 @@ export function editTask(input: {
       ...(input.words === undefined ? {} : { words: input.words }),
       ...(input.note === undefined ? {} : { note: input.note }),
       ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
+      ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
     },
     account: accountHeader(),
   });

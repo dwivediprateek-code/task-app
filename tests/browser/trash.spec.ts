@@ -102,7 +102,11 @@ test("AC-003.7 a task whose place is gone goes to Anywhere and says so", async (
           handedOverOn: null,
           doneAt: null,
           trashedAt: null,
+          projectId: null,
+          projectName: null,
         },
+        hiddenIn: null,
+        leftProject: null,
       }),
     }),
   );
