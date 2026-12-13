@@ -1,6 +1,6 @@
 # 001 Catch thoughts
 
-Status: Validated
+Status: Done
 Implements: R-001 (sign up, in, out, sessions), R-002, R-003 (connected), R-004 (defaults), R-011 (both devices), N-001, N-002, N-003, N-006
 Devices: phone, desktop
 
