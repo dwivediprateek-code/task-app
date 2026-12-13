@@ -1,0 +1,40 @@
+# Traceability
+
+Every requirement reaches a test, and every test traces back to a requirement. `Test` is filled in as each feature is validated.
+
+| Requirement | Feature | Acceptance criterion | Test | Status |
+|---|---|---|---|---|
+| R-001 Accounts: sign up, in and out, sessions | 001-catch-thoughts | AC-001.1 to AC-001.3 | | Draft |
+| R-001 Accounts: password change, pause, reset link | 007-account-safety | AC-007.1 to AC-007.4 | | Draft |
+| R-002 Accounts are private | 001-catch-thoughts, then every feature | AC-001.4 | | Draft |
+| R-003 Catch a thought, connected | 001-catch-thoughts | AC-001.5 to AC-001.7 | | Draft |
+| R-003 Catch a thought, offline | 010-offline-and-home-screen | AC-010.1 to AC-010.3 | | Draft |
+| R-004 Places: the five defaults | 001-catch-thoughts | AC-001.1 | | Draft |
+| R-004 Places: changing them | 009-places-and-settings | AC-009.1 to AC-009.3 | | Draft |
+| R-005 Sort: first step, place, skip, undo | 002-sort-into-ready | AC-002.1 to AC-002.5 | | Draft |
+| R-005 Sort: someone else, later, done, delete | 003-other-lists | AC-003.1 to AC-003.3 | | Draft |
+| R-005 Sort: project | 004-projects | AC-004.2 | | Draft |
+| R-005 Sort: dates | 005-dates | AC-005.2 | | Draft |
+| R-006 Ready | 002-sort-into-ready | AC-002.6 to AC-002.9 | | Draft |
+| R-006 Ready: reopen from Done | 003-other-lists | AC-003.6 | | Draft |
+| R-006 Ready: "What's next for…?" | 004-projects | AC-004.4 | | Draft |
+| R-006 Ready: due order and words | 005-dates | AC-005.1 | | Draft |
+| R-007 Projects | 004-projects | AC-004.1 to AC-004.7 | | Draft |
+| R-008 With others, Later, Done, Trash | 003-other-lists | AC-003.4 to AC-003.8 | | Draft |
+| R-008 Lists: projects in Later and Trash | 004-projects | AC-004.6, AC-004.7 | | Draft |
+| R-009 Dates | 005-dates | AC-005.1 to AC-005.6 | | Draft |
+| R-009 Dates: changing the time zone | 009-places-and-settings | AC-009.4 | | Draft |
+| R-010 Weekly reset | 006-weekly-reset | AC-006.1 to AC-006.10 | | Draft |
+| R-010 Weekly reset: changing reset day | 009-places-and-settings | AC-009.5 | | Draft |
+| R-011 Both devices, shortcuts, staying up to date | 001-catch-thoughts, then every feature | AC-001.8, AC-001.9 | | Draft |
+| R-011 Offline reading, Home Screen | 010-offline-and-home-screen | AC-010.4, AC-010.5 | | Draft |
+| N-001 Speed | 001-catch-thoughts, 002-sort-into-ready | AC-001.5, AC-002.9 | | Draft |
+| N-002 Access | Every feature with a screen | Accessibility check in every browser test | | Draft |
+| N-003 Connection | 001-catch-thoughts, 008-everyday-running | AC-001.10, AC-008.1 | | Draft |
+| N-004 Running | 008-everyday-running | AC-008.2 | | Draft |
+| N-005 Movable | 008-everyday-running | AC-008.5 | | Draft |
+| N-006 Browsers | Every feature with a screen | Browser tests, and the owner's own phone | | Draft |
+| N-007 Changes keep data | 008-everyday-running | AC-008.3, AC-008.4 | | Draft |
+| Success measure in Settings | 006-weekly-reset | AC-006.10 | | Draft |
+| Remove an account, by command ([permissions](product/permissions.md)) | 007-account-safety | AC-007.5 | | Draft |
+| Parked duties in D-029 | Deferred | | | Deferred, before anyone else's account |

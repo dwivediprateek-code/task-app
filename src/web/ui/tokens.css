@@ -1,0 +1,39 @@
+/* The look in specs/product/screens.md. Use these names, never the raw values. */
+@import "@fontsource/overpass/400.css";
+@import "@fontsource/overpass/700.css";
+@import "@fontsource/overpass/800.css";
+
+:root {
+  --ink: #1b2938;
+  --paper: #ffffff;
+  --blue: #9abbe0;
+  --green: #93c6a5;
+  --yellow: #f6d06f;
+  --coral: #f08f78;
+  --lilac: #c2afda;
+  --pink: #e3a6c4;
+  --aqua: #a9d3d0;
+  --sand: #d4c69a;
+  --touch: 44px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 1rem / 1.4 "Overpass",
+    system-ui,
+    sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}

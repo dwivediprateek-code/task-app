@@ -418,3 +418,75 @@ After the spec is frozen, change notes go here too.
 - **Why:** Owner's choice. Changes from here go through `spec-feature`.
 - **Date:** 2026-12-13
 - **Affects:** all of `specs/product/`
+
+## D-043 · Architecture · Costly
+
+- **Question:** What is it built with?
+- **Answer:** A TypeScript web app and one server, with PostgreSQL 18. Details in `specs/tech-stack.md`, and ADRs 0003 and 0007. Earlier decisions now have records too: D-018 is ADR 0001, D-027 is 0002, and the IDs in R-003 are 0004.
+- **Decided by:** Agent default, awaiting the owner's approval of part A
+- **Why:** R-002 needs a database that enforces privacy itself. One language keeps each rule in one place.
+- **Date:** 2026-12-13
+- **Affects:** every feature
+
+## D-044 · Access · Costly
+
+- **Question:** Buy, borrow or build sign-in?
+- **Answer:** Build a small one from standard parts (ADR 0005), with an independent security review.
+- **Decided by:** Agent default, awaiting the owner's approval of part A
+- **Why:** R-001 has no email, which libraries and services assume.
+- **Date:** 2026-12-13
+- **Affects:** R-001, features 001 and 007
+
+## D-045 · Scope · Cheap
+
+- **Question:** In what order are features built, and when does real use start?
+- **Answer:** The order in `specs/roadmap.md`. Real use starts after 008, in an empty live copy, by 16 January 2027. Custom places and offline catching follow.
+- **Decided by:** Agent default, awaiting the owner's approval of part A
+- **Why:** Sorting the first real loose end starts the six weeks, so the weekly reset must exist by then. Cost: the first weeks of real use have fixed places and need a connection to catch.
+- **Date:** 2026-12-13
+- **Affects:** roadmap, success measure
+
+## D-046 · Operations · Costly
+
+- **Question:** How does it live beside the owner's other apps?
+- **Answer:** Separate preview and live copies, own containers, ports, cookie names and links (ADR 0006). Never HSTS or `Clear-Site-Data`.
+- **Decided by:** Agent default, awaiting the owner's approval of part A
+- **Why:** All the apps share one computer name, and browsers apply some settings to the whole name.
+- **Date:** 2026-12-13
+- **Affects:** N-003, features 001 and 008
+
+## D-047 · Operations · Cheap
+
+- **Question:** Which Node version?
+- **Answer:** 22.23.3, already installed. Move to a newer one by March 2027.
+- **Decided by:** Agent default
+- **Why:** Nothing to install, and nothing changes for the other apps. Its security fixes end on 30 April 2027.
+- **Date:** 2026-12-13
+- **Affects:** tech stack, risks
+
+## D-048 · Architecture · Cheap
+
+- **Question:** How does the offline part get built?
+- **Answer:** About a page of our own code in feature 010, not the usual plugin.
+- **Decided by:** Agent default
+- **Why:** In a test install the plugin added 298 packages and four moderate security warnings.
+- **Date:** 2026-12-13
+- **Affects:** feature 010
+
+## D-049 · Brand · Cheap
+
+- **Question:** How is D-024 kept without listing the ruled-out words?
+- **Answer:** A check in part B compares scrambled (hashed) words across the code, screens and specs.
+- **Decided by:** Agent default
+- **Why:** A plain list in the repository would itself be the hint.
+- **Date:** 2026-12-13
+- **Affects:** tooling
+
+## D-050 · Architecture · Costly
+
+- **Question:** Is the foundation plan approved?
+- **Answer:** Yes, all of part A: D-043 to D-049 and ADRs 0003, 0005, 0006 and 0007. Also a private GitHub repository, a database container, a new private preview link, and real use starting at feature 008 without custom places or offline catching.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" to the whole list.
+- **Date:** 2026-12-13
+- **Affects:** every feature

@@ -1,0 +1,92 @@
+# Architecture
+
+## The picture
+
+```mermaid
+flowchart LR
+  P[Phone browser] -->|HTTPS| T[Tailscale on this computer]
+  D[Desktop browser] -->|HTTPS| T
+  T -->|127.0.0.1 only| S[Server program]
+  S -->|product role, one account at a time| DB[(PostgreSQL)]
+  S -->|accounts role| DB
+  C[Owner's commands] --> DB
+  P -.-> Q1[(Unsent thoughts on the phone)]
+  D -.-> Q2[(Unsent thoughts on the desktop)]
+```
+
+One server program sends the screens and answers their requests. There are no other services and no message queue. The only outside party is Tailscale, which carries the traffic.
+
+## Parts of the code
+
+| Folder | Holds | May use |
+|---|---|---|
+| `src/shared` | Message shapes, and pure rules such as order, due words, stuck and reset weeks | Nothing else of ours |
+| `src/server/db` | Connections, roles, table types | `shared` |
+| `src/server/features/<area>` | One area each: accounts, tasks, places, projects, resets | `shared`, `server/db` |
+| `src/server/config.ts`, `main.ts` | Reads the settings, starts the server | Anything in `server` |
+| `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
+| `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
+| `src/web/ui` | Buttons, fields, colours | `shared` |
+| `src/web/data` | Requests to the server, unsent thoughts | `shared` |
+| `src/web/features/<area>` | Screens | `shared`, `web/ui`, `web/data` |
+| `src/web/app` | Menu, addresses, shortcuts | Everything in `web` |
+| `migrations` | Numbered SQL files | |
+
+`web` and `server` never import each other. One server area never reaches into another's tables, and calls its functions instead. A tool checks this on every commit.
+
+## Where state lives
+
+| State | Place |
+|---|---|
+| Everything that matters | PostgreSQL |
+| Unsent thoughts, last loaded lists | The device, kept apart by account (feature 010) |
+| A half-filled card | Memory only. Leaving asks first |
+| Stuck, overdue, order, counts | Worked out when shown, never stored |
+
+## How accounts are kept apart (R-002)
+
+1. Every product table has `account_id` and a database rule: a row is visible only if it belongs to the account named for this request. If no account is named, nothing is visible.
+2. The server does all product work through one function that opens a transaction, names the account, then runs. Nothing else can get a product connection.
+3. Links between records include the account, for example (`account_id`, `project_id`), so a task can't point at someone else's project.
+4. Three database roles. **Owner** changes tables. **Accounts** handles sign-in and can't read tasks. **Product** handles tasks and can't read password hashes. Neither working role owns tables or can switch the rules off.
+5. Tests try every route from a second account. A new route with no such test fails the check.
+
+## Sign-in
+
+A random 256-bit token sits in a cookie that scripts can't read, and only its hash is stored. Every change must come from the app's own address, checked by the server.
+
+## Sharing this computer with other apps
+
+Browsers treat `computer:443` and `computer:10443` as the same site for some things. So:
+
+- **Cookie names are unique** to each copy of the app: `__Host-taskapp-live`, `__Host-taskapp-preview`.
+- **Never send HSTS or `Clear-Site-Data`.** Both act on the whole computer name, and could break or sign you out of the other apps. The helmet package turns HSTS on by default, so a test proves ours is off.
+- **The browser's own "same site" protection isn't enough**, because the other apps count as the same site. That's why the server checks the address itself.
+
+## Two separate copies
+
+| | Preview | Live (from feature 008) |
+|---|---|---|
+| For | Trying features, with pretend tasks | Real use |
+| App | `127.0.0.1:4310` screens, `4311` server | `127.0.0.1:4320` |
+| Database | Container `taskapp-dev-db`, `127.0.0.1:5544` | Container `taskapp-live-db`, `127.0.0.1:5545` |
+| Link | A new Tailscale port | Its own Tailscale port, which never changes |
+| Started by | T3 Code's Dev button | The computer, as a background service |
+
+Tests use throwaway databases named `test_…` and refuse to run against any other name. All six ports, with 4330 for tests, were free on 2026-12-13. If one is taken, the app stops with a message and never moves to another.
+
+## Time and clean-up
+
+- Moments are in UTC, and days are worked out in the account's time zone.
+- "Bring back on" for a Later task is applied when that account's lists are next loaded. It gives the same result however often it runs, and works if the computer was off that day.
+- Once an hour the server removes Trash older than 30 days and old sessions.
+
+## Changes sent by a device
+
+- A new record carries an ID made on the device, so sending it twice creates one.
+- An edit sends only the fields that changed.
+- A change of state is one request with everything that goes with it, saved together or not at all.
+
+## Moving it later (N-005)
+
+Address, ports, database and folders come from configuration. A move means copying the database, setting those values and starting the program. The address changes too, so people sign in again and re-add the Home Screen icon (ADR 0006).

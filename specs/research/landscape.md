@@ -18,5 +18,3 @@ Checked 2026-12-13. "Verified" means seen in a source that day, "memory" means n
 - https://www.todoist.com/help/articles/introduction-to-todoist-assist
 - https://www.todoist.com/help/articles/email-to-todoist-powered-by-ai-march-13-mqcbjiN6q
 - https://www.todoist.com/fr/help/todoist/product-updates/tell-todoist-exactly-what-to-pull-from-your-notes-september-2-LGHUDJ26u
-- https://toolfinder.co/best/gtd-task-management-apps
-- https://thesweetsetup.com/articles/comparison-best-gtd-apps-things-todoist-omnifocus/

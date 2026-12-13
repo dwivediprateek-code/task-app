@@ -12,6 +12,9 @@ if [ -f .env.example ] && [ ! -e .env ]; then
   fi
 fi
 
+# db.sh needs only the settings.
+[ "${1:-}" = env-only ] && exit 0
+
 found=0
 if   [ -f pnpm-lock.yaml ];              then found=1; pnpm install --frozen-lockfile
 elif [ -f bun.lock ] || [ -f bun.lockb ]; then found=1; bun install --frozen-lockfile

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# The quick part of scripts/check.sh, on every commit.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+branch="$(git symbolic-ref --quiet --short HEAD || true)"
+merging="$(git rev-parse --git-path MERGE_HEAD)"
+# scripts/spec-gate.sh can't see product code on the main branch, so this keeps it off.
+if [[ "$branch" =~ ^(main|master)$ ]] && [ ! -f "$merging" ]; then
+  code="$(git diff --cached --name-only | grep -vE '^(specs/|docs/|[A-Z]+\.md$)' || true)"
+  if [ -n "$code" ]; then
+    echo "pre-commit: FAIL: only specs and docs go straight to $branch. Use a branch for:" >&2
+    echo "$code" >&2
+    exit 1
+  fi
+fi
+
+bash scripts/spec-gate.sh
+bash scripts/project-checks.sh --fast
