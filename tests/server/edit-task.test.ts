@@ -225,8 +225,13 @@ describe("AC-003.8 two devices and repeats", () => {
   test("two devices changing different fields keep both", async () => {
     const browser = await newAccount("edit-two@example.com");
     const id = await catchHere(browser, "Old words", "old note");
-    expect((await editHere(browser, id, { words: "New words" })).statusCode).toBe(200);
-    expect((await editHere(browser, id, { note: "new note" })).statusCode).toBe(200);
+    // Two devices send at once, each carrying only its own field.
+    const [words, note] = await Promise.all([
+      editHere(browser, id, { words: "New words" }),
+      editHere(browser, id, { note: "new note" }),
+    ]);
+    expect(words.statusCode).toBe(200);
+    expect(note.statusCode).toBe(200);
     expect((await getHere(browser, id)).json()).toMatchObject({
       words: "New words",
       note: "new note",
