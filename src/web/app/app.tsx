@@ -10,6 +10,10 @@ import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
 import { SignUp } from "../features/accounts/sign-up.tsx";
+import { Done } from "../features/lists/done.tsx";
+import { Later } from "../features/lists/later.tsx";
+import { Trash } from "../features/lists/trash.tsx";
+import { WithOthers } from "../features/lists/with-others.tsx";
 import { More } from "../features/more/more.tsx";
 import { Ready } from "../features/ready/ready.tsx";
 import { Settings } from "../features/settings/settings.tsx";
@@ -170,6 +174,54 @@ export function App() {
           signedIn ? (
             <AppLayout account={state.account}>
               <Sorting accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/with-others"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <WithOthers accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/later"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Later accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/done"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Done accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/trash"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Trash accountId={state.account.id} />
             </AppLayout>
           ) : (
             signIn
