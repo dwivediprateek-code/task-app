@@ -228,7 +228,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
 
             <div className="field sort-field">
               <label className="field-label" htmlFor="first-step">
-                First step
+                {card.mode === "someone" ? "What you're waiting for" : "First step"}
               </label>
               <textarea
                 id="first-step"

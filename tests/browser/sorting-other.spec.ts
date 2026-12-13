@@ -7,6 +7,7 @@ test("AC-003.1 Someone else files it with a name and no place", async ({ page, u
   await page.goto("/sort");
   await use(page.getByRole("radio", { name: "Someone else", exact: true }));
   await expect(page.getByRole("radio", { name: "Calls" })).toHaveCount(0);
+  await expect(page.getByLabel("What you're waiting for")).toHaveValue("Waiting on the bank");
   await page.getByLabel("Name").fill("Sam");
   await use(page.getByRole("button", { name: "File it" }));
   await expect(page.getByText("All sorted")).toBeVisible();
