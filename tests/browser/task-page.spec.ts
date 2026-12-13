@@ -76,7 +76,7 @@ test("AC-003.8 changing the state, including handing it over", async ({ page }) 
   await page.getByRole("button", { name: "Hand it over" }).click();
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("heading", { name: "With others" })).toBeVisible();
-  await expect(page.getByText("Move my state")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Move my state" })).toBeVisible();
   await expect(page.getByText("Sam", { exact: false })).toBeVisible();
 });
 

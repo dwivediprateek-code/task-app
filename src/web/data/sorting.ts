@@ -105,8 +105,8 @@ const session = createSortSession({
       );
       // The loose end's old position comes back with the fresh list, by its caught moment.
       void queryClient.invalidateQueries({ queryKey: looseKey });
-      void queryClient.invalidateQueries({ queryKey: ["tasks", "counts", accountId] });
-      void queryClient.invalidateQueries({ queryKey: ["tasks", "with_others", accountId] });
+      void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      void queryClient.invalidateQueries({ queryKey: ["task", accountId] });
     }
     return outcome;
   },
@@ -131,6 +131,14 @@ const session = createSortSession({
         },
       };
     } else outcome = { kind: "failed" };
+    if (outcome.kind === "saved") {
+      const accountId = pageAccountNow()?.id;
+      if (accountId) {
+        void queryClient.cancelQueries({ queryKey: ["tasks"] });
+        void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+        void queryClient.invalidateQueries({ queryKey: ["task", accountId] });
+      }
+    }
     return outcome;
   },
 });
