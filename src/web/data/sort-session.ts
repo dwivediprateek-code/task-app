@@ -1,14 +1,37 @@
 import { type CardFields, checkCard, oneLine } from "../../shared/sort-card.ts";
+import { checkWithWhom, withWhomName } from "../../shared/with-whom.ts";
 import type { PlaceItem } from "./places.ts";
 import type { ReadyItem, ThoughtItem } from "./tasks.ts";
 
+export type QuickAction = "later" | "done" | "trashed";
+
+export type SortFields = CardFields & { withWhom?: "missing" | "too_long" };
+
+export type SavedCard =
+  | ReadyItem
+  | {
+      state: "with_others";
+      id: string;
+      words: string;
+      withWhom: string;
+      handedOverOn: string;
+    };
+
 export type SortOutcome =
-  | { kind: "saved"; task: ReadyItem }
+  | { kind: "saved"; task: SavedCard }
   | { kind: "already_sorted" }
   | { kind: "not_found" }
   | { kind: "place_not_found" }
   | { kind: "note_too_long" }
-  | { kind: "invalid"; fields: CardFields }
+  | { kind: "invalid"; fields: SortFields }
+  | { kind: "failed" };
+
+export type MoveOutcome =
+  | { kind: "saved" }
+  | { kind: "place_not_found" }
+  | { kind: "not_found" }
+  | { kind: "wrong_state" }
+  | { kind: "invalid"; fields: SortFields }
   | { kind: "failed" };
 
 export type UndoSortOutcome =
@@ -17,13 +40,15 @@ export type UndoSortOutcome =
   | { kind: "not_found" }
   | { kind: "failed" };
 
-export type SortNotice = "filed" | "already-sorted" | "undo-changed";
+export type SortNotice = "filed" | "already-sorted" | "undo-changed" | QuickAction;
 
 export type SortCard = {
   taskId: string;
   original: string;
   words: string;
+  mode: "me" | "someone";
   placeId: string | null;
+  withWhom: string;
   hasNote: boolean;
 };
 
@@ -37,12 +62,13 @@ export type SortSnapshot = {
   waiting: number;
   saving: boolean;
   undoing: boolean;
-  fields: CardFields;
+  fields: SortFields;
   remove: number;
   noteTooLong: boolean;
   problem: "not-saved" | "place-not-found" | null;
   undoProblem: "not-saved" | null;
   notice: SortNotice | null;
+  filedWith: boolean;
   filedIn: string | null;
   canUndo: boolean;
   hasChanges: boolean;
@@ -62,9 +88,13 @@ export type SortSession = {
     loaded: boolean;
   }) => void;
   setWords: (words: string) => void;
+  setMode: (mode: "me" | "someone") => void;
+  setWithWhom: (name: string) => void;
   choosePlace: (placeId: string) => void;
   file: () => Promise<void>;
   retryFile: () => Promise<void>;
+  retry: () => Promise<void>;
+  quick: (action: QuickAction) => Promise<void>;
   /** The screen asks first when hasChanges; this is the answer after "Discard". */
   skip: () => void;
   /** Sort new loose ends from the ending. */
@@ -79,14 +109,16 @@ export type SortSession = {
 
 type CardInternal = SortCard & {
   changeId: string;
+  quickChangeId: string | null;
   openedAt: number;
-  reopened: boolean;
 };
 
 type LastFiled = {
   task: ThoughtItem;
   words: string;
-  placeId: string;
+  mode: "me" | "someone";
+  placeId: string | null;
+  withWhom: string;
   changeId: string;
   /** Made on the first Undo press and kept for every retry, like a sort's change ID. */
   undoChangeId: string | null;
@@ -101,6 +133,7 @@ export function createSortSession({
   now,
   makeId,
   sort,
+  move,
   undoSort,
 }: {
   now: () => Date;
@@ -109,8 +142,17 @@ export function createSortSession({
     id: string;
     changeId: string;
     words: string;
-    placeId: string;
+    placeId?: string;
+    withWhom?: string;
   }) => Promise<SortOutcome>;
+  move: (input: {
+    id: string;
+    changeId: string;
+    to: QuickAction;
+    words?: string;
+    placeId?: string;
+    withWhom?: string;
+  }) => Promise<MoveOutcome>;
   undoSort: (input: { id: string; changeId: string; undoes: string }) => Promise<UndoSortOutcome>;
 }): SortSession {
   let order: ThoughtItem[] = [];
@@ -124,13 +166,15 @@ export function createSortSession({
   let lastFiled: LastFiled | null = null;
   let saving = false;
   let undoing = false;
-  let fields: CardFields = {};
+  let fields: SortFields = {};
   let remove = 0;
   let noteTooLong = false;
   let problem: SortSnapshot["problem"] = null;
   let undoProblem: SortSnapshot["undoProblem"] = null;
   let notice: SortNotice | null = null;
   let filedIn: string | null = null;
+  let filedWith = false;
+  let lastQuick: QuickAction | null = null;
   let placesOutOfDate = false;
   let focusToken = 0;
   /** Goes up when sorting closes, so an answer that arrives afterwards changes nothing. */
@@ -141,7 +185,11 @@ export function createSortSession({
 
   function changed(): boolean {
     if (!card) return false;
-    return card.reopened || oneLine(card.words) !== oneLine(card.original) || card.placeId !== null;
+    return (
+      oneLine(card.words) !== oneLine(card.original) ||
+      card.placeId !== null ||
+      card.withWhom.trim() !== ""
+    );
   }
 
   function eligible(): ThoughtItem[] {
@@ -164,6 +212,7 @@ export function createSortSession({
       undoProblem,
       notice,
       filedIn,
+      filedWith,
       canUndo: lastFiled !== null,
       hasChanges: card !== null && changed(),
       placesOutOfDate,
@@ -179,7 +228,9 @@ export function createSortSession({
             taskId: card.taskId,
             original: card.original,
             words: card.words,
+            mode: card.mode,
             placeId: card.placeId,
+            withWhom: card.withWhom,
             hasNote: card.hasNote,
           }
         : null,
@@ -196,6 +247,7 @@ export function createSortSession({
       undoProblem,
       notice,
       filedIn,
+      filedWith,
       canUndo: lastFiled !== null,
       hasChanges: card !== null && changed(),
       placesOutOfDate,
@@ -212,11 +264,13 @@ export function createSortSession({
         taskId: next.id,
         original: next.words,
         words: next.words,
+        mode: "me",
         placeId: null,
+        withWhom: "",
         hasNote: next.hasNote,
         changeId: makeId(),
+        quickChangeId: null,
         openedAt: now().getTime(),
-        reopened: false,
       };
       fields = {};
       remove = 0;
@@ -247,6 +301,23 @@ export function createSortSession({
       if (!card && !ending) openNext();
       notify();
     },
+    setMode(mode) {
+      if (!card || card.mode === mode) return;
+      card.mode = mode;
+      fields = {};
+      problem = null;
+      notify();
+    },
+    setWithWhom(name) {
+      if (!card) return;
+      card.withWhom = name;
+      if (fields.withWhom) {
+        const { withWhom: _missing, ...rest } = fields;
+        fields = rest;
+      }
+      problem = null;
+      notify();
+    },
     setWords(words) {
       if (!card) return;
       card.words = words;
@@ -272,11 +343,31 @@ export function createSortSession({
     async file() {
       if (!card || saving || undoing) return;
       // The second half of a double press on an untouched card does nothing.
-      if (card.placeId === null && !changed() && now().getTime() - card.openedAt < 500) return;
+      if (
+        card.mode === "me" &&
+        card.placeId === null &&
+        !changed() &&
+        now().getTime() - card.openedAt < 500
+      )
+        return;
 
-      const check = checkCard({ words: card.words, placeId: card.placeId });
-      if (Object.keys(check.fields).length > 0 || !card.placeId) {
-        fields = check.fields;
+      const name = card.mode === "someone" ? withWhomName(card.withWhom) : null;
+      const check = checkCard({
+        words: card.words,
+        placeId: card.mode === "someone" ? "someone" : card.placeId,
+      });
+      const nameProblem = name === null ? null : checkWithWhom(card.withWhom);
+      if (
+        Object.keys(check.fields).length > 0 ||
+        (card.mode === "me" && !card.placeId) ||
+        nameProblem !== null
+      ) {
+        fields = {
+          ...check.fields,
+          ...(card.mode === "someone" ? {} : {}),
+          ...(nameProblem ? { withWhom: nameProblem } : {}),
+        };
+        if (card.mode === "someone") delete fields.placeId;
         remove = check.remove;
         focusToken += 1;
         notify();
@@ -297,7 +388,9 @@ export function createSortSession({
         id: current.taskId,
         changeId: current.changeId,
         words,
-        placeId,
+        ...(current.mode === "someone"
+          ? { withWhom: withWhomName(current.withWhom) }
+          : { placeId: placeId as string }),
       });
 
       if (epoch !== currentEpoch || card !== current) {
@@ -316,14 +409,19 @@ export function createSortSession({
           lastFiled = {
             task,
             words,
-            placeId,
+            mode: current.mode,
+            placeId: current.placeId,
+            withWhom: current.withWhom,
             changeId: current.changeId,
             undoChangeId: null,
             index,
           };
           order = order.filter((thought) => thought.id !== current.taskId);
           scored.add(current.taskId);
-          filedIn = places.find((place) => place.id === placeId)?.name ?? null;
+          filedWith = current.mode === "someone";
+          filedIn = filedWith
+            ? withWhomName(current.withWhom)
+            : (places.find((place) => place.id === placeId)?.name ?? null);
         }
         notice = "filed";
         saving = false;
@@ -368,8 +466,85 @@ export function createSortSession({
       notify();
       return this.file();
     },
+    retry() {
+      if (lastQuick) return this.quick(lastQuick);
+      return this.retryFile();
+    },
+    async quick(action) {
+      if (!card || saving || undoing) return;
+      const current = card;
+      const currentEpoch = epoch;
+      current.quickChangeId ??= makeId();
+      lastQuick = action;
+      saving = true;
+      problem = null;
+      notify();
+      const outcome = await move({
+        id: current.taskId,
+        changeId: current.quickChangeId,
+        to: action,
+        ...(action === "trashed" ? {} : { words: oneLine(current.words) }),
+        ...(action !== "trashed" && current.mode === "me" && current.placeId
+          ? { placeId: current.placeId }
+          : {}),
+        ...(action === "done" && current.mode === "someone" && current.withWhom.trim()
+          ? { withWhom: withWhomName(current.withWhom) }
+          : {}),
+      });
+      if (epoch !== currentEpoch || card !== current) return;
+      saving = false;
+      if (outcome.kind === "saved") {
+        const index = order.findIndex((thought) => thought.id === current.taskId);
+        const task = order[index];
+        if (task) {
+          lastFiled = {
+            task,
+            words: oneLine(current.words),
+            mode: current.mode,
+            placeId: current.placeId,
+            withWhom: current.withWhom,
+            changeId: current.quickChangeId,
+            undoChangeId: null,
+            index,
+          };
+          order = order.filter((thought) => thought.id !== current.taskId);
+          scored.add(current.taskId);
+        }
+        lastQuick = null;
+        notice = action;
+        filedWith = false;
+        filedIn = null;
+        openNext();
+        notify();
+        return;
+      }
+      if (outcome.kind === "place_not_found") {
+        current.placeId = null;
+        placesOutOfDate = true;
+        problem = "place-not-found";
+        focusToken += 1;
+        notify();
+        return;
+      }
+      if (outcome.kind === "invalid") {
+        fields = outcome.fields;
+        focusToken += 1;
+        notify();
+        return;
+      }
+      if (outcome.kind === "not_found" || outcome.kind === "wrong_state") {
+        scored.add(current.taskId);
+        lastQuick = null;
+        notice = "already-sorted";
+        openNext();
+        notify();
+        return;
+      }
+      problem = "not-saved";
+      notify();
+    },
     skip() {
-      if (!card) return;
+      if (!card || saving || undoing) return;
       skippedIds = new Set([...skippedIds, card.taskId]);
       card = null;
       openNext();
@@ -416,11 +591,13 @@ export function createSortSession({
           taskId: filed.task.id,
           original: filed.task.words,
           words: filed.words,
+          mode: filed.mode,
           placeId: filed.placeId,
+          withWhom: filed.withWhom,
           hasNote: filed.task.hasNote,
           changeId: makeId(),
+          quickChangeId: null,
           openedAt: now().getTime(),
-          reopened: true,
         };
         fields = {};
         remove = 0;
@@ -459,6 +636,8 @@ export function createSortSession({
       undoProblem = null;
       notice = null;
       filedIn = null;
+      filedWith = false;
+      lastQuick = null;
       placesOutOfDate = false;
       focusToken = 0;
       notify();

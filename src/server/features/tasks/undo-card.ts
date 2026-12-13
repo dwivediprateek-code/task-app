@@ -5,21 +5,21 @@ import { lockTask, recordChange } from "./change.ts";
 
 export type LooseEnd = { id: string; words: string };
 
-export type UndoSortResult =
+export type UndoCardResult =
   | { ok: true; task: LooseEnd }
   | { ok: false; code: "not_found" }
   | { ok: false; code: "changed" };
 
 /**
- * AC-002.5: the copy kept before sorting goes back exactly, so the loose end returns to Unsorted
- * with its original words, note and place in the list.
+ * AC-002.5 and AC-003.3: the copy kept before any card action goes back exactly, so the loose end
+ * returns to Unsorted with its original words, note and place, and out of Trash if it was deleted.
  */
-export async function undoSort(
+export async function undoCard(
   withAccount: Database["withAccount"],
   accountId: string,
   { id, changeId, undoes }: { id: string; changeId: string; undoes: string },
   now: Date,
-): Promise<UndoSortResult> {
+): Promise<UndoCardResult> {
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
     const task = await lockTask(product, id);
     if (!task) return { ok: false, code: "not_found" };
@@ -28,8 +28,9 @@ export async function undoSort(
     if (task.last_change_id === changeId) {
       return { ok: true, task: { id, words: task.words } };
     }
+    const fromCard = ["ready", "with_others", "later", "done", "trashed"] as const;
     if (
-      task.state !== "ready" ||
+      !(fromCard as readonly string[]).includes(task.state) ||
       task.last_change_id !== undoes ||
       task.words_before_sort === null ||
       task.note_before_sort === null
@@ -46,6 +47,10 @@ export async function undoSort(
         place_id: null,
         ready_since: null,
         done_at: null,
+        with_whom: null,
+        handed_over_on: null,
+        state_before_trash: null,
+        trashed_at: null,
         words_before_sort: null,
         note_before_sort: null,
         ...recordChange(changeId, now),

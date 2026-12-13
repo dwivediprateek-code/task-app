@@ -82,7 +82,7 @@ Tests use throwaway databases named `test_…` and refuse to run against any oth
 
 - Moments are in UTC, and days are worked out in the account's time zone.
 - "Bring back on" for a Later task is applied when that account's lists are next loaded. It gives the same result however often it runs, and works if the computer was off that day.
-- Once an hour the server removes Trash older than 30 days and old sessions.
+- At server start and once a day, the server removes Trash older than 30 days in small batches. Old sessions are removed at start and every hour.
 
 ## Changes sent by a device
 

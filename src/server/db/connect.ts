@@ -1,5 +1,5 @@
 import { Kysely, PostgresDialect } from "kysely";
-import { Pool } from "pg";
+import { Pool, types } from "pg";
 import type { Config } from "../config.ts";
 import type { Tables } from "./tables.ts";
 
@@ -7,6 +7,10 @@ import type { Tables } from "./tables.ts";
 export type DatabaseRole = "owner" | "accounts" | "product";
 
 export type { Tables };
+
+// A day is a day, not a moment. PostgreSQL's default parser would turn `date` into a Date in the
+// computer's time zone; plain text keeps 2026-12-13 the same everywhere.
+types.setTypeParser(1082, (value: string) => value);
 
 export function connect(config: Config, role: DatabaseRole): Kysely<Tables> {
   const password = {

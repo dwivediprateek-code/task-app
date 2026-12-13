@@ -67,17 +67,39 @@ export function undoFinish(id: string, changeId: string, undoes: string) {
   });
 }
 
-export function sortTask(input: { id: string; changeId: string; words: string; placeId: string }) {
-  return request(`/api/tasks/${encodeURIComponent(input.id)}/sort`, readyItem, {
+export const withOthersCard = z.object({
+  state: z.literal("with_others"),
+  id: z.string(),
+  words: z.string(),
+  placeId: z.null(),
+  readySince: z.null(),
+  withWhom: z.string(),
+  handedOverOn: z.string(),
+});
+export type WithOthersCard = z.infer<typeof withOthersCard>;
+
+export function sortTask(input: {
+  id: string;
+  changeId: string;
+  words: string;
+  placeId?: string;
+  withWhom?: string;
+}) {
+  return request(`/api/tasks/${encodeURIComponent(input.id)}/sort`, readyItem.or(withOthersCard), {
     method: "POST",
-    body: { changeId: input.changeId, words: input.words, placeId: input.placeId },
+    body: {
+      changeId: input.changeId,
+      words: input.words,
+      ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
+      ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
+    },
     account: accountHeader(),
   });
 }
 
 export function undoSortTask(input: { id: string; changeId: string; undoes: string }) {
   return request(
-    `/api/tasks/${encodeURIComponent(input.id)}/undo-sort`,
+    `/api/tasks/${encodeURIComponent(input.id)}/undo-card`,
     z.object({ id: z.string(), words: z.string() }),
     {
       method: "POST",
@@ -85,4 +107,135 @@ export function undoSortTask(input: { id: string; changeId: string; undoes: stri
       account: accountHeader(),
     },
   );
+}
+
+export const taskState = z.enum(["unsorted", "ready", "with_others", "later", "done", "trashed"]);
+export type TaskState = z.infer<typeof taskState>;
+
+export const listItem = z.object({
+  id: z.string(),
+  lastChangeId: z.string().nullable(),
+  words: z.string(),
+  placeId: z.string().nullable(),
+  withWhom: z.string().nullable(),
+  handedOverOn: z.string().nullable(),
+  doneAt: z.string().nullable(),
+  trashedAt: z.string().nullable(),
+  daysLeft: z.number().nullable(),
+});
+export type ListItem = z.infer<typeof listItem>;
+
+export const countsResult = z.object({
+  unsorted: z.number(),
+  withOthers: z.number(),
+  later: z.number(),
+  done: z.number(),
+  trashed: z.number(),
+});
+export type Counts = z.infer<typeof countsResult>;
+
+export const movedTask = z.object({
+  id: z.string(),
+  state: taskState,
+  words: z.string(),
+  placeId: z.string().nullable(),
+  readySince: z.string().nullable(),
+  withWhom: z.string().nullable(),
+  handedOverOn: z.string().nullable(),
+  doneAt: z.string().nullable(),
+  trashedAt: z.string().nullable(),
+});
+export type MovedTask = z.infer<typeof movedTask>;
+
+export const taskDetail = z.object({
+  id: z.string(),
+  words: z.string(),
+  note: z.string(),
+  state: taskState,
+  placeId: z.string().nullable(),
+  withWhom: z.string().nullable(),
+  handedOverOn: z.string().nullable(),
+  readySince: z.string().nullable(),
+  doneAt: z.string().nullable(),
+  trashedAt: z.string().nullable(),
+  lastChangeId: z.string().nullable(),
+});
+export type TaskDetail = z.infer<typeof taskDetail>;
+
+export const restoreResult = z.object({
+  ok: z.literal(true),
+  task: movedTask,
+  placeReplaced: z.boolean(),
+});
+export type RestoreResult = z.infer<typeof restoreResult>;
+
+export type ListState = "with_others" | "later" | "done" | "trashed";
+
+export function listState(state: ListState, signal?: AbortSignal) {
+  return request(`/api/tasks?state=${state}`, z.array(listItem), {
+    account: accountHeader(),
+    ...(signal ? { signal } : {}),
+  });
+}
+
+export function getCounts(signal?: AbortSignal) {
+  return request("/api/tasks/counts", countsResult, {
+    account: accountHeader(),
+    ...(signal ? { signal } : {}),
+  });
+}
+
+export function getTaskDetail(id: string, signal?: AbortSignal) {
+  return request(`/api/tasks/${encodeURIComponent(id)}`, taskDetail, {
+    account: accountHeader(),
+    ...(signal ? { signal } : {}),
+  });
+}
+
+export function moveTask(input: {
+  id: string;
+  changeId: string;
+  to: "ready" | "with_others" | "later" | "done" | "trashed";
+  words?: string;
+  placeId?: string;
+  withWhom?: string;
+}) {
+  return request(`/api/tasks/${encodeURIComponent(input.id)}/move`, movedTask, {
+    method: "POST",
+    body: {
+      changeId: input.changeId,
+      to: input.to,
+      ...(input.words === undefined ? {} : { words: input.words }),
+      ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
+      ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
+    },
+    account: accountHeader(),
+  });
+}
+
+export function restoreTask(input: { id: string; changeId: string; undoes: string }) {
+  return request(`/api/tasks/${encodeURIComponent(input.id)}/restore`, restoreResult, {
+    method: "POST",
+    body: { changeId: input.changeId, undoes: input.undoes },
+    account: accountHeader(),
+  });
+}
+
+export function editTask(input: {
+  id: string;
+  changeId: string;
+  words?: string;
+  note?: string;
+  placeId?: string | null;
+}) {
+  return request(`/api/tasks/${encodeURIComponent(input.id)}`, taskDetail, {
+    method: "PATCH",
+    body: {
+      changeId: input.changeId,
+      ...(input.words === undefined ? {} : { words: input.words }),
+      ...(input.note === undefined ? {} : { note: input.note }),
+      ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
+    },
+    account: accountHeader(),
+  });
 }

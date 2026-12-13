@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { messages } from "../../shared/messages.ts";
+import { taskChanges } from "../data/changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
@@ -9,9 +10,15 @@ import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
 import { SignUp } from "../features/accounts/sign-up.tsx";
+import { Done } from "../features/lists/done.tsx";
+import { Later } from "../features/lists/later.tsx";
+import { Trash } from "../features/lists/trash.tsx";
+import { WithOthers } from "../features/lists/with-others.tsx";
+import { More } from "../features/more/more.tsx";
 import { Ready } from "../features/ready/ready.tsx";
 import { Settings } from "../features/settings/settings.tsx";
 import { Sorting } from "../features/sorting/sorting.tsx";
+import { TaskPage } from "../features/task/task-page.tsx";
 import { Unsorted } from "../features/tasks/unsorted.tsx";
 import { Button } from "../ui/button.tsx";
 import { AppLayout } from "./app-layout.tsx";
@@ -59,6 +66,7 @@ export function App() {
     unsaved.discard();
     ticking.discard();
     sorting.discard();
+    taskChanges.forget();
     forgetPageAccount();
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
@@ -93,6 +101,7 @@ export function App() {
           unsaved.discard();
           ticking.discard();
           sorting.discard();
+          taskChanges.forget();
           forgetAccountLists();
           becomeAccount(state.account);
           void queryClient.invalidateQueries({ queryKey: ["session"] });
@@ -149,11 +158,83 @@ export function App() {
         }
       />
       <Route
+        path="/more"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <More accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
         path="/sort"
         element={
           signedIn ? (
             <AppLayout account={state.account}>
               <Sorting accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/tasks/:id"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account} wide>
+              <TaskPage accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/with-others"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <WithOthers accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/later"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Later accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/done"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Done accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/trash"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Trash accountId={state.account.id} />
             </AppLayout>
           ) : (
             signIn

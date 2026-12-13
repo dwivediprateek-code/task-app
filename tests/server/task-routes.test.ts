@@ -134,7 +134,19 @@ describe("AC-001.5 catching a thought", () => {
       headers: headersOf(browser),
     });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ id, words: "Has a note", note: "the long part" });
+    expect(response.json()).toEqual({
+      id,
+      words: "Has a note",
+      note: "the long part",
+      state: "unsorted",
+      placeId: null,
+      withWhom: null,
+      handedOverOn: null,
+      readySince: null,
+      doneAt: null,
+      trashedAt: null,
+      lastChangeId: null,
+    });
   });
 
   test("a missing or malformed ID in the address is not found", async () => {
@@ -152,17 +164,19 @@ describe("AC-001.5 catching a thought", () => {
 
   test("the list needs to be told which state", async () => {
     const browser = await newAccount("state@example.com");
-    for (const url of ["/api/tasks", "/api/tasks?state=done"]) {
+    for (const url of ["/api/tasks", "/api/tasks?state=unknown"]) {
       const response = await server.inject({ method: "GET", url, headers: headersOf(browser) });
       expect(response.statusCode).toBe(422);
     }
-    const ready = await server.inject({
-      method: "GET",
-      url: "/api/tasks?state=ready",
-      headers: headersOf(browser),
-    });
-    expect(ready.statusCode).toBe(200);
-    expect(ready.json()).toEqual([]);
+    for (const state of ["ready", "done", "later", "with_others", "trashed"]) {
+      const response = await server.inject({
+        method: "GET",
+        url: `/api/tasks?state=${state}`,
+        headers: headersOf(browser),
+      });
+      expect(response.statusCode, state).toBe(200);
+      expect(response.json(), state).toEqual([]);
+    }
   });
 });
 

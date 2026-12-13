@@ -77,11 +77,11 @@ All are guarded, like the other routes marked * in 001. A malformed or unknown t
 | `GET /api/places` | | 200 `[{ id, name, colour }]`, in the person's order |
 | `GET /api/tasks?state=ready` | | 200 `[{ id, words, placeId, readySince }]`, in `compareReady` order |
 | `POST /api/tasks/:id/sort` | changeId, words, placeId | 200 ready task. 409 `already_sorted`. 404 `place_not_found`, the same for a missing place and another account's. 422 `invalid` with fields `words`, `placeId`, or `note: "too_long"` |
-| `POST /api/tasks/:id/undo-sort` | changeId, undoes | 200 loose end. 409 `changed` |
+| `POST /api/tasks/:id/undo-card` | changeId, undoes | 200 loose end. 409 `changed` |
 | `POST /api/tasks/:id/done` | changeId | 200 `{ id }`. 409 `changed` |
 | `POST /api/tasks/:id/undo-done` | changeId, undoes | 200 ready task. 409 `changed` |
 
-`changeId` and `undoes` must be UUIDv7, otherwise 422. Look the place up inside the same transaction, before updating. Places come from `features/places/index.ts` (`listPlaces`, `hasPlace`), never from the tasks area reading that table.
+`changeId` and `undoes` must be UUIDv7, otherwise 422. The undo route was named `undo-sort` in 002; 003 renamed it `undo-card` when the three quick actions began sharing it. Look the place up inside the same transaction, before updating. Places come from `features/places/index.ts` (`listPlaces`, `hasPlace`), never from the tasks area reading that table.
 
 ## Browser: what is kept where
 

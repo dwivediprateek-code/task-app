@@ -1,0 +1,132 @@
+.task-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.task-page-wide {
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+  align-items: start;
+  max-width: 72rem;
+}
+
+.task-siblings {
+  min-width: 0;
+}
+
+.task-siblings h2 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+}
+
+.task-siblings ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.task-siblings li {
+  border-bottom: 1px solid #d8dde3;
+}
+
+.task-siblings a {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--touch) + 2px);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.task-siblings a[aria-current="page"] {
+  font-weight: 700;
+}
+
+.task-panel {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+
+.task-panel-top {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.task-panel h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 4vw, 1.75rem);
+  overflow-wrap: anywhere;
+}
+
+.task-panel h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.task-fields {
+  display: grid;
+  gap: 1rem;
+}
+
+.task-note {
+  width: 100%;
+  min-height: 7rem;
+  padding: 0.6rem 0.65rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+
+.task-note-links {
+  margin-top: 0.35rem;
+  padding: 0.5rem;
+  border: 1px solid #d8dde3;
+  border-radius: 6px;
+}
+
+.task-note-links .field-label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.task-with-whom {
+  margin: 0;
+  font-weight: 700;
+}
+
+.task-save-row,
+.task-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.task-missing {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.task-missing h1 {
+  margin: 0.5rem 0;
+}
+
+@media (max-width: 719px) {
+  .task-page {
+    display: block;
+  }
+
+  .task-panel {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+}

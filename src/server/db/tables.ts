@@ -50,6 +50,12 @@ export type TaskRow = {
   /** The words and note as they were before sorting, so undo puts them back exactly. */
   words_before_sort: string | null;
   note_before_sort: string | null;
+  /** Who has it, and the plain day it was handed over (0004). */
+  with_whom: string | null;
+  handed_over_on: string | null;
+  /** Only a trashed task has both: the state to restore and the moment it was trashed (0004). */
+  state_before_trash: TaskState | null;
+  trashed_at: Date | null;
   created_at: Date;
   updated_at: Date;
 };

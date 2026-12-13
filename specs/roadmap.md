@@ -8,7 +8,7 @@ Built one at a time, in this order. Each ends with something the owner tries on 
 |---|---|---|
 | 001-catch-thoughts | Create a private account, empty your head into one box, and see it on your other device | Done |
 | 002-sort-into-ready | Sort each thought into a first step at a place, then tick it off | Done |
-| 003-other-lists | Hand a task to someone, keep it for later, finish it or delete it, and open any task | Approved |
+| 003-other-lists | Hand a task to someone, keep it for later, finish it or delete it, and open any task | Done |
 | 004-projects | Group tasks, and see which projects are stuck | |
 | 005-dates | Set a due date, or put a task away until a day | |
 | 006-weekly-reset | Do the five-step reset and see how many weeks you've finished | |

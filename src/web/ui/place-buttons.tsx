@@ -1,0 +1,64 @@
+import type { RefObject } from "react";
+import "./place-buttons.css";
+
+export type PlaceOption = { id: string; name: string; colour: string };
+
+/** The coloured place buttons, shared by the card and the place question. */
+export function PlaceButtons({
+  places,
+  value,
+  onChange,
+  legend = "Place",
+  name = "place",
+  error,
+  errorId = "place-error",
+  firstInputRef,
+}: {
+  places: readonly PlaceOption[];
+  value: string | null;
+  onChange: (placeId: string) => void;
+  legend?: string;
+  name?: string;
+  error?: string | undefined;
+  errorId?: string;
+  firstInputRef?: RefObject<HTMLInputElement | null>;
+}) {
+  return (
+    <fieldset className="place-field" aria-describedby={error ? errorId : undefined}>
+      <legend className="field-label">{legend}</legend>
+      <div className="place-list">
+        {places.map((place, index) => (
+          <label
+            className="place-button"
+            key={place.id}
+            data-colour={place.colour}
+            data-chosen={value === place.id ? "true" : undefined}
+          >
+            <input
+              ref={(element) => {
+                if (index === 0 && firstInputRef) firstInputRef.current = element;
+              }}
+              type="radio"
+              name={name}
+              value={place.id}
+              checked={value === place.id}
+              onChange={() => onChange(place.id)}
+              aria-invalid={error ? true : undefined}
+            />
+            <span className="place-name">{place.name}</span>
+            {value === place.id ? (
+              <span className="place-tick" aria-hidden="true">
+                ✓
+              </span>
+            ) : null}
+          </label>
+        ))}
+      </div>
+      {error ? (
+        <p className="field-error" id={errorId} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}

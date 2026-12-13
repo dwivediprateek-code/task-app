@@ -1,0 +1,14 @@
+.note-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-text a {
+  display: inline-block;
+  min-height: var(--touch);
+  padding: 0 0.1rem;
+  color: var(--ink);
+  font-weight: 700;
+  vertical-align: middle;
+}

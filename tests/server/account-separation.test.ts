@@ -286,3 +286,145 @@ describe("AC-002.12 the database keeps filed and ticked tasks apart too", () => 
     expect(left).toEqual([]);
   });
 });
+
+async function newTask(accountId: string): Promise<string> {
+  const id = randomUUID();
+  const at = new Date("2026-12-13T11:00:00Z");
+  await real
+    .as("owner")
+    .insertInto("tasks")
+    .values({
+      id,
+      account_id: accountId,
+      words: "A task for the state rules",
+      note: "",
+      state: "unsorted",
+      created_at: at,
+      updated_at: at,
+    })
+    .execute();
+  return id;
+}
+
+describe("AC-003.1 to AC-003.7 the database keeps each state honest", () => {
+  test("With others needs a name and a day", async () => {
+    const id = await newTask(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product.updateTable("tasks").set({ state: "with_others" }).where("id", "=", id).execute(),
+      ),
+    ).rejects.toThrow(/with_others_is_whole/);
+
+    await database.withAccount(accountA, (product) =>
+      product
+        .updateTable("tasks")
+        .set({ state: "with_others", with_whom: "Sam", handed_over_on: "2026-12-13" })
+        .where("id", "=", id)
+        .execute(),
+    );
+    const row = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["state", "with_whom", "handed_over_on", "place_id"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({
+      state: "with_others",
+      with_whom: "Sam",
+      handed_over_on: "2026-12-13",
+      place_id: null,
+    });
+  });
+
+  test("a name is only kept where it belongs, and comes with its day", async () => {
+    const later = await newTask(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("tasks")
+          .set({ state: "later", with_whom: "Sam", handed_over_on: "2026-12-13" })
+          .where("id", "=", later)
+          .execute(),
+      ),
+    ).rejects.toThrow(/with_whom_only_where_allowed/);
+
+    const bare = await newTask(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("tasks")
+          .set({ handed_over_on: "2026-12-13" })
+          .where("id", "=", bare)
+          .execute(),
+      ),
+    ).rejects.toThrow(/with_whom_is_whole/);
+  });
+
+  test("a long name is refused", async () => {
+    const id = await newTask(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("tasks")
+          .set({ state: "with_others", with_whom: "n".repeat(61), handed_over_on: "2026-12-13" })
+          .where("id", "=", id)
+          .execute(),
+      ),
+    ).rejects.toThrow(/with_whom_fits/);
+  });
+
+  test("Trash needs the state it came from and the moment", async () => {
+    const id = await newTask(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product.updateTable("tasks").set({ state: "trashed" }).where("id", "=", id).execute(),
+      ),
+    ).rejects.toThrow(/trash_is_whole/);
+
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("tasks")
+          .set({ state: "trashed", state_before_trash: "trashed", trashed_at: new Date() })
+          .where("id", "=", id)
+          .execute(),
+      ),
+    ).rejects.toThrow(/state_before_trash_is_real/);
+
+    await database.withAccount(accountA, (product) =>
+      product
+        .updateTable("tasks")
+        .set({ state: "trashed", state_before_trash: "unsorted", trashed_at: new Date() })
+        .where("id", "=", id)
+        .execute(),
+    );
+    const row = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["state", "state_before_trash"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({ state: "trashed", state_before_trash: "unsorted" });
+  });
+
+  test("the product role deletes only its own tasks", async () => {
+    const mine = await newTask(accountA);
+    const theirs = await newTask(accountB);
+    const own = await database.withAccount(accountA, (product) =>
+      product.deleteFrom("tasks").where("id", "=", mine).executeTakeFirst(),
+    );
+    expect(Number(own.numDeletedRows)).toBe(1);
+
+    const other = await database.withAccount(accountA, (product) =>
+      product.deleteFrom("tasks").where("id", "=", theirs).executeTakeFirst(),
+    );
+    expect(Number(other.numDeletedRows)).toBe(0);
+    const left = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select("id")
+      .where("id", "=", theirs)
+      .execute();
+    expect(left).toEqual([{ id: theirs }]);
+  });
+});

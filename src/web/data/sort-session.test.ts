@@ -1,7 +1,13 @@
 import { uuidv7 } from "uuidv7";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { PlaceItem } from "./places.ts";
-import { createSortSession, type SortOutcome, type UndoSortOutcome } from "./sort-session.ts";
+import {
+  createSortSession,
+  type MoveOutcome,
+  type QuickAction,
+  type SortOutcome,
+  type UndoSortOutcome,
+} from "./sort-session.ts";
 import type { ThoughtItem } from "./tasks.ts";
 
 const places: PlaceItem[] = [
@@ -17,22 +23,32 @@ type Sort = (input: {
   id: string;
   changeId: string;
   words: string;
-  placeId: string;
+  placeId?: string;
+  withWhom?: string;
 }) => Promise<SortOutcome>;
 
 type Undo = (input: { id: string; changeId: string; undoes: string }) => Promise<UndoSortOutcome>;
+type Move = (input: {
+  id: string;
+  changeId: string;
+  to: QuickAction;
+  words?: string;
+  placeId?: string;
+  withWhom?: string;
+}) => Promise<MoveOutcome>;
 
-function sessionOf({ sort, undoSort }: { sort?: Sort; undoSort?: Undo } = {}) {
-  const saved = (input: { id: string; words: string; placeId: string }): SortOutcome => ({
+function sessionOf({ sort, move, undoSort }: { sort?: Sort; move?: Move; undoSort?: Undo } = {}) {
+  const saved = (input: { id: string; words: string; placeId?: string }): SortOutcome => ({
     kind: "saved",
     task: {
       id: input.id,
       words: input.words,
-      placeId: input.placeId,
+      placeId: input.placeId ?? "computer",
       readySince: "2026-12-13T09:00:00.000Z",
     },
   });
   const sortMock = vi.fn<Sort>(async (input) => saved(input));
+  const moveMock = vi.fn<Move>(async () => ({ kind: "saved" }));
   const undoMock = vi.fn<Undo>(async (input) => ({
     kind: "saved",
     task: { id: input.id, words: "original" },
@@ -41,9 +57,10 @@ function sessionOf({ sort, undoSort }: { sort?: Sort; undoSort?: Undo } = {}) {
     now: () => new Date("2026-12-13T09:00:00Z"),
     makeId: () => uuidv7(),
     sort: sort ?? sortMock,
+    move: move ?? moveMock,
     undoSort: undoSort ?? undoMock,
   });
-  return { session, sort: sortMock, undoSort: undoMock };
+  return { session, sort: sortMock, move: moveMock, undoSort: undoMock };
 }
 
 function sync(
@@ -68,7 +85,9 @@ describe("AC-002.1 the card and the quickest path", () => {
       taskId: older.id,
       original: "Older",
       words: "Older",
+      mode: "me",
       placeId: null,
+      withWhom: "",
       hasNote: false,
     });
     expect(session.getSnapshot().left).toBe(1);
@@ -131,7 +150,12 @@ describe("AC-002.1 the card and the quickest path", () => {
       .mockResolvedValueOnce({ kind: "failed" })
       .mockImplementationOnce(async (input) => ({
         kind: "saved",
-        task: { id: input.id, words: input.words, placeId: input.placeId, readySince: "now" },
+        task: {
+          id: input.id,
+          words: input.words,
+          placeId: input.placeId as string,
+          readySince: "now",
+        },
       }));
     const { session } = sessionOf({ sort });
     sync(session, [thought("Retry me")]);
@@ -183,7 +207,12 @@ describe("AC-002.2 and AC-002.3 what is missing or too long", () => {
       .mockResolvedValueOnce({ kind: "note_too_long" })
       .mockImplementationOnce(async (input) => ({
         kind: "saved",
-        task: { id: input.id, words: input.words, placeId: input.placeId, readySince: "now" },
+        task: {
+          id: input.id,
+          words: input.words,
+          placeId: input.placeId as string,
+          readySince: "now",
+        },
       }));
     const { session } = sessionOf({ sort });
     sync(session, [thought("Original words")]);
@@ -407,5 +436,162 @@ describe("AC-002.5 and AC-002.6 undo", () => {
     await session.file();
     expect(session.getSnapshot().notice).toBe("already-sorted");
     expect(session.getSnapshot().card?.taskId).toBe(second.id);
+  });
+});
+
+describe("AC-003.1 someone else has it", () => {
+  test("filing with a name sends the name and no place", async () => {
+    const sort = vi.fn<Sort>(async (input) => ({
+      kind: "saved",
+      task: {
+        state: "with_others",
+        id: input.id,
+        words: input.words,
+        withWhom: input.withWhom ?? "",
+        handedOverOn: "2026-12-13",
+      },
+    }));
+    const { session } = sessionOf({ sort });
+    sync(session, [thought("Waiting")]);
+    session.setMode("someone");
+    session.setWithWhom("Sam");
+    session.setWords("Waiting for a reply");
+    await session.file();
+    expect(sort.mock.calls[0]?.[0]).toMatchObject({
+      withWhom: "Sam",
+      words: "Waiting for a reply",
+    });
+    expect(sort.mock.calls[0]?.[0].placeId).toBeUndefined();
+    expect(session.getSnapshot()).toMatchObject({
+      filedWith: true,
+      filedIn: "Sam",
+      notice: "filed",
+    });
+  });
+
+  test("switching sides keeps the place and the name", async () => {
+    const { session } = sessionOf();
+    sync(session, [thought("Both sides")]);
+    session.choosePlace("calls");
+    session.setMode("someone");
+    session.setWithWhom("Alex");
+    session.setMode("me");
+    expect(session.getSnapshot().card).toMatchObject({ placeId: "calls", withWhom: "Alex" });
+    session.setMode("someone");
+    expect(session.getSnapshot().card).toMatchObject({ placeId: "calls", withWhom: "Alex" });
+  });
+
+  test("a missing name is said beside the field", async () => {
+    const { session, sort } = sessionOf();
+    sync(session, [thought("No name")]);
+    session.setMode("someone");
+    session.setWords("No name");
+    await session.file();
+    expect(sort).not.toHaveBeenCalled();
+    expect(session.getSnapshot().fields.withWhom).toBe("missing");
+    expect(session.getSnapshot().focusToken).toBe(1);
+  });
+});
+
+describe("AC-003.2 and AC-003.3 quick actions and their undo", () => {
+  test("Keep for later works on an untouched card and Undo refills it", async () => {
+    const { session, move } = sessionOf();
+    sync(session, [thought("Later please")]);
+    await session.quick("later");
+    expect(move.mock.calls[0]?.[0]).toMatchObject({ to: "later", words: "Later please" });
+    expect(session.getSnapshot()).toMatchObject({ notice: "later", canUndo: true });
+    await session.undo();
+    expect(session.getSnapshot().card).toMatchObject({
+      words: "Later please",
+      mode: "me",
+    });
+    // A reopened card nobody has edited can be skipped without a question.
+    expect(session.getSnapshot().hasChanges).toBe(false);
+  });
+
+  test("each quick action names itself", async () => {
+    for (const action of ["done", "trashed"] as const) {
+      const { session } = sessionOf();
+      sync(session, [thought("Quick")]);
+      await session.quick(action);
+      expect(session.getSnapshot().notice).toBe(action);
+    }
+  });
+
+  test("a failed quick action keeps the card and retries with the same change ID", async () => {
+    const move = vi
+      .fn<Move>()
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockResolvedValueOnce({ kind: "saved" });
+    const { session } = sessionOf({ move });
+    sync(session, [thought("Try twice")]);
+    await session.quick("later");
+    expect(session.getSnapshot().problem).toBe("not-saved");
+    await session.retry();
+    expect(move.mock.calls[0]?.[0].changeId).toBe(move.mock.calls[1]?.[0].changeId);
+    expect(session.getSnapshot().notice).toBe("later");
+  });
+
+  test("Undo after a quick action reopens the card with the place it had", async () => {
+    const { session } = sessionOf();
+    sync(session, [thought("With a place")]);
+    session.choosePlace("calls");
+    await session.quick("done");
+    await session.undo();
+    expect(session.getSnapshot().card).toMatchObject({
+      words: "With a place",
+      mode: "me",
+      placeId: "calls",
+    });
+  });
+});
+
+describe("AC-003.2 a quick action that cannot save says why", () => {
+  test("a name the server refuses lands beside the name and the card stays", async () => {
+    const move = vi
+      .fn<Move>()
+      .mockResolvedValue({ kind: "invalid", fields: { withWhom: "too_long" } });
+    const { session } = sessionOf({ move });
+    sync(session, [thought("A long name")]);
+    session.setMode("someone");
+    session.setWithWhom("x".repeat(61));
+    await session.quick("done");
+    expect(session.getSnapshot().fields.withWhom).toBe("too_long");
+    expect(session.getSnapshot().notice).toBeNull();
+    expect(session.getSnapshot().card?.words).toBe("A long name");
+    expect(session.getSnapshot().focusToken).toBe(1);
+  });
+
+  test("a task another device already moved says so and moves on", async () => {
+    const move = vi.fn<Move>().mockResolvedValue({ kind: "wrong_state" });
+    const { session } = sessionOf({ move });
+    sync(session, [thought("Already moved")]);
+    await session.quick("later");
+    expect(session.getSnapshot().notice).toBe("already-sorted");
+    expect(session.getSnapshot().card).toBeNull();
+    expect(session.getSnapshot().ending).toBe("all-sorted");
+  });
+
+  test("Skip does nothing while Undo is in flight", async () => {
+    let release: (outcome: UndoSortOutcome) => void = () => {
+      // Replaced as soon as the undo request starts.
+    };
+    const undoSort = vi.fn<Undo>(
+      () =>
+        new Promise<UndoSortOutcome>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const { session } = sessionOf({ undoSort });
+    sync(session, [thought("Next card"), thought("Undo race")]);
+    await session.quick("later");
+    const undoing = session.undo();
+    expect(session.getSnapshot().undoing).toBe(true);
+    session.skip();
+    expect(session.getSnapshot().card?.words).toBe("Next card");
+    release({ kind: "saved", task: { id: "x", words: "Undo race" } });
+    await undoing;
+    expect(session.getSnapshot().undoing).toBe(false);
+    expect(session.getSnapshot().card?.words).toBe("Undo race");
   });
 });

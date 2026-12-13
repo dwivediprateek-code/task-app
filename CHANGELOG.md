@@ -4,6 +4,16 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Other lists
+
+- Hand a task to someone by choosing "Someone else" and adding their name. It moves to With others with the day it was handed over.
+- Keep a task for later, mark it done or delete it from the Sort card, behind one "More actions" control. Undo covers all four card actions.
+- With others, Later, Done and Trash are on a new More page with counts. The lists show their tasks in the right order and let you act on each one.
+- Open any task to change its words, note, place or state, on a phone page or a desktop panel. Notes stay plain text, and web addresses open safely.
+- Reopen a done task, restore one from Trash, or move it between lists. A trashed task with no place goes to Anywhere and says so.
+- Trash empties itself after 30 days, and Done shows the last 90 days.
+- G then L opens Later on a desktop.
+
 ### Sorting into Ready
 
 - Loose ends are sorted one at a time, oldest first. A card starts with the original words, and nothing is chosen as its place.

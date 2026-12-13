@@ -1,0 +1,54 @@
+import { Link, useSearchParams } from "react-router";
+import { useCounts } from "../../data/use-counts.ts";
+import { Button } from "../../ui/button.tsx";
+import "./more.css";
+
+const lists = [
+  { label: "With others", to: "/with-others", key: "withOthers" },
+  { label: "Later", to: "/later", key: "later" },
+  { label: "Done", to: "/done", key: "done" },
+  { label: "Trash", to: "/trash", key: "trashed" },
+] as const;
+
+/** AC-003.9: one page for the four other lists, with counts that match them. */
+export function More({ accountId }: { accountId: string }) {
+  const counts = useCounts(accountId);
+  const [params] = useSearchParams();
+  const cameFrom = params.get("from");
+
+  return (
+    <section className="more">
+      <h1>More</h1>
+
+      {counts.isPending && !counts.data ? <p role="status">Loading counts…</p> : null}
+      {counts.isError && counts.data ? (
+        <p className="more-stale" role="status">
+          These counts may be out of date.
+        </p>
+      ) : null}
+      {counts.isError && !counts.data ? (
+        <div className="more-problem" role="alert">
+          <p>Couldn't load the counts.</p>
+          <Button type="button" onClick={() => void counts.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
+
+      <ul className="more-list">
+        {lists.map((list) => (
+          <li key={list.to}>
+            <Link
+              className="more-link"
+              to={list.to}
+              aria-current={cameFrom === list.to ? "page" : undefined}
+            >
+              <span>{list.label}</span>
+              <span className="more-count">{counts.data ? counts.data[list.key] : "—"}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

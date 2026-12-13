@@ -1,18 +1,25 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { localDay } from "../../shared/day.ts";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/open-database.ts";
+import { accountTimeZone } from "../features/accounts/index.ts";
 import {
   catchThought,
+  countStates,
+  editTask,
   finishTask,
   getTask,
   isChangeId,
   isTaskId,
   listReady,
+  listState,
   listUnsorted,
+  moveTask,
+  restoreTask,
   sortTask,
+  undoCard,
   undoFinish,
-  undoSort,
 } from "../features/tasks/index.ts";
 import { requiresSignIn } from "./signed-in.ts";
 
@@ -27,7 +34,16 @@ const catchBody = z.object({
 const sortBody = z.object({
   changeId: z.string(),
   words: z.string(),
-  placeId: z.string(),
+  placeId: z.string().optional(),
+  withWhom: z.string().optional(),
+});
+
+const moveBody = z.object({
+  changeId: z.string(),
+  to: z.enum(["ready", "with_others", "later", "done", "trashed"]),
+  words: z.string().optional(),
+  placeId: z.string().optional(),
+  withWhom: z.string().optional(),
 });
 
 const undoBody = z.object({
@@ -36,6 +52,13 @@ const undoBody = z.object({
 });
 
 const changeBody = z.object({ changeId: z.string() });
+
+const editBody = z.object({
+  changeId: z.string(),
+  words: z.string().optional(),
+  note: z.string().optional(),
+  placeId: z.string().nullable().optional(),
+});
 
 function accountOf(request: FastifyRequest): string | null {
   return request.accountId;
@@ -52,7 +75,20 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     const state = (request.query as Record<string, unknown> | undefined)?.["state"];
     if (state === "unsorted") return listUnsorted(deps.database.withAccount, accountId);
     if (state === "ready") return listReady(deps.database.withAccount, accountId);
+    if (state === "with_others" || state === "later" || state === "done" || state === "trashed") {
+      const now = deps.now();
+      const timeZone = await accountTimeZone(deps.database.accounts, accountId);
+      return listState(deps.database.withAccount, accountId, state, now, timeZone);
+    }
     return reply.code(422).send({ code: "invalid", fields: {} });
+  });
+
+  server.get("/api/tasks/counts", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+    const now = deps.now();
+    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
+    return countStates(deps.database.withAccount, accountId, now, timeZone);
   });
 
   server.get("/api/tasks/:id", { preHandler: guard }, async (request, reply) => {
@@ -63,6 +99,41 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     const task = await getTask(deps.database.withAccount, accountId, id);
     if (!task) return reply.code(404).send({ code: "not_found" });
     return task;
+  });
+
+  // AC-003.8: only the fields someone changed, so two devices don't overwrite each other.
+  server.patch("/api/tasks/:id", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+
+    const id = (request.params as { id?: string }).id ?? "";
+    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+
+    const body = editBody.safeParse(request.body);
+    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+    if (!isChangeId(body.data.changeId)) {
+      return reply.code(422).send({ code: "invalid", fields: { changeId: "invalid" } });
+    }
+
+    const result = await editTask(
+      deps.database.withAccount,
+      accountId,
+      {
+        id,
+        changeId: body.data.changeId,
+        ...(body.data.words === undefined ? {} : { words: body.data.words }),
+        ...(body.data.note === undefined ? {} : { note: body.data.note }),
+        ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
+      },
+      deps.now(),
+    );
+    if (!result.ok) {
+      if (result.code === "not_found" || result.code === "place_not_found") {
+        return reply.code(404).send({ code: result.code });
+      }
+      return reply.code(422).send({ code: "invalid", fields: result.fields });
+    }
+    return result.task;
   });
 
   server.post("/api/tasks", { preHandler: guard }, async (request, reply) => {
@@ -103,11 +174,20 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       return reply.code(422).send({ code: "invalid", fields: { changeId: "invalid" } });
     }
 
+    const now = deps.now();
+    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
     const result = await sortTask(
       deps.database.withAccount,
       accountId,
-      { id, changeId: body.data.changeId, words: body.data.words, placeId: body.data.placeId },
-      deps.now(),
+      {
+        id,
+        changeId: body.data.changeId,
+        words: body.data.words,
+        today: localDay(now.toISOString(), timeZone),
+        ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
+        ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
+      },
+      now,
     );
     if (!result.ok) {
       if (result.code === "not_found" || result.code === "place_not_found") {
@@ -117,6 +197,76 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
     return result.task;
+  });
+
+  // AC-003.2: the three quick actions on a card, all or nothing.
+  server.post("/api/tasks/:id/move", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+
+    const id = (request.params as { id?: string }).id ?? "";
+    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+
+    const body = moveBody.safeParse(request.body);
+    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+    if (!isChangeId(body.data.changeId)) {
+      return reply.code(422).send({ code: "invalid", fields: { changeId: "invalid" } });
+    }
+
+    const now = deps.now();
+    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
+    const result = await moveTask(
+      deps.database.withAccount,
+      accountId,
+      {
+        id,
+        changeId: body.data.changeId,
+        to: body.data.to,
+        today: localDay(now.toISOString(), timeZone),
+        ...(body.data.words === undefined ? {} : { words: body.data.words }),
+        ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
+        ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
+      },
+      now,
+    );
+    if (!result.ok) {
+      if (result.code === "not_found" || result.code === "place_not_found") {
+        return reply.code(404).send({ code: result.code });
+      }
+      if (result.code === "wrong_state") return reply.code(409).send({ code: "wrong_state" });
+      return reply.code(422).send({ code: "invalid", fields: result.fields });
+    }
+    return result.task;
+  });
+
+  // AC-003.7: putting a trashed task back where it was.
+  server.post("/api/tasks/:id/restore", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+
+    const id = (request.params as { id?: string }).id ?? "";
+    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+
+    const body = undoBody.safeParse(request.body);
+    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+    const fields: Record<string, string> = {};
+    if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
+    if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
+    if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
+
+    const result = await restoreTask(
+      deps.database.withAccount,
+      accountId,
+      { id, changeId: body.data.changeId, undoes: body.data.undoes },
+      deps.now(),
+    );
+    if (!result.ok) {
+      if (result.code === "not_found" || result.code === "place_not_found") {
+        return reply.code(404).send({ code: result.code });
+      }
+      return reply.code(409).send({ code: "changed" });
+    }
+    return result;
   });
 
   // AC-002.9: ticking, and undoing it while the task is still on screen.
@@ -173,8 +323,8 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     return result.task;
   });
 
-  // AC-002.5: undo puts the loose end back exactly as it was.
-  server.post("/api/tasks/:id/undo-sort", { preHandler: guard }, async (request, reply) => {
+  // AC-002.5 and AC-003.3: undo puts the loose end back exactly as it was.
+  server.post("/api/tasks/:id/undo-card", { preHandler: guard }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -188,7 +338,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
     if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
 
-    const result = await undoSort(
+    const result = await undoCard(
       deps.database.withAccount,
       accountId,
       { id, changeId: body.data.changeId, undoes: body.data.undoes },

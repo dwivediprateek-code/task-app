@@ -53,3 +53,14 @@ export async function hasPlace(product: Kysely<ProductTables>, placeId: string):
     .executeTakeFirst();
   return place !== undefined;
 }
+
+/** The place a restored task goes to when its own place is gone (R-008). */
+export async function anywherePlaceId(product: Kysely<ProductTables>): Promise<string | null> {
+  const place = await product
+    .selectFrom("places")
+    .select("id")
+    .where("is_anywhere", "=", true)
+    .orderBy("position")
+    .executeTakeFirst();
+  return place?.id ?? null;
+}

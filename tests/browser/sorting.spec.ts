@@ -39,7 +39,7 @@ test("AC-002.1 a place, File it, and the next card shows", async ({ page, use })
   const words = page.getByLabel("First step");
   await words.fill("Call the plumber");
   await use(page.getByRole("radio", { name: "Calls" }));
-  await expect(page.locator(".sort-place[data-chosen='true']")).toHaveText(/Calls/);
+  await expect(page.locator(".place-button[data-chosen='true']")).toHaveText(/Calls/);
   await use(page.getByRole("button", { name: "File it" }));
 
   await expect(page.getByLabel("First step")).toHaveValue("Newer thought");

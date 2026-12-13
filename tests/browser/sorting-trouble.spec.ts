@@ -146,7 +146,7 @@ test("AC-002.6 an Undo that saved but lost its answer reopens the card on retry"
   await expect(page.getByText("All sorted")).toBeVisible();
 
   let first = true;
-  await page.route("**/api/tasks/*/undo-sort", async (route) => {
+  await page.route("**/api/tasks/*/undo-card", async (route) => {
     if (first) {
       first = false;
       await route.fetch();

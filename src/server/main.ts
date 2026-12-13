@@ -1,6 +1,7 @@
 import { readConfig } from "./config.ts";
 import { openDatabase } from "./db/open-database.ts";
 import { deleteExpiredSessions } from "./features/accounts/index.ts";
+import { purgeTrash } from "./features/tasks/index.ts";
 import { buildServer } from "./http/build-server.ts";
 
 const config = readConfig();
@@ -15,6 +16,11 @@ try {
 } catch {
   // The next hourly pass tries again.
 }
+try {
+  await purgeTrash(database, new Date());
+} catch {
+  // The next daily pass tries again.
+}
 const cleanUp = setInterval(
   () => {
     deleteExpiredSessions(database.accounts, new Date()).catch(() => undefined);
@@ -22,10 +28,18 @@ const cleanUp = setInterval(
   60 * 60 * 1000,
 );
 cleanUp.unref();
+const purge = setInterval(
+  () => {
+    purgeTrash(database, new Date()).catch(() => undefined);
+  },
+  24 * 60 * 60 * 1000,
+);
+purge.unref();
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     clearInterval(cleanUp);
+    clearInterval(purge);
     void server.close().then(() => database.close());
   });
 }
