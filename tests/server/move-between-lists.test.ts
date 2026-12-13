@@ -233,6 +233,24 @@ describe("AC-003.4 to AC-003.6 moving between lists", () => {
     });
   });
 
+  test("Done given a name keeps its place as well", async () => {
+    const browser = await newAccount("named-done@example.com");
+    const id = await insertTask(browser, {
+      words: "Handed over and finished",
+      state: "later",
+      place_id: placeOf(browser, 2),
+    });
+    expect((await moveHere(browser, id, { to: "done", withWhom: "Alex" })).statusCode).toBe(200);
+    const task = await taskInDatabase(id);
+    expect(task).toMatchObject({
+      state: "done",
+      place_id: placeOf(browser, 2),
+      with_whom: "Alex",
+      handed_over_on: "2026-12-13",
+      done_at: clock,
+    });
+  });
+
   test("Done to Later clears the done moment and keeps a place", async () => {
     const browser = await newAccount("done-later@example.com");
     const id = await insertTask(browser, {

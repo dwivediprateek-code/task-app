@@ -107,7 +107,7 @@ export async function moveTask(
     }
 
     const fromCard = task.state === "unsorted";
-    const chosenPlace = to === "with_others" || name !== null ? null : (placeId ?? task.place_id);
+    const chosenPlace = to === "with_others" ? null : (placeId ?? task.place_id);
     if (to === "ready" && !chosenPlace)
       return { ok: false, code: "invalid", fields: { placeId: "missing" } };
     if (chosenPlace && chosenPlace !== task.place_id && !(await hasPlace(product, chosenPlace))) {
