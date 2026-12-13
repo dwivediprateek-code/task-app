@@ -544,3 +544,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** The cookie point was tested on 2026-12-13. Over plain HTTP on 127.0.0.1, Chromium 159 and Firefox 159 kept a `__Host-` cookie and WebKit 27.2 dropped it. Over HTTPS all three kept it. Weakening the cookie for tests would mean testing something we don't ship. No third round, because the remaining points were one-line clarifications.
 - **Date:** 2026-12-13
 - **Affects:** R-001, AC-001.1, AC-001.3, AC-001.6, AC-001.10 to AC-001.12
+
+## D-057 · Scope · Costly
+
+- **Question:** Is the spec for feature 001 approved?
+- **Answer:** Yes, with D-051 to D-056. That includes two changes to the frozen product spec: a switch for single-key shortcuts, and refusing text that is too long for a note. The rules for matching emails and passwords were listed as costly to reverse.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" to the whole list.
+- **Date:** 2026-12-13
+- **Affects:** feature 001, R-003, R-011
