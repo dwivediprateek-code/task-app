@@ -18,4 +18,4 @@ export {
 } from "./sessions.ts";
 export { type SignInResult, signIn } from "./sign-in.ts";
 export { type SignUpFields, type SignUpResult, signUp } from "./sign-up.ts";
-export { acceptedTimeZone } from "./time-zone.ts";
+export { acceptedTimeZone, accountTimeZone } from "./time-zone.ts";

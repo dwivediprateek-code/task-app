@@ -86,7 +86,7 @@ function sortHere(
 function undoHere(browser: Browser, id: string, body: { changeId?: string; undoes: string }) {
   return server.inject({
     method: "POST",
-    url: `/api/tasks/${id}/undo-sort`,
+    url: `/api/tasks/${id}/undo-card`,
     headers: headersOf(browser),
     payload: { changeId: body.changeId ?? uuidv7(), undoes: body.undoes },
   });

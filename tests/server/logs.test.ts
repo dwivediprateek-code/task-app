@@ -10,6 +10,7 @@ const privateEmail = "secret.person@example.com";
 const privatePassword = "hunter2-is-not-real";
 const privateWords = "buy a surprise present";
 const privateNote = "a note that nobody may write to the log";
+const privateWithWhom = "a person nobody may write to the log";
 const privatePlace = "secretplace";
 const privateCookie = "a-cookie-value-nobody-may-see";
 
@@ -40,6 +41,7 @@ function expectNothingPrivate(log: string): void {
     privateWords,
     privateNote,
     privatePlace,
+    privateWithWhom,
     privateCookie,
   ]) {
     expect(log).not.toContain(secret);
@@ -118,6 +120,30 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
     payload: { changeId: uuidv7(), words: privateWords, placeId: place.id },
   });
   expect(sorted.statusCode).toBe(200);
+
+  // A hand-over logs the route and record, never the name.
+  const handedId = uuidv7();
+  await server.inject({
+    method: "POST",
+    url: "/api/tasks",
+    headers: {
+      origin,
+      cookie: `__Host-taskapp-preview=${cookie}`,
+      "taskapp-account": accountId,
+    },
+    payload: { id: handedId, words: privateWords, note: "" },
+  });
+  const handed = await server.inject({
+    method: "POST",
+    url: `/api/tasks/${handedId}/sort`,
+    headers: {
+      origin,
+      cookie: `__Host-taskapp-preview=${cookie}`,
+      "taskapp-account": accountId,
+    },
+    payload: { changeId: uuidv7(), words: privateWords, withWhom: privateWithWhom },
+  });
+  expect(handed.statusCode).toBe(200);
 
   const used = await signUp(privateEmail.toUpperCase(), privatePassword);
   expect(used.statusCode).toBe(409);

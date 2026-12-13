@@ -1,7 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { localDay } from "../../shared/day.ts";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/open-database.ts";
+import { accountTimeZone } from "../features/accounts/index.ts";
 import {
   catchThought,
   finishTask,
@@ -10,9 +12,10 @@ import {
   isTaskId,
   listReady,
   listUnsorted,
+  moveTask,
   sortTask,
+  undoCard,
   undoFinish,
-  undoSort,
 } from "../features/tasks/index.ts";
 import { requiresSignIn } from "./signed-in.ts";
 
@@ -27,7 +30,16 @@ const catchBody = z.object({
 const sortBody = z.object({
   changeId: z.string(),
   words: z.string(),
-  placeId: z.string(),
+  placeId: z.string().optional(),
+  withWhom: z.string().optional(),
+});
+
+const moveBody = z.object({
+  changeId: z.string(),
+  to: z.enum(["later", "done", "trashed"]),
+  words: z.string().optional(),
+  placeId: z.string().optional(),
+  withWhom: z.string().optional(),
 });
 
 const undoBody = z.object({
@@ -103,17 +115,66 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       return reply.code(422).send({ code: "invalid", fields: { changeId: "invalid" } });
     }
 
+    const now = deps.now();
+    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
     const result = await sortTask(
       deps.database.withAccount,
       accountId,
-      { id, changeId: body.data.changeId, words: body.data.words, placeId: body.data.placeId },
-      deps.now(),
+      {
+        id,
+        changeId: body.data.changeId,
+        words: body.data.words,
+        today: localDay(now.toISOString(), timeZone),
+        ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
+        ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
+      },
+      now,
     );
     if (!result.ok) {
       if (result.code === "not_found" || result.code === "place_not_found") {
         return reply.code(404).send({ code: result.code });
       }
       if (result.code === "already_sorted") return reply.code(409).send({ code: "already_sorted" });
+      return reply.code(422).send({ code: "invalid", fields: result.fields });
+    }
+    return result.task;
+  });
+
+  // AC-003.2: the three quick actions on a card, all or nothing.
+  server.post("/api/tasks/:id/move", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+
+    const id = (request.params as { id?: string }).id ?? "";
+    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+
+    const body = moveBody.safeParse(request.body);
+    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+    if (!isChangeId(body.data.changeId)) {
+      return reply.code(422).send({ code: "invalid", fields: { changeId: "invalid" } });
+    }
+
+    const now = deps.now();
+    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
+    const result = await moveTask(
+      deps.database.withAccount,
+      accountId,
+      {
+        id,
+        changeId: body.data.changeId,
+        to: body.data.to,
+        today: localDay(now.toISOString(), timeZone),
+        ...(body.data.words === undefined ? {} : { words: body.data.words }),
+        ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
+        ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
+      },
+      now,
+    );
+    if (!result.ok) {
+      if (result.code === "not_found" || result.code === "place_not_found") {
+        return reply.code(404).send({ code: result.code });
+      }
+      if (result.code === "wrong_state") return reply.code(409).send({ code: "wrong_state" });
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
     return result.task;
@@ -173,8 +234,8 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     return result.task;
   });
 
-  // AC-002.5: undo puts the loose end back exactly as it was.
-  server.post("/api/tasks/:id/undo-sort", { preHandler: guard }, async (request, reply) => {
+  // AC-002.5 and AC-003.3: undo puts the loose end back exactly as it was.
+  server.post("/api/tasks/:id/undo-card", { preHandler: guard }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -188,7 +249,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
     if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
 
-    const result = await undoSort(
+    const result = await undoCard(
       deps.database.withAccount,
       accountId,
       { id, changeId: body.data.changeId, undoes: body.data.undoes },

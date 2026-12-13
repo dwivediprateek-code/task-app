@@ -9,7 +9,20 @@ export { type FinishResult, finishTask } from "./finish-task.ts";
 export { getTask, type ThoughtDetail } from "./get-task.ts";
 export { listReady, type ReadyTask } from "./list-ready.ts";
 export { listUnsorted } from "./list-unsorted.ts";
-export { type SortedTask, type SortFields, type SortResult, sortTask } from "./sort-task.ts";
+export {
+  type MovedTask,
+  type MoveFields,
+  type MoveResult,
+  moveTask,
+  type QuickMove,
+} from "./move-task.ts";
+export {
+  type SortedReady,
+  type SortedWithOthers,
+  type SortFields,
+  type SortResult,
+  sortTask,
+} from "./sort-task.ts";
 export { isTaskId } from "./task-id.ts";
+export { type LooseEnd, type UndoCardResult, undoCard } from "./undo-card.ts";
 export { type UndoFinishResult, undoFinish } from "./undo-finish.ts";
-export { type LooseEnd, type UndoSortResult, undoSort } from "./undo-sort.ts";

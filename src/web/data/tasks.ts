@@ -77,7 +77,7 @@ export function sortTask(input: { id: string; changeId: string; words: string; p
 
 export function undoSortTask(input: { id: string; changeId: string; undoes: string }) {
   return request(
-    `/api/tasks/${encodeURIComponent(input.id)}/undo-sort`,
+    `/api/tasks/${encodeURIComponent(input.id)}/undo-card`,
     z.object({ id: z.string(), words: z.string() }),
     {
       method: "POST",
