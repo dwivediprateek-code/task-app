@@ -27,7 +27,7 @@ One server program sends the screens and answers their requests. There are no ot
 | `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
 | `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
 | `src/web/ui` | Buttons, fields, colours | `shared` |
-| `src/web/data` | Requests to the server, unsent thoughts | `shared` |
+| `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card and ticks | `shared` |
 | `src/web/features/<area>` | Screens | `shared`, `web/ui`, `web/data` |
 | `src/web/app` | Menu, addresses, shortcuts | Everything in `web` |
 | `migrations` | Numbered SQL files | |
@@ -42,6 +42,7 @@ One server program sends the screens and answers their requests. There are no ot
 | Unsent thoughts, last loaded lists | The device, kept apart by account (feature 010) |
 | A half-filled card | Memory only. Leaving asks first |
 | Stuck, overdue, order, counts | Worked out when shown, never stored |
+| A tick's five seconds, and a filed card's undo | Memory only, until the next change or leaving |
 
 ## How accounts are kept apart (R-002)
 
