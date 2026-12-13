@@ -19,6 +19,7 @@ export function TickRow({
   done,
   entry,
   to = `/tasks/${task.id}`,
+  linkState,
   under,
   onTick,
   onUndo,
@@ -31,6 +32,8 @@ export function TickRow({
   done: boolean;
   entry: TickRowEntry | undefined;
   to?: string;
+  /** Kept when the task page opens, so Close can come back here. */
+  linkState?: unknown;
   /** Something shown under the words, such as the task's project. */
   under?: ReactNode;
   onTick: () => void;
@@ -58,7 +61,7 @@ export function TickRow({
           onFocus={onFocus}
           aria-label={`${done ? "Undo" : "Tick"} ${task.words}`}
         />
-        <Link className="ready-words" to={to}>
+        <Link className="ready-words" to={to} state={linkState}>
           {task.words}
         </Link>
         {under}

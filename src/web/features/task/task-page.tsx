@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { noteRuns } from "../../../shared/note-links.ts";
 import { taskChanges } from "../../data/changes.ts";
 import type { TaskDetail, TaskState } from "../../data/tasks.ts";
 import { usePlaces } from "../../data/use-places.ts";
+import { useProject } from "../../data/use-project.ts";
 import { useReady } from "../../data/use-ready.ts";
 import { useTask } from "../../data/use-task.ts";
 import { useTaskList } from "../../data/use-task-list.ts";
@@ -66,10 +67,12 @@ function SiblingLinks({
   title,
   items,
   currentId,
+  from,
 }: {
   title: string;
   items: readonly { id: string; words: string }[];
   currentId: string;
+  from?: string | undefined;
 }) {
   return (
     <aside className="task-siblings" aria-label={`${title} tasks`}>
@@ -79,6 +82,7 @@ function SiblingLinks({
           <li key={item.id}>
             <Link
               to={`/tasks/${item.id}`}
+              state={from ? { from } : undefined}
               aria-current={item.id === currentId ? "page" : undefined}
               data-task-link={item.id}
             >
@@ -108,13 +112,62 @@ function OtherSiblings({ accountId, task }: { accountId: string; task: TaskDetai
   );
 }
 
-function Siblings({ accountId, task }: { accountId: string; task: TaskDetail }) {
+function ProjectSiblings({
+  accountId,
+  task,
+  projectId,
+  from,
+}: {
+  accountId: string;
+  task: TaskDetail;
+  projectId: string;
+  from: string;
+}) {
+  const project = useProject(accountId, projectId);
+  return (
+    <SiblingLinks
+      title={project.data?.name ?? "Project"}
+      items={project.data?.tasks ?? []}
+      currentId={task.id}
+      from={from}
+    />
+  );
+}
+
+function Siblings({
+  accountId,
+  task,
+  from,
+}: {
+  accountId: string;
+  task: TaskDetail;
+  from?: string | undefined;
+}) {
+  const prefix = "/projects/";
+  if (from?.startsWith(prefix)) {
+    return (
+      <ProjectSiblings
+        accountId={accountId}
+        task={task}
+        projectId={from.slice(prefix.length)}
+        from={from}
+      />
+    );
+  }
   if (task.state === "ready") return <ReadySiblings accountId={accountId} task={task} />;
   if (task.state === "unsorted") return <UnsortedSiblings accountId={accountId} task={task} />;
   return <OtherSiblings accountId={accountId} task={task} />;
 }
 
-function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) {
+function TaskForm({
+  accountId,
+  task,
+  from,
+}: {
+  accountId: string;
+  task: TaskDetail;
+  from?: string | undefined;
+}) {
   const places = usePlaces(accountId);
   const navigate = useNavigate();
   const [words, setWords] = useState(task.words);
@@ -129,7 +182,7 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
   const [askName, setAskName] = useState(false);
 
   function close() {
-    void navigate(listPath[task.state], { state: { focusTask: task.id } });
+    void navigate(from ?? listPath[task.state], { state: { focusTask: task.id } });
   }
 
   async function save() {
@@ -405,6 +458,8 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
 
 export function TaskPage({ accountId }: { accountId: string }) {
   const { id = "" } = useParams();
+  const at = useLocation();
+  const from = (at.state as { from?: string } | null)?.from;
   const task = useTask(accountId, id);
   const wide = useMedia("(min-width: 720px)");
 
@@ -426,11 +481,11 @@ export function TaskPage({ accountId }: { accountId: string }) {
     );
   }
 
-  const form = <TaskForm key={task.data.id} accountId={accountId} task={task.data} />;
+  const form = <TaskForm key={task.data.id} accountId={accountId} task={task.data} from={from} />;
   if (!wide) return <section className="task-page">{form}</section>;
   return (
     <section className="task-page task-page-wide">
-      <Siblings accountId={accountId} task={task.data} />
+      <Siblings accountId={accountId} task={task.data} from={from} />
       {form}
     </section>
   );

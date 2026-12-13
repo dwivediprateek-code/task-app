@@ -104,6 +104,47 @@
   margin: 0.5rem 0 1rem;
 }
 
+.project-tasks {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.project-task {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.25rem;
+  border-bottom: 1px solid #d8dde3;
+}
+
+.project-task-words {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--touch) + 2px);
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.project-task-meta {
+  font-size: 0.9rem;
+}
+
+.project-done {
+  margin-top: 1rem;
+}
+
+.project-done summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 @media (min-width: 720px) {
   .projects-split {
     display: grid;

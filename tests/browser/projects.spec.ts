@@ -1,5 +1,11 @@
 import { expect, test } from "./app-test.ts";
-import { addStepByRequest, createProjectByRequest, placesOn, signUpByHand } from "./setup.ts";
+import {
+  addStepByRequest,
+  createProjectByRequest,
+  moveByRequest,
+  placesOn,
+  signUpByHand,
+} from "./setup.ts";
 
 test("AC-004.1 with no active projects the screen says so and offers Add a project", async ({
   page,
@@ -122,4 +128,100 @@ test("AC-004.12 a failed save keeps what was typed and offers Try again", async 
   await page.unroute("**/api/projects");
   await use(page.getByRole("button", { name: "Try again" }));
   await expect(page.getByRole("heading", { name: "Garden fence" })).toBeVisible();
+});
+
+test("AC-004.2 a step and a place are both required, said beside them, and focus moves", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const project = await createProjectByRequest(page, "Garden fence");
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Add a step" }));
+
+  await use(page.getByRole("button", { name: "Add step" }));
+  await expect(page.getByText("Write the first step.")).toBeVisible();
+  await expect(page.getByText("Choose a place.")).toBeVisible();
+  await expect(page.getByLabel("Step")).toBeFocused();
+
+  await page.getByLabel("Step").fill("Order the panels");
+  await use(page.getByRole("button", { name: "Add step" }));
+  await expect(page.getByText("Choose a place.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeFocused();
+});
+
+test("AC-004.2 the box clears after each step, so several can be added in a row", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const project = await createProjectByRequest(page, "Garden fence");
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Add a step" }));
+
+  const step = page.getByLabel("Step");
+  for (const words of ["Order the panels", "Dig the posts", "Paint the fence"]) {
+    await step.fill(words);
+    await page.getByRole("radio", { name: "Computer" }).check({ force: true });
+    await use(page.getByRole("button", { name: "Add step" }));
+    await expect(step).toHaveValue("");
+    await expect(page.getByText(words)).toBeVisible();
+  }
+});
+
+test("AC-004.3 a Ready task in a project ticks and undoes like the same task in Ready", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("checkbox", { name: "Tick Order the panels" }));
+  const row = page.locator(`[data-project-task="${task.id}"]`);
+  await expect(row).toHaveClass(/ready-task-done/);
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+
+  await use(page.getByRole("button", { name: "Undo" }));
+  await expect(row).not.toHaveClass(/ready-task-done/);
+  await expect(page.getByRole("checkbox", { name: "Tick Order the panels" })).toBeVisible();
+});
+
+test("AC-004.3 Done starts closed, with its count", async ({ page, use }) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveByRequest(page, task.id, "done");
+
+  await page.goto(`/projects/${project.id}`);
+  const summary = page.getByText("Done (1)");
+  await expect(summary).toBeVisible();
+  await expect(page.getByText("Order the panels")).toBeHidden();
+
+  await use(summary);
+  await expect(page.getByText("Order the panels")).toBeVisible();
+});
+
+test("AC-004.3 opening a task from a project and closing it comes back with focus", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("link", { name: "Order the panels" }));
+  await expect(page.getByRole("heading", { name: "Order the panels" })).toBeVisible();
+  await use(page.getByRole("button", { name: "Close" }));
+
+  await expect(page.getByRole("heading", { name: "Garden fence" })).toBeVisible();
+  await expect(page.locator(`[data-project-task="${task.id}"] .ready-words`)).toBeFocused();
 });
