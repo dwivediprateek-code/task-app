@@ -58,19 +58,27 @@ const session = createSortSession({
     const answer = await sortTask(input);
     const outcome = sortOutcomeOf(answer);
     const accountId = pageAccountNow()?.id;
-    if (outcome.kind === "saved" && accountId) {
+    if (accountId) {
       const looseKey = unsortedKey(accountId);
       const ready = readyKey(accountId);
-      void queryClient.cancelQueries({ queryKey: looseKey });
-      void queryClient.cancelQueries({ queryKey: ready });
-      queryClient.setQueryData<ThoughtItem[]>(looseKey, (list) =>
-        list ? list.filter((thought) => thought.id !== outcome.task.id) : list,
-      );
-      queryClient.setQueryData<ReadyItem[]>(ready, (list) => {
-        if (!list) return list;
-        if (list.some((task) => task.id === outcome.task.id)) return list;
-        return [...list, outcome.task].sort(compareReady);
-      });
+      if (outcome.kind === "saved") {
+        void queryClient.cancelQueries({ queryKey: looseKey });
+        void queryClient.cancelQueries({ queryKey: ready });
+        queryClient.setQueryData<ThoughtItem[]>(looseKey, (list) =>
+          list ? list.filter((thought) => thought.id !== outcome.task.id) : list,
+        );
+        queryClient.setQueryData<ReadyItem[]>(ready, (list) => {
+          if (!list) return list;
+          if (list.some((task) => task.id === outcome.task.id)) return list;
+          return [...list, outcome.task].sort(compareReady);
+        });
+      } else if (outcome.kind === "already_sorted" || outcome.kind === "not_found") {
+        // The server proved it is no longer a loose end, so the list and its count drop it now.
+        void queryClient.cancelQueries({ queryKey: looseKey });
+        queryClient.setQueryData<ThoughtItem[]>(looseKey, (list) =>
+          list ? list.filter((thought) => thought.id !== input.id) : list,
+        );
+      }
     }
     return outcome;
   },

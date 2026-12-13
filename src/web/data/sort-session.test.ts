@@ -317,6 +317,72 @@ describe("AC-002.5 and AC-002.6 undo", () => {
     expect(session.getSnapshot().undoProblem).toBeNull();
   });
 
+  test("an undo keeps its change ID for a retry", async () => {
+    const undoSort = vi
+      .fn<Undo>()
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockImplementationOnce(async (input) => ({
+        kind: "saved",
+        task: { id: input.id, words: "First" },
+      }));
+    const { session } = sessionOf({ undoSort });
+    sync(session, [thought("First")]);
+    session.choosePlace("computer");
+    await session.file();
+    await session.undo();
+    expect(session.getSnapshot().undoProblem).toBe("not-saved");
+    await session.undo();
+    expect(undoSort.mock.calls[0]?.[0].changeId).toBe(undoSort.mock.calls[1]?.[0].changeId);
+    expect(session.getSnapshot().undoProblem).toBeNull();
+  });
+
+  test("an answer that arrives after closing changes nothing", async () => {
+    let answer!: (outcome: SortOutcome) => void;
+    const sort = vi.fn<Sort>(
+      () =>
+        new Promise<SortOutcome>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { session } = sessionOf({ sort });
+    const item = thought("Closed while saving");
+    sync(session, [item]);
+    session.choosePlace("computer");
+    const filed = session.file();
+    session.close();
+    answer({
+      kind: "saved",
+      task: {
+        id: item.id,
+        words: "Closed while saving",
+        placeId: "computer",
+        readySince: "2026-12-13T09:00:00.000Z",
+      },
+    });
+    await filed;
+    expect(session.getSnapshot()).toMatchObject({ card: null, ending: null, canUndo: false });
+  });
+
+  test("an undo answer after closing changes nothing", async () => {
+    let answer!: (outcome: UndoSortOutcome) => void;
+    const undoSort = vi.fn<Undo>(
+      () =>
+        new Promise<UndoSortOutcome>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { session } = sessionOf({ undoSort });
+    const item = thought("Reopened after closing");
+    sync(session, [item]);
+    session.choosePlace("computer");
+    await session.file();
+    const undoing = session.undo();
+    session.close();
+    answer({ kind: "saved", task: { id: item.id, words: "Reopened after closing" } });
+    await undoing;
+    expect(session.getSnapshot()).toMatchObject({ card: null, ending: null, canUndo: false });
+  });
+
   test("closing sorting drops the card, the skipped ones and the undo", async () => {
     const { session } = sessionOf();
     sync(session, [thought("One"), thought("Two")]);

@@ -43,7 +43,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const placeProblem = snapshot.fields.placeId;
   const note = useNote(accountId, card?.taskId ?? "", noteOpen && (card?.hasNote ?? false));
 
-  const loaded = unsorted.data !== undefined || !unsorted.isPending;
+  const loaded = unsorted.data !== undefined;
   useEffect(() => {
     sorting.sync({
       thoughts: unsorted.data ?? [],
@@ -346,7 +346,18 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
         </div>
       ) : null}
 
-      {!card && !snapshot.ending && !loaded ? <p role="status">Loading your loose ends…</p> : null}
+      {!card && !snapshot.ending && !loaded && !unsorted.isError ? (
+        <p role="status">Loading your loose ends…</p>
+      ) : null}
+
+      {unsorted.isError && !unsorted.data ? (
+        <div className="sort-problem" role="alert">
+          <p>Couldn't load your loose ends.</p>
+          <Button type="button" onClick={() => void unsorted.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
 
       {unsorted.isError && unsorted.data ? (
         <p className="sort-stale" role="status">

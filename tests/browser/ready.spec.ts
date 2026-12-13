@@ -53,6 +53,13 @@ test("AC-002.7 places with tasks are columns in the person's order, and empty on
     .locator(".ready-place")
     .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()));
   expect(new Set(five.map((box) => Math.round(box.top))).size).toBe(1);
+
+  // Narrower than five columns, the box scrolls sideways from the keyboard.
+  await page.setViewportSize({ width: 720, height: 800 });
+  const sideways = page.getByLabel("Ready by place");
+  await sideways.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => sideways.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
   await expectAccessible();
 });
 
@@ -161,4 +168,28 @@ test("AC-002.11 Ready comes first, and an opened link is kept", async ({ page })
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+});
+
+test("AC-002.11 another device's new thought appears within 60 seconds without moving focus", async ({
+  page,
+}) => {
+  await signUpByHand(page);
+  await page.clock.install();
+  await page.goto("/ready");
+  await expect(page.getByText("Nothing is ready")).toBeVisible();
+  const box = page.getByLabel("Catch a thought");
+  await box.fill("Half typed, still here");
+
+  const other = await page.context().newPage();
+  await other.goto("/unsorted");
+  const places = await placesOn(other);
+  const computer = places[0];
+  if (!computer) throw new Error("the default places are missing");
+  await fileByRequest(other, { original: "From the other device", placeId: computer.id });
+  await other.close();
+
+  await page.clock.fastForward(61_000);
+  await expect(page.getByText("From the other device")).toBeVisible();
+  await expect(box).toHaveValue("Half typed, still here");
+  await expect(box).toBeFocused();
 });

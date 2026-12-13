@@ -141,8 +141,6 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const [openPlace, setOpenPlace] = useState(() => rememberedPlace(accountId));
   const heading = useRef<HTMLHeadingElement>(null);
   const focusMemory = useRef<{ taskId: string; ids: string[] } | null>(null);
-  const tickedIds = useRef<string[]>([]);
-  tickedIds.current = ticked.tasks.map((entry) => entry.task.id);
   const [announcement, setAnnouncement] = useState("");
 
   // AC-002.9: leaving Ready ends the chance to undo; a save in flight carries on.
@@ -151,8 +149,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   // A fresh list settles anything it no longer holds, and anything it now holds.
   useEffect(() => {
     if (!ready.data) return;
-    const ids = new Set(ready.data.map((task) => task.id));
-    ticking.dropGone([...ids, ...tickedIds.current]);
+    ticking.dropGone(ready.data.map((task) => task.id));
   }, [ready.data]);
 
   // AC-002.9: when the task focus is on goes, focus moves to the next one, never the top.

@@ -88,6 +88,8 @@ type LastFiled = {
   words: string;
   placeId: string;
   changeId: string;
+  /** Made on the first Undo press and kept for every retry, like a sort's change ID. */
+  undoChangeId: string | null;
   index: number;
 };
 
@@ -131,6 +133,8 @@ export function createSortSession({
   let filedIn: string | null = null;
   let placesOutOfDate = false;
   let focusToken = 0;
+  /** Goes up when sorting closes, so an answer that arrives afterwards changes nothing. */
+  let epoch = 0;
   let snapshot: SortSnapshot = blank();
 
   const listeners = new Set<() => void>();
@@ -280,6 +284,7 @@ export function createSortSession({
       }
 
       const current = card;
+      const currentEpoch = epoch;
       const placeId = card.placeId;
       const words = oneLine(card.words);
       saving = true;
@@ -295,10 +300,12 @@ export function createSortSession({
         placeId,
       });
 
-      if (saving && card !== current) {
-        // Nothing else may change the card while a save is in flight.
-        saving = false;
-        notify();
+      if (epoch !== currentEpoch || card !== current) {
+        // Sorting closed while the save was in flight, so its answer changes nothing.
+        if (epoch === currentEpoch) {
+          saving = false;
+          notify();
+        }
         return;
       }
 
@@ -306,7 +313,14 @@ export function createSortSession({
         const index = order.findIndex((thought) => thought.id === current.taskId);
         const task = order[index];
         if (task) {
-          lastFiled = { task, words, placeId, changeId: current.changeId, index };
+          lastFiled = {
+            task,
+            words,
+            placeId,
+            changeId: current.changeId,
+            undoChangeId: null,
+            index,
+          };
           order = order.filter((thought) => thought.id !== current.taskId);
           scored.add(current.taskId);
           filedIn = places.find((place) => place.id === placeId)?.name ?? null;
@@ -380,14 +394,17 @@ export function createSortSession({
     async undo() {
       if (!lastFiled || saving || undoing) return;
       const filed = lastFiled;
+      const currentEpoch = epoch;
+      filed.undoChangeId ??= makeId();
       undoing = true;
       undoProblem = null;
       notify();
       const outcome = await undoSort({
         id: filed.task.id,
-        changeId: makeId(),
+        changeId: filed.undoChangeId,
         undoes: filed.changeId,
       });
+      if (epoch !== currentEpoch) return;
       undoing = false;
       if (outcome.kind === "saved") {
         lastFiled = null;
@@ -423,6 +440,7 @@ export function createSortSession({
       notify();
     },
     close() {
+      epoch += 1;
       order = [];
       places = [];
       waiting = 0;

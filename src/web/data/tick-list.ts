@@ -250,10 +250,14 @@ export function createTickList({
     },
     dropGone(ids) {
       const present = new Set(ids);
-      const kept = entries.filter((entry) => present.has(entry.task.id));
+      // A tick that is already saved keeps its five seconds. A failed one that has gone from a
+      // fresh list did save after all, so it goes now (design, "When a tick fails").
+      const kept = entries.filter(
+        (entry) => entry.status === "ticked" || present.has(entry.task.id),
+      );
       if (kept.length === entries.length) return;
       for (const entry of entries) {
-        if (!present.has(entry.task.id)) clearTimer(entry.task.id);
+        if (!kept.includes(entry)) clearTimer(entry.task.id);
       }
       entries = kept;
       notify();

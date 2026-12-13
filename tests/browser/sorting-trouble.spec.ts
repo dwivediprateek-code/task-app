@@ -136,10 +136,35 @@ test("AC-002.6 a first try that was in fact saved files it once when tried again
   await expect(page.getByText("Saved but unanswered")).toHaveCount(1);
 });
 
-test("AC-002.6 a loose end sorted on another device says so and moves on", async ({
+test("AC-002.6 an Undo that saved but lost its answer reopens the card on retry", async ({
   page,
   use,
 }) => {
+  await signUpByHand(page);
+  await catchByRequest(page, "Undo me once");
+  await fileFirst(page, "Undo me once");
+  await expect(page.getByText("All sorted")).toBeVisible();
+
+  let first = true;
+  await page.route("**/api/tasks/*/undo-sort", async (route) => {
+    if (first) {
+      first = false;
+      await route.fetch();
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+  await use(page.getByRole("button", { name: "Undo" }));
+  await expect(page.getByText("The undo didn't save.")).toBeVisible();
+  await use(page.getByRole("button", { name: "Try again" }));
+  await expect(page.getByLabel("First step")).toHaveValue("Undo me once");
+});
+
+test("AC-002.6 a loose end sorted on another device says so and moves on", async ({
+  page,
+  use,
+}, testInfo) => {
   await signUpByHand(page);
   const first = await catchByRequest(page, "Sorted elsewhere");
   await catchByRequest(page, "Still mine to sort");
@@ -163,6 +188,11 @@ test("AC-002.6 a loose end sorted on another device says so and moves on", async
   await use(page.getByRole("button", { name: "File it" }));
   await expect(page.getByText("That thought was already sorted elsewhere.")).toBeVisible();
   await expect(page.getByLabel("First step")).toHaveValue("Still mine to sort");
+  // The Unsorted count drops the ghost at once, not after the next refetch. A phone hides
+  // the menu while sorting.
+  if (testInfo.project.name.startsWith("desktop")) {
+    await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
+  }
 });
 
 test("AC-002.6 an ended session opens sign-in in place, and the same account keeps the card", async ({

@@ -176,13 +176,23 @@ describe("AC-002.9 undo, leaving and a fresh list", () => {
     expect(list.getSnapshot().tasks.map((entry) => entry.task.id)).toEqual([failed.id]);
   });
 
-  test("a fresh list without the task means its save worked, so it goes", async () => {
-    const { list } = listOf();
+  test("a fresh list without a failed tick means its save worked, so it goes", async () => {
+    const finish = vi.fn<Finish>(async () => ({ ok: false, code: "failed" }));
+    const { list } = listOf({ finish });
     const task = taskOf("Already done");
     await list.tick(task);
-    list.dropGone([task.id]);
-    expect(list.getSnapshot().tasks).toHaveLength(1);
+    expect(list.getSnapshot().tasks[0]?.status).toBe("not-saved");
     list.dropGone([]);
+    expect(list.getSnapshot().tasks).toEqual([]);
+  });
+
+  test("a saved tick keeps its five seconds even when the fresh list has dropped it", async () => {
+    const { list } = listOf();
+    const task = taskOf("Still undoable");
+    await list.tick(task);
+    list.dropGone([]);
+    expect(list.getSnapshot().tasks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(list.getSnapshot().tasks).toEqual([]);
   });
 

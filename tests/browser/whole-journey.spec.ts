@@ -44,7 +44,11 @@ test("AC-001.5 and AC-001.9 the whole journey, on the device's own terms", async
   await expect(page.getByText("All sorted")).toBeVisible();
   await use(page.getByRole("link", { name: "Go to Ready" }));
   await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  const tickSaved = page.waitForResponse((response) =>
+    /\/done$/.test(new URL(response.url()).pathname),
+  );
   await use(page.getByRole("checkbox", { name: "Tick Call the plumber" }));
+  await tickSaved;
   await use(page.getByRole("button", { name: "Undo" }));
   await expect(page.getByRole("checkbox", { name: "Tick Call the plumber" })).toBeVisible();
   await use(page.getByRole("link", { name: /Unsorted/ }));
@@ -95,7 +99,11 @@ test("AC-001.9 the same journey with a mouse apart from typing", async ({ page, 
   await page.getByRole("button", { name: "File it" }).click();
   await expect(page.getByText("All sorted")).toBeVisible();
   await page.getByRole("link", { name: "Go to Ready" }).click();
+  const tickSaved = page.waitForResponse((response) =>
+    /\/done$/.test(new URL(response.url()).pathname),
+  );
   await page.getByRole("checkbox", { name: "Tick Buy milk" }).click();
+  await tickSaved;
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("checkbox", { name: "Tick Buy milk" })).toBeVisible();
 

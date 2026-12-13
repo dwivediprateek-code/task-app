@@ -81,6 +81,8 @@ test("AC-002.13 S sorts and G then R opens Ready", async ({ page }, testInfo) =>
   await signUpByHand(page);
   await page.keyboard.press("s");
   await expect(page.getByRole("heading", { name: "Sort" })).toBeVisible();
+  // The shortcut listener is re-registered after the route changes.
+  await page.waitForTimeout(100);
 
   await page.keyboard.press("g");
   await page.keyboard.press("r");

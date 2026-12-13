@@ -40,7 +40,11 @@ test("AC-002.9 a tick is saved at once, struck through for 5 seconds, then goes"
 test("AC-002.9 undo puts it back where it was", async ({ page, use }) => {
   await readyWithTwo(page);
   const first = page.getByRole("checkbox", { name: "Tick First ready task" });
+  const saved = page.waitForResponse((response) =>
+    /\/done$/.test(new URL(response.url()).pathname),
+  );
   await use(first);
+  await saved;
   await use(page.getByRole("button", { name: "Undo" }));
   await expect(page.getByRole("checkbox", { name: "Tick First ready task" })).toBeVisible();
   await expect(page.getByText("First ready task")).toBeVisible();
@@ -125,7 +129,11 @@ test("AC-002.9 a failed tick says so and offers Try again", async ({ page, use }
 
 test("AC-002.9 a failed undo stays struck through with Try again", async ({ page, use }) => {
   await readyWithTwo(page);
+  const saved = page.waitForResponse((response) =>
+    /\/done$/.test(new URL(response.url()).pathname),
+  );
   await use(page.getByRole("checkbox", { name: "Tick First ready task" }));
+  await saved;
   await page.route("**/api/tasks/*/undo-done", (route) => route.abort());
   await use(page.getByRole("button", { name: "Undo" }));
   await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
