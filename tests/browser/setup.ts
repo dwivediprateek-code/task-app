@@ -175,3 +175,79 @@ export async function moveByRequest(
     { id, to, fields, changeId, accountId },
   );
 }
+
+export type TestProjectDetail = TestProject & {
+  tasks: Array<{
+    id: string;
+    words: string;
+    state: "ready" | "with_others" | "later" | "done";
+  }>;
+};
+
+/** Reads a project as its page does, so a test can see the state a move left behind. */
+export async function getProjectByRequest(
+  page: Page,
+  projectId: string,
+): Promise<TestProjectDetail> {
+  const accountId = await accountIdOn(page);
+  return page.evaluate(
+    async ({ projectId, accountId }) => {
+      const answer = await fetch(`/api/projects/${projectId}`, {
+        headers: { "taskapp-account": accountId },
+      });
+      if (!answer.ok) throw new Error(`reading the project answered ${answer.status}`);
+      return answer.json();
+    },
+    { projectId, accountId },
+  ) as Promise<TestProjectDetail>;
+}
+
+/** Moves a project through the request, so a test can change it elsewhere. */
+export async function moveProjectByRequest(
+  page: Page,
+  projectId: string,
+  from: "active" | "later" | "finished" | "trashed",
+  to: "active" | "later" | "finished" | "trashed",
+  tasks?: "finish" | "keep" | "delete",
+): Promise<void> {
+  const accountId = await accountIdOn(page);
+  const changeId = uuidv7();
+  await page.evaluate(
+    async ({ projectId, from, to, tasks, changeId, accountId }) => {
+      const answer = await fetch(`/api/projects/${projectId}/move`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify({ changeId, from, to, ...(tasks ? { tasks } : {}) }),
+      });
+      if (!answer.ok) throw new Error(`moving the project answered ${answer.status}`);
+    },
+    { projectId, from, to, tasks, changeId, accountId },
+  );
+}
+
+export type TestListTask = {
+  id: string;
+  words: string;
+  kind?: string;
+  projectId?: string | null;
+  projectName?: string | null;
+  trashedWithProject?: boolean;
+};
+
+/** Reads a task list, so a test can see where a task ended up. */
+export async function listByRequest(
+  page: Page,
+  state: "ready" | "with_others" | "later" | "done" | "trashed",
+): Promise<TestListTask[]> {
+  const accountId = await accountIdOn(page);
+  return page.evaluate(
+    async ({ state, accountId }) => {
+      const answer = await fetch(`/api/tasks?state=${state}`, {
+        headers: { "taskapp-account": accountId },
+      });
+      if (!answer.ok) throw new Error(`reading ${state} answered ${answer.status}`);
+      return answer.json();
+    },
+    { state, accountId },
+  ) as Promise<TestListTask[]>;
+}

@@ -2,7 +2,10 @@ import { expect, test } from "./app-test.ts";
 import {
   addStepByRequest,
   createProjectByRequest,
+  getProjectByRequest,
+  listByRequest,
   moveByRequest,
+  moveProjectByRequest,
   placesOn,
   signUpByHand,
 } from "./setup.ts";
@@ -224,4 +227,235 @@ test("AC-004.3 opening a task from a project and closing it comes back with focu
 
   await expect(page.getByRole("heading", { name: "Garden fence" })).toBeVisible();
   await expect(page.locator(`[data-project-task="${task.id}"] .ready-words`)).toBeFocused();
+});
+
+test("AC-004.8 finishing asks how many are still open, and Mark them all done finishes", async ({
+  page,
+  use,
+  expectAccessible,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const open = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  const finished = await addStepByRequest(page, project.id, "Dig the posts", computer.id);
+  await moveByRequest(page, finished.id, "done");
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Finish" }));
+  const dialog = page.getByRole("dialog", { name: "Finish this project?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("1 task is still open.")).toBeVisible();
+  await expectAccessible();
+
+  await use(dialog.getByRole("button", { name: "Mark them all done" }));
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(page.getByText("No active projects yet.")).toBeVisible();
+
+  const after = await getProjectByRequest(page, project.id);
+  expect(after.state).toBe("finished");
+  expect(after.tasks.map((task) => task.state)).toEqual(["done", "done"]);
+  const ready = await listByRequest(page, "ready");
+  expect(ready.map((task) => task.id)).not.toContain(open.id);
+});
+
+test('AC-004.8 "Keep them without a project" finishes the project and keeps the task', async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Finish" }));
+  const dialog = page.getByRole("dialog", { name: "Finish this project?" });
+  await expect(dialog.getByText("1 task is still open.")).toBeVisible();
+  await use(dialog.getByRole("button", { name: "Keep them without a project" }));
+
+  await expect(page.getByText("No active projects yet.")).toBeVisible();
+  const after = await getProjectByRequest(page, project.id);
+  expect(after.state).toBe("finished");
+  expect(after.tasks).toEqual([]);
+
+  const ready = await listByRequest(page, "ready");
+  const kept = ready.find((item) => item.id === task.id);
+  expect(kept?.projectId).toBeNull();
+});
+
+test("AC-004.9 moving to Later hides its tasks, and Make active brings them back", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  await addStepByRequest(page, project.id, "Order the panels", computer.id);
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Move to Later" }));
+  await expect(page.getByText("In Later.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Make active" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a step" })).toHaveCount(0);
+  expect((await getProjectByRequest(page, project.id)).state).toBe("later");
+
+  await page.goto("/ready");
+  await expect(page.getByText("Order the panels")).toHaveCount(0);
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Make active" }));
+  await expect(page.getByText("In Later.")).toHaveCount(0);
+
+  await page.goto("/ready");
+  await expect(page.getByText("Order the panels")).toBeVisible();
+});
+
+test("AC-004.10 deleting says how many tasks and how many are done, and Delete them too trashes them", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const open = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  const finished = await addStepByRequest(page, project.id, "Dig the posts", computer.id);
+  await moveByRequest(page, finished.id, "done");
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Delete" }));
+  const dialog = page.getByRole("dialog", { name: "Delete this project?" });
+  await expect(dialog.getByText("It has 2 tasks, and 1 is done.")).toBeVisible();
+  await use(dialog.getByRole("button", { name: "Delete them too" }));
+
+  await expect(page.getByText("No active projects yet.")).toBeVisible();
+  expect((await getProjectByRequest(page, project.id)).state).toBe("trashed");
+
+  const trash = await listByRequest(page, "trashed");
+  for (const id of [open.id, finished.id]) {
+    const item = trash.find((task) => task.id === id);
+    expect(item?.trashedWithProject).toBe(true);
+  }
+});
+
+test('AC-004.10 "Keep them without a project" deletes only the project', async ({ page, use }) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Delete" }));
+  const dialog = page.getByRole("dialog", { name: "Delete this project?" });
+  await expect(dialog.getByText("It has 1 task, and it isn't done.")).toBeVisible();
+  await use(dialog.getByRole("button", { name: "Keep them without a project" }));
+
+  await expect(page.getByText("No active projects yet.")).toBeVisible();
+  expect((await getProjectByRequest(page, project.id)).state).toBe("trashed");
+
+  const ready = await listByRequest(page, "ready");
+  expect(ready.find((item) => item.id === task.id)?.projectId).toBeNull();
+});
+
+test("AC-004.8 Cancel leaves the project and its tasks as they were", async ({ page, use }) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Finish" }));
+  const dialog = page.getByRole("dialog", { name: "Finish this project?" });
+  await use(dialog.getByRole("button", { name: "Cancel" }));
+  await expect(dialog).toBeHidden();
+
+  await expect(page.getByRole("heading", { name: "Garden fence" })).toBeVisible();
+  const after = await getProjectByRequest(page, project.id);
+  expect(after.state).toBe("active");
+  expect(after.tasks.map((item) => item.id)).toEqual([task.id]);
+  expect((await listByRequest(page, "ready")).find((item) => item.id === task.id)).toBeDefined();
+});
+
+test("AC-004.8 and AC-004.10 with nothing to ask, Finish and Delete act at once", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveByRequest(page, task.id, "done");
+  const empty = await createProjectByRequest(page, "Bare project");
+
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Finish" }));
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect((await getProjectByRequest(page, project.id)).state).toBe("finished");
+
+  await page.goto(`/projects/${empty.id}`);
+  await use(page.getByRole("button", { name: "Delete" }));
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect((await getProjectByRequest(page, empty.id)).state).toBe("trashed");
+});
+
+test("AC-004.12 a project changed elsewhere says so, shows it now and changes nothing", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+
+  await page.goto(`/projects/${project.id}`);
+  await moveProjectByRequest(page, project.id, "active", "later");
+  await use(page.getByRole("button", { name: "Finish" }));
+
+  await expect(
+    page.getByText("This project changed somewhere else. Here it is now."),
+  ).toBeVisible();
+  await expect(page.getByText("In Later.")).toBeVisible();
+
+  const after = await getProjectByRequest(page, project.id);
+  expect(after.state).toBe("later");
+  expect(after.tasks.map((item) => item.id)).toEqual([task.id]);
+});
+
+test("AC-004.12 a failed finish keeps the question and Try again finishes once", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  await addStepByRequest(page, project.id, "Order the panels", computer.id);
+
+  await page.route("**/api/projects/*/move", (route) => {
+    const body = route.request().postDataJSON() as { tasks?: string };
+    return body.tasks ? route.abort() : route.continue();
+  });
+  await page.goto(`/projects/${project.id}`);
+  await use(page.getByRole("button", { name: "Finish" }));
+  const dialog = page.getByRole("dialog", { name: "Finish this project?" });
+  await use(dialog.getByRole("button", { name: "Mark them all done" }));
+  await expect(dialog.getByText("Not saved. Nothing changed.")).toBeVisible();
+
+  await page.unroute("**/api/projects/*/move");
+  await use(dialog.getByRole("button", { name: "Try again" }));
+  await expect(page.getByText("No active projects yet.")).toBeVisible();
+
+  const after = await getProjectByRequest(page, project.id);
+  expect(after.state).toBe("finished");
+  expect(after.tasks.map((task) => task.state)).toEqual(["done"]);
 });

@@ -1,0 +1,45 @@
+.choice-dialog {
+  max-width: 28rem;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.choice-dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.choice-question {
+  margin-bottom: 1rem;
+}
+
+.choice-question p {
+  margin: 0;
+}
+
+.choice-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.choice-problem {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 2px solid #a3271c;
+  border-radius: 6px;
+}
+
+.choice-problem p {
+  margin: 0;
+}
+
+.choice-dialog:not([open]) {
+  display: none;
+}

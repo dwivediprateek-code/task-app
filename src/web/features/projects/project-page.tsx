@@ -1,11 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { checkProject } from "../../../shared/projects.ts";
 import { projectChanges } from "../../data/project-changes.ts";
-import type { ProjectTask } from "../../data/projects.ts";
+import type { ProjectState, ProjectTask } from "../../data/projects.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
 import { useProject } from "../../data/use-project.ts";
 import { Button } from "../../ui/button.tsx";
+import { ChoiceDialog } from "../../ui/choice-dialog.tsx";
 import { TickRow } from "../../ui/tick-row.tsx";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { AddStep } from "./add-step.tsx";
@@ -23,6 +24,19 @@ function dayWords(day: string | null): string {
     month: "short",
     timeZone: "UTC",
   }).format(new Date(`${day}T00:00:00.000Z`));
+}
+
+/** AC-004.8: finishing asks about the tasks that would otherwise stay unfinished. */
+function finishQuestion(tasks: number): string {
+  return tasks === 1 ? "1 task is still open." : `${tasks} tasks are still open.`;
+}
+
+/** AC-004.10: a delete says how many tasks it would take, and how many of those are done. */
+function deleteQuestion(tasks: number, done: number): string {
+  if (tasks === 1)
+    return done === 1 ? "It has 1 task, and it's done." : "It has 1 task, and it isn't done.";
+  const doneWords = done === 0 ? "none are done" : done === 1 ? "1 is done" : `${done} are done`;
+  return `It has ${tasks} tasks, and ${doneWords}.`;
 }
 
 function TaskWords({ task, from }: { task: ProjectTask; from: string }) {
@@ -51,6 +65,7 @@ function TaskMeta({ task }: { task: ProjectTask }) {
 export function ProjectPage({ accountId, id }: { accountId: string; id: string }) {
   const project = useProject(accountId, id);
   const at = useLocation();
+  const navigate = useNavigate();
   const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
   const ticked = useTicked();
   const from = `/projects/${id}`;
@@ -61,6 +76,18 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [ask, setAsk] = useState<{
+    kind: "finish" | "trash";
+    counts: { tasks: number; done: number };
+  } | null>(null);
+  const [choice, setChoice] = useState<"finish" | "keep" | "delete" | null>(null);
+  const [choiceProblem, setChoiceProblem] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
+  const [moveProblem, setMoveProblem] = useState<string | null>(null);
+  const [moveRetry, setMoveRetry] = useState<{
+    to: ProjectState;
+    tasks?: "finish" | "keep" | "delete";
+  } | null>(null);
 
   // AC-004.3: opening a task and closing it returns focus to that task.
   useFocusOnce(at.key, !!focusTask && !!project.data, () => {
@@ -113,6 +140,72 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
       return;
     }
     setEditing(false);
+  }
+
+  /**
+   * AC-004.8 to AC-004.10 and AC-004.12: finish, Later, reopen and delete all go through here.
+   * A question the server asks opens the dialog; a changed project is shown as it is now.
+   */
+  async function moveTo(to: ProjectState, tasks?: "finish" | "keep" | "delete") {
+    if (!project.data || moving) return;
+    setMoving(true);
+    setMoveProblem(null);
+    const answer = await projectChanges.move({
+      id,
+      from: project.data.state,
+      to,
+      ...(tasks ? { tasks } : {}),
+    });
+    setMoving(false);
+
+    if (answer.ok) {
+      setAsk(null);
+      setChoice(null);
+      setChoiceProblem(null);
+      setMoveRetry(null);
+      if (to === "later") {
+        setAnnouncement("Moved to Later.");
+        return;
+      }
+      if (to === "active") {
+        setAnnouncement("Made active.");
+        return;
+      }
+      void navigate("/projects");
+      return;
+    }
+
+    if (answer.code === "choose" && answer.counts) {
+      setChoice(null);
+      setChoiceProblem(null);
+      setAsk({ kind: to === "trashed" ? "trash" : "finish", counts: answer.counts });
+      return;
+    }
+    if (answer.code === "changed") {
+      setAsk(null);
+      setChoice(null);
+      setChoiceProblem(null);
+      setMoveRetry(null);
+      setMoveProblem("This project changed somewhere else. Here it is now.");
+      void project.refetch();
+      return;
+    }
+    if (answer.code === "not_found") {
+      setAsk(null);
+      setChoice(null);
+      setChoiceProblem(null);
+      setMoveRetry(null);
+      setMoveProblem("That project is gone.");
+      void project.refetch();
+      return;
+    }
+
+    // A lost connection or a server error: the same choice can be tried again with the same ID.
+    if (ask) setChoiceProblem("Not saved. Nothing changed.");
+    else {
+      setMoveRetry({ to, ...(tasks ? { tasks } : {}) });
+      setMoveProblem("Not saved. Nothing changed.");
+    }
   }
 
   const gone = project.isError && project.error.message === "not_found";
@@ -182,6 +275,56 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
           </div>
           {project.data.doneWhen ? (
             <p className="project-done-when">Done when: {project.data.doneWhen}</p>
+          ) : null}
+
+          {editing ? null : project.data.state === "active" ? (
+            <div className="project-actions">
+              <Button type="button" disabled={moving} onClick={() => void moveTo("finished")}>
+                Finish
+              </Button>
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={moving}
+                onClick={() => void moveTo("later")}
+              >
+                Move to Later
+              </Button>
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={moving}
+                onClick={() => void moveTo("trashed")}
+              >
+                Delete
+              </Button>
+            </div>
+          ) : project.data.state === "later" ? (
+            <div className="project-actions">
+              <p className="project-state">In Later.</p>
+              <Button type="button" disabled={moving} onClick={() => void moveTo("active")}>
+                Make active
+              </Button>
+            </div>
+          ) : project.data.state === "finished" ? (
+            <p className="project-state">Finished.</p>
+          ) : (
+            <p className="project-state">In Trash.</p>
+          )}
+
+          {moveProblem && !editing ? (
+            <div className="projects-problem" role="alert">
+              <p>{moveProblem}</p>
+              {moveRetry ? (
+                <Button
+                  type="button"
+                  disabled={moving}
+                  onClick={() => void moveTo(moveRetry.to, moveRetry.tasks)}
+                >
+                  Try again
+                </Button>
+              ) : null}
+            </div>
           ) : null}
 
           {editing ? (
@@ -284,6 +427,45 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
             </details>
           ) : null}
         </>
+      ) : null}
+
+      {ask ? (
+        <ChoiceDialog
+          open
+          title={ask.kind === "trash" ? "Delete this project?" : "Finish this project?"}
+          question={
+            ask.kind === "trash"
+              ? deleteQuestion(ask.counts.tasks, ask.counts.done)
+              : finishQuestion(ask.counts.tasks)
+          }
+          answers={
+            ask.kind === "trash"
+              ? [
+                  { value: "delete", label: "Delete them too" },
+                  { value: "keep", label: "Keep them without a project" },
+                ]
+              : [
+                  { value: "finish", label: "Mark them all done" },
+                  { value: "keep", label: "Keep them without a project" },
+                ]
+          }
+          busy={moving}
+          problem={choiceProblem}
+          onChoose={(value) => {
+            const tasks = value as "finish" | "keep" | "delete";
+            setChoice(tasks);
+            void moveTo(ask.kind === "trash" ? "trashed" : "finished", tasks);
+          }}
+          onRetry={() => {
+            if (!choice) return;
+            void moveTo(ask.kind === "trash" ? "trashed" : "finished", choice);
+          }}
+          onCancel={() => {
+            setAsk(null);
+            setChoice(null);
+            setChoiceProblem(null);
+          }}
+        />
       ) : null}
     </section>
   );
