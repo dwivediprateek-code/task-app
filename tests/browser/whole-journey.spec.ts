@@ -1,6 +1,6 @@
 import { uuidv7 } from "uuidv7";
 import { expect, test } from "./app-test.ts";
-import { aFreshEmail, placesOn, signUpByHand } from "./setup.ts";
+import { aFreshEmail, catchByRequest, moveByRequest, placesOn, signUpByHand } from "./setup.ts";
 
 async function signUpHeretheDeviceWay(
   page: import("@playwright/test").Page,
@@ -215,4 +215,94 @@ test("AC-002.10 with 2,000 Ready tasks in one place, the columns still show", as
       ? page.locator(".ready-band-button")
       : page.locator(".ready-place-heading");
   await expect(heading).toHaveText(/Computer\s*2000/);
+});
+
+test("AC-003.1 to AC-003.8 hand over, keep, finish, edit, reopen and restore", async ({
+  page,
+  use,
+  expectAccessible,
+}, testInfo) => {
+  await signUpByHand(page);
+  const places = await placesOn(page);
+  const computer = places[0];
+  const errands = places[2];
+  const home = places[3];
+  if (!computer || !errands || !home) throw new Error("the default places are missing");
+
+  const withSomeone = await catchByRequest(page, "Ask the landlord");
+  await moveByRequest(page, withSomeone, "with_others", { withWhom: "Sam" });
+  const forLater = await catchByRequest(page, "Read the manual");
+  await moveByRequest(page, forLater, "later");
+  const finished = await catchByRequest(page, "Post the form");
+  await moveByRequest(page, finished, "done", { placeId: computer.id });
+  const thrown = await catchByRequest(page, "Old receipt");
+  await moveByRequest(page, thrown, "trashed");
+
+  await page.goto("/more");
+  await expect(page.getByRole("link", { name: "With others 1" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Later 1" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Done 1" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Trash 1" })).toBeVisible();
+
+  await use(page.getByRole("link", { name: /With others/ }));
+  await use(
+    page
+      .locator("[data-list-task]")
+      .filter({ hasText: "Ask the landlord" })
+      .getByRole("button", { name: "Done" }),
+  );
+  await expect(page.getByText("Ask the landlord")).toHaveCount(0);
+
+  await page.goto("/later");
+  await page.getByRole("link", { name: "Read the manual" }).click();
+  await expect(page.getByRole("heading", { name: "Read the manual" })).toBeVisible();
+  await page.getByLabel("First step").fill("Read the manual twice");
+  await page.getByLabel("Note").fill("Chapter 3 https://example.com/manual");
+  await use(page.getByRole("button", { name: "Save changes" }));
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await use(page.getByRole("button", { name: "Close" }));
+  await expect(page.getByRole("heading", { name: "Later" })).toBeVisible();
+
+  await use(
+    page
+      .locator("[data-list-task]")
+      .filter({ hasText: "Read the manual twice" })
+      .getByRole("button", { name: "Make ready" }),
+  );
+  await page.getByRole("radio", { name: "Errands" }).click({ force: true });
+  await expect(page.getByText("Read the manual twice")).toHaveCount(0);
+
+  await page.goto("/done");
+  await use(
+    page
+      .locator("[data-list-task]")
+      .filter({ hasText: "Post the form" })
+      .getByRole("button", { name: "Reopen" }),
+  );
+  await expect(page.locator("[data-list-task]").filter({ hasText: "Post the form" })).toHaveCount(
+    0,
+  );
+
+  await page.goto("/trash");
+  await use(
+    page
+      .locator("[data-list-task]")
+      .filter({ hasText: "Old receipt" })
+      .getByRole("button", { name: "Restore" }),
+  );
+  await expect(page.locator("[data-list-task]").filter({ hasText: "Old receipt" })).toHaveCount(0);
+
+  await page.goto("/unsorted");
+  await expect(page.getByText("Old receipt")).toBeVisible();
+  await page.goto("/ready");
+  if (testInfo.project.name.startsWith("phone")) {
+    await expect(page.getByRole("button", { name: /Computer/ })).toHaveText(/Computer\s*1/);
+    await expect(page.getByRole("button", { name: /Errands/ })).toHaveText(/Errands\s*1/);
+    await expect(page.getByText("Post the form")).toBeVisible();
+    await use(page.getByRole("button", { name: /Errands/ }));
+  } else {
+    await expect(page.getByText("Post the form")).toBeVisible();
+  }
+  await expect(page.getByText("Read the manual twice")).toBeVisible();
+  await expectAccessible();
 });

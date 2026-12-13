@@ -48,7 +48,7 @@ Each task is one small commit that leaves the check green. Write the test first.
 - [x] 13. **Trash** (AC-003.7). `features/lists/trash.tsx`. Browser tests: days left, restore to each state, place gone says Anywhere, changed elsewhere says so, empty and failed.
 - [x] 14. **The task, as a page and a panel** (AC-003.8). `features/task/`, `data/use-task.ts`, `ui/note-text.tsx`, `app/app.tsx`. Browser tests: phone page, desktop panel beside its list, words/note/place edits, state picker, note links safe and opened, not found, failed save, focus returns.
 - [x] 15. **The card's someone else and quick actions** (AC-003.1 to AC-003.3). `features/sorting/`, `data/sort-session.ts`, `data/sorting.ts`. Browser tests: switching sides keeps both, name validation, one "More actions" control, three actions, one undo for all four, phone and desktop.
-- [ ] 16. **Everything together** (all ACs). Extend `tests/browser/whole-journey.spec.ts`: hand over, keep, finish, delete, restore and reopen, by touch and keyboard. Update `CHANGELOG.md`, `specs/roadmap.md` status only after validation.
+- [x] 16. **Everything together** (all ACs). Extend `tests/browser/whole-journey.spec.ts`: hand over, keep, finish, delete, restore and reopen, by touch and keyboard. Update `CHANGELOG.md`, `specs/roadmap.md` status only after validation.
 
 ## Test strategy
 
