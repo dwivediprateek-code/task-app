@@ -1,0 +1,394 @@
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { taskChanges } from "../../data/changes.ts";
+import type { TaskDetail, TaskState } from "../../data/tasks.ts";
+import { usePlaces } from "../../data/use-places.ts";
+import { useReady } from "../../data/use-ready.ts";
+import { useTask } from "../../data/use-task.ts";
+import { useTaskList } from "../../data/use-task-list.ts";
+import { useUnsorted } from "../../data/use-unsorted.ts";
+import { Button } from "../../ui/button.tsx";
+import { NoteText } from "../../ui/note-text.tsx";
+import { PlaceButtons } from "../../ui/place-buttons.tsx";
+import { PlacePicker } from "../../ui/place-picker.tsx";
+import { useMedia } from "../../ui/use-media.ts";
+import { WithWhomDialog } from "../../ui/with-whom-dialog.tsx";
+import "./task-page.css";
+
+const listPath: Record<TaskState, string> = {
+  unsorted: "/unsorted",
+  ready: "/ready",
+  with_others: "/with-others",
+  later: "/later",
+  done: "/done",
+  trashed: "/trash",
+};
+
+const listTitle: Record<TaskState, string> = {
+  unsorted: "Unsorted",
+  ready: "Ready",
+  with_others: "With others",
+  later: "Later",
+  done: "Done",
+  trashed: "Trash",
+};
+
+function SiblingLinks({
+  title,
+  items,
+  currentId,
+}: {
+  title: string;
+  items: readonly { id: string; words: string }[];
+  currentId: string;
+}) {
+  return (
+    <aside className="task-siblings" aria-label={`${title} tasks`}>
+      <h1>{title}</h1>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            <Link
+              to={`/tasks/${item.id}`}
+              aria-current={item.id === currentId ? "page" : undefined}
+              data-task-link={item.id}
+            >
+              {item.words}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+function ReadySiblings({ accountId, task }: { accountId: string; task: TaskDetail }) {
+  const ready = useReady(accountId);
+  return <SiblingLinks title="Ready" items={ready.data ?? []} currentId={task.id} />;
+}
+
+function UnsortedSiblings({ accountId, task }: { accountId: string; task: TaskDetail }) {
+  const unsorted = useUnsorted(accountId);
+  return <SiblingLinks title="Unsorted" items={unsorted.data ?? []} currentId={task.id} />;
+}
+
+function OtherSiblings({ accountId, task }: { accountId: string; task: TaskDetail }) {
+  const others = useTaskList(accountId, task.state as "with_others" | "later" | "done" | "trashed");
+  return (
+    <SiblingLinks title={listTitle[task.state]} items={others.data ?? []} currentId={task.id} />
+  );
+}
+
+function Siblings({ accountId, task }: { accountId: string; task: TaskDetail }) {
+  if (task.state === "ready") return <ReadySiblings accountId={accountId} task={task} />;
+  if (task.state === "unsorted") return <UnsortedSiblings accountId={accountId} task={task} />;
+  return <OtherSiblings accountId={accountId} task={task} />;
+}
+
+function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) {
+  const places = usePlaces(accountId);
+  const navigate = useNavigate();
+  const [words, setWords] = useState(task.words);
+  const [note, setNote] = useState(task.note);
+  const [placeId, setPlaceId] = useState(task.placeId);
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<"idle" | "saved" | "not-saved">("idle");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [askPlace, setAskPlace] = useState(false);
+  const [askName, setAskName] = useState(false);
+
+  function close() {
+    void navigate(listPath[task.state], { state: { focusTask: task.id } });
+  }
+
+  async function save() {
+    if (saving) return;
+    const changed: { words?: string; note?: string; placeId?: string | null } = {};
+    if (words !== task.words) changed.words = words;
+    if (note !== task.note) changed.note = note;
+    if (placeId !== task.placeId) changed.placeId = placeId;
+    if (Object.keys(changed).length === 0) {
+      setStatus("saved");
+      return;
+    }
+    setSaving(true);
+    setStatus("idle");
+    setProblem(null);
+    setFieldErrors({});
+    const answer = await taskChanges.edit({ id: task.id, ...changed });
+    setSaving(false);
+    if (answer.ok) {
+      setStatus("saved");
+      return;
+    }
+    setStatus("not-saved");
+    if (answer.code === "invalid" && answer.fields) {
+      setFieldErrors(answer.fields);
+    } else if (answer.code === "place_not_found") {
+      setFieldErrors({ placeId: "That place is no longer there." });
+    } else {
+      setProblem("Couldn't save. Your edits are still here.");
+    }
+  }
+
+  async function move(
+    to: "ready" | "with_others" | "later" | "done" | "trashed",
+    extra: { placeId?: string; withWhom?: string } = {},
+  ) {
+    if (saving) return;
+    setSaving(true);
+    setProblem(null);
+    setFieldErrors({});
+    const answer = await taskChanges.move({ id: task.id, to, ...extra });
+    setSaving(false);
+    if (answer.ok) {
+      setNotice("Saved");
+      return;
+    }
+    if (answer.code === "place_not_found") {
+      setFieldErrors({ placeId: "That place is no longer there." });
+      return;
+    }
+    if (answer.code === "with_whom") {
+      setFieldErrors({ withWhom: "Write who has it." });
+      return;
+    }
+    if (answer.code === "invalid" && answer.fields) {
+      setFieldErrors(answer.fields);
+      return;
+    }
+    setProblem("Couldn't save. Try again.");
+  }
+
+  async function restore() {
+    if (!task.lastChangeId) {
+      setProblem("That task changed. Reload it to try again.");
+      return;
+    }
+    setSaving(true);
+    setProblem(null);
+    const answer = await taskChanges.restore({ id: task.id, undoes: task.lastChangeId });
+    setSaving(false);
+    if (answer.ok) {
+      setNotice(
+        answer.data.placeReplaced ? "Its place was gone, so it is in Anywhere." : "Restored",
+      );
+      return;
+    }
+    setProblem("Couldn't restore it. Try again.");
+  }
+
+  function makeReady() {
+    const chosen = placeId ?? task.placeId;
+    if (!chosen) {
+      setAskPlace(true);
+      return;
+    }
+    void move("ready", { placeId: chosen });
+  }
+
+  const makeReadyLabel =
+    task.state === "with_others"
+      ? "Take it back"
+      : task.state === "done"
+        ? "Reopen"
+        : task.state === "unsorted"
+          ? "File it"
+          : "Make ready";
+
+  return (
+    <article className="task-panel" aria-labelledby="task-heading">
+      <div className="task-panel-top">
+        <h1 id="task-heading">{task.words}</h1>
+        <Button type="button" variant="quiet" onClick={close}>
+          Close
+        </Button>
+      </div>
+
+      <div className="task-fields">
+        <div className="field">
+          <label className="field-label" htmlFor="task-words">
+            First step
+          </label>
+          <input
+            id="task-words"
+            className="field-input"
+            value={words}
+            onChange={(event) => setWords(event.target.value)}
+            aria-invalid={fieldErrors["words"] ? true : undefined}
+          />
+          {fieldErrors["words"] ? (
+            <p className="field-error" role="alert">
+              {fieldErrors["words"] === "missing"
+                ? "Write the first step."
+                : "Shorten the first step."}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="field">
+          <label className="field-label" htmlFor="task-note">
+            Note
+          </label>
+          <textarea
+            id="task-note"
+            className="task-note"
+            rows={5}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            aria-invalid={fieldErrors["note"] ? true : undefined}
+          />
+          {fieldErrors["note"] ? (
+            <p className="field-error" role="alert">
+              Shorten the note.
+            </p>
+          ) : null}
+          {note.trim() ? (
+            <div className="task-note-links">
+              <NoteText note={note} />
+            </div>
+          ) : null}
+        </div>
+
+        <PlaceButtons
+          places={places.data ?? []}
+          value={placeId}
+          onChange={setPlaceId}
+          error={fieldErrors["placeId"]}
+        />
+        {fieldErrors["withWhom"] ? (
+          <p className="field-error" role="alert">
+            {fieldErrors["withWhom"]}
+          </p>
+        ) : null}
+
+        <div className="task-save-row">
+          <Button type="button" disabled={saving} onClick={() => void save()}>
+            {saving ? "Saving" : "Save changes"}
+          </Button>
+          {status === "saved" ? <span role="status">Saved</span> : null}
+          {status === "not-saved" ? <span role="alert">Not saved. </span> : null}
+          {status === "not-saved" ? (
+            <Button type="button" variant="quiet" onClick={() => void save()}>
+              Try again
+            </Button>
+          ) : null}
+        </div>
+        {problem ? (
+          <p className="field-error" role="alert">
+            {problem}
+          </p>
+        ) : null}
+        {notice ? <p role="status">{notice}</p> : null}
+      </div>
+
+      <h2>State</h2>
+      <div className="task-state-actions">
+        {task.state === "trashed" ? (
+          <Button type="button" variant="quiet" disabled={saving} onClick={() => void restore()}>
+            Restore
+          </Button>
+        ) : (
+          <>
+            {task.state !== "ready" ? (
+              <Button type="button" variant="quiet" disabled={saving} onClick={makeReady}>
+                {makeReadyLabel}
+              </Button>
+            ) : null}
+            {task.state !== "with_others" ? (
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={saving}
+                onClick={() => setAskName(true)}
+              >
+                With someone
+              </Button>
+            ) : null}
+            {task.state !== "later" ? (
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={saving}
+                onClick={() => void move("later")}
+              >
+                Keep for later
+              </Button>
+            ) : null}
+            {task.state !== "done" ? (
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={saving}
+                onClick={() => void move("done")}
+              >
+                Mark done
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="quiet"
+              disabled={saving}
+              onClick={() => void move("trashed")}
+            >
+              Move to Trash
+            </Button>
+          </>
+        )}
+      </div>
+
+      <PlacePicker
+        open={askPlace}
+        places={places.data ?? []}
+        onChoose={(chosen) => {
+          setAskPlace(false);
+          void move("ready", { placeId: chosen });
+        }}
+        onCancel={() => setAskPlace(false)}
+      />
+      <WithWhomDialog
+        open={askName}
+        onChoose={(name) => {
+          setAskName(false);
+          void move("with_others", { withWhom: name });
+        }}
+        onCancel={() => setAskName(false)}
+      />
+    </article>
+  );
+}
+
+export function TaskPage({ accountId }: { accountId: string }) {
+  const { id = "" } = useParams();
+  const task = useTask(accountId, id);
+  const wide = useMedia("(min-width: 720px)");
+
+  if (task.isPending) {
+    return <p role="status">Loading the task…</p>;
+  }
+  if (task.isError || !task.data) {
+    const missing = task.error instanceof Error && task.error.message === "not_found";
+    return (
+      <section className="task-missing">
+        <h1>{missing ? "Task not found" : "Couldn't load the task."}</h1>
+        {missing ? <Link to="/ready">Go to Ready</Link> : null}
+        {!missing ? (
+          <Button type="button" onClick={() => void task.refetch()}>
+            Try again
+          </Button>
+        ) : null}
+      </section>
+    );
+  }
+
+  const form = <TaskForm key={task.data.id} accountId={accountId} task={task.data} />;
+  if (!wide) return <section className="task-page">{form}</section>;
+  return (
+    <section className="task-page task-page-wide">
+      <Siblings accountId={accountId} task={task.data} />
+      {form}
+    </section>
+  );
+}

@@ -1,0 +1,28 @@
+.with-whom-dialog {
+  max-width: 26rem;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.with-whom-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.with-whom-form h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.with-whom-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.with-whom-dialog:not([open]) {
+  display: none;
+}

@@ -1,5 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { compareReady, groupByPlace } from "../../../shared/ready.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
@@ -91,7 +91,9 @@ function Tasks({
                 }}
                 aria-label={`${shownDone ? "Undo" : "Tick"} ${task.words}`}
               />
-              <span className="ready-words">{task.words}</span>
+              <Link className="ready-words" to={`/tasks/${task.id}`}>
+                {task.words}
+              </Link>
             </label>
             {entry ? (
               <div className="ready-tick-state">
@@ -138,6 +140,8 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const queue = useUnsavedThoughts(unsaved);
   const ticked = useTicked();
   const wide = useMedia("(min-width: 720px)");
+  const at = useLocation();
+  const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
   const [openPlace, setOpenPlace] = useState(() => rememberedPlace(accountId));
   const heading = useRef<HTMLHeadingElement>(null);
   const focusMemory = useRef<{ taskId: string; ids: string[] } | null>(null);
@@ -145,6 +149,12 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
 
   // AC-002.9: leaving Ready ends the chance to undo; a save in flight carries on.
   useEffect(() => () => ticking.leave(), []);
+
+  // Closing a task returns focus to its row.
+  useEffect(() => {
+    if (!focusTask || !ready.data) return;
+    document.querySelector<HTMLElement>(`[data-ready-task="${focusTask}"] .ready-words`)?.focus();
+  }, [focusTask, ready.data]);
 
   // A fresh list settles anything it no longer holds, and anything it now holds.
   useEffect(() => {

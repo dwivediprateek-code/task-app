@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLocation } from "react-router";
 import type { ListItem, ListState } from "../../data/tasks.ts";
 import { usePlaces } from "../../data/use-places.ts";
 import { useTaskList } from "../../data/use-task-list.ts";
@@ -54,6 +54,8 @@ export function ListScreen({
 }) {
   const list = useTaskList(accountId, state);
   const places = usePlaces(accountId);
+  const at = useLocation();
+  const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<Record<string, string>>({});
@@ -61,6 +63,12 @@ export function ListScreen({
   const [retrying, setRetrying] = useState<Retrying>(null);
   const placeName = (id: string | null): string | null =>
     places.data?.find((place) => place.id === id)?.name ?? null;
+
+  useEffect(() => {
+    if (!focusTask || !list.data) return;
+    const link = document.querySelector<HTMLElement>(`[data-list-task="${focusTask}"] .list-words`);
+    link?.focus();
+  }, [focusTask, list.data]);
 
   async function perform(task: ListItem, action: ListAction, placeId?: string) {
     if (busy) return;

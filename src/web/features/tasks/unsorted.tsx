@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useNote } from "../../data/use-note.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
@@ -35,8 +35,10 @@ function SavedThought({
   const note = useNote(accountId, thought.id, wanted);
 
   return (
-    <li className="thought">
-      <span className="thought-words">{thought.words}</span>
+    <li className="thought" data-unsorted-task={thought.id}>
+      <Link className="thought-words" to={`/tasks/${thought.id}`}>
+        {thought.words}
+      </Link>
       {thought.hasNote ? (
         <Note
           open={wanted}
@@ -54,6 +56,15 @@ function SavedThought({
 export function Unsorted({ accountId, unsaved }: TasksProps) {
   const { queue } = useUnsavedThoughts(unsaved);
   const list = useUnsorted(accountId);
+  const at = useLocation();
+  const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
+
+  useEffect(() => {
+    if (!focusTask || !list.data) return;
+    document
+      .querySelector<HTMLElement>(`[data-unsorted-task="${focusTask}"] .thought-words`)
+      ?.focus();
+  }, [focusTask, list.data]);
 
   const queued = new Set(queue.map((thought) => thought.id));
   const sending = queue

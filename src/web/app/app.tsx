@@ -18,6 +18,7 @@ import { More } from "../features/more/more.tsx";
 import { Ready } from "../features/ready/ready.tsx";
 import { Settings } from "../features/settings/settings.tsx";
 import { Sorting } from "../features/sorting/sorting.tsx";
+import { TaskPage } from "../features/task/task-page.tsx";
 import { Unsorted } from "../features/tasks/unsorted.tsx";
 import { Button } from "../ui/button.tsx";
 import { AppLayout } from "./app-layout.tsx";
@@ -174,6 +175,18 @@ export function App() {
           signedIn ? (
             <AppLayout account={state.account}>
               <Sorting accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/tasks/:id"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account} wide>
+              <TaskPage accountId={state.account.id} />
             </AppLayout>
           ) : (
             signIn

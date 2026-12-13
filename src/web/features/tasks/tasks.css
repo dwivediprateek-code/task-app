@@ -130,6 +130,10 @@
 }
 
 .thought-words {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--touch) + 2px);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
