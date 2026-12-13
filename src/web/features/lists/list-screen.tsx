@@ -58,7 +58,7 @@ export function ListScreen({
   const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking>(null);
   const [retrying, setRetrying] = useState<Retrying>(null);
   const placeName = (id: string | null): string | null =>
@@ -77,18 +77,24 @@ export function ListScreen({
       const { [task.id]: _gone, ...rest } = now;
       return rest;
     });
-    setNotice((now) => {
-      const { [task.id]: _gone, ...rest } = now;
-      return rest;
-    });
+    setNotice(null);
     const answer = await action.run(task, placeId);
     setBusy(null);
     if (answer.ok) {
       setRetrying(null);
-      if (answer.notice) setNotice((now) => ({ ...now, [task.id]: answer.notice as string }));
+      if (answer.notice) setNotice(answer.notice);
       return;
     }
-    if (answer.code === "changed" || answer.code === "not_found") {
+    if (answer.code === "not_found") {
+      setProblem((now) => ({
+        ...now,
+        [task.id]: "It's gone. Trash keeps things for 30 days.",
+      }));
+      setRetrying(null);
+      void list.refetch();
+      return;
+    }
+    if (answer.code === "changed" || answer.code === "wrong_state") {
       setProblem((now) => ({ ...now, [task.id]: "That task changed elsewhere." }));
       setRetrying(null);
       void list.refetch();
@@ -110,6 +116,11 @@ export function ListScreen({
     <section className={`list-screen list-${state}`}>
       <h1>{title}</h1>
 
+      {notice ? (
+        <p className="list-notice" role="status">
+          {notice}
+        </p>
+      ) : null}
       {list.isPending && !list.data ? <p role="status">Loading this list…</p> : null}
       {list.isError && list.data ? (
         <p className="list-stale" role="status">
@@ -178,7 +189,6 @@ export function ListScreen({
                   ) : null}
                 </div>
               ) : null}
-              {notice[task.id] ? <p className="list-notice">{notice[task.id]}</p> : null}
             </li>
           );
         })}

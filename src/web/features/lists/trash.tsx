@@ -1,6 +1,6 @@
 import { taskChanges } from "../../data/changes.ts";
 import type { ListItem } from "../../data/tasks.ts";
-import { dayWords, type ListAction, ListScreen } from "./list-screen.tsx";
+import { type ListAction, ListScreen } from "./list-screen.tsx";
 
 export function Trash({ accountId }: { accountId: string }) {
   function actionsFor(task: ListItem): ListAction[] {
@@ -13,9 +13,9 @@ export function Trash({ accountId }: { accountId: string }) {
           if (!answer.ok) return { ok: false, code: answer.code };
           return {
             ok: true,
-            ...(answer.data.placeReplaced
-              ? { notice: "Its place was gone, so it is in Anywhere." }
-              : {}),
+            notice: answer.data.placeReplaced
+              ? "Its place was gone, so it is in Anywhere."
+              : "Restored.",
           };
         },
       },
@@ -29,7 +29,7 @@ export function Trash({ accountId }: { accountId: string }) {
       title="Trash"
       empty="Trash is empty."
       emptyLink={{ to: "/unsorted", label: "Go to Unsorted" }}
-      metaFor={(task) => `Deleted ${dayWords(task.trashedAt)}`}
+      metaFor={() => ""}
       actionsFor={actionsFor}
     />
   );
