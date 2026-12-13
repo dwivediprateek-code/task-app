@@ -41,7 +41,7 @@ Each task is one small commit that leaves the check green. Write the test first.
 - [x] 6. **Sign-up, sign-in, sign-out requests and the guard** (AC-001.1 to AC-001.3, AC-001.10, AC-001.12). `src/server/http/session-routes.ts`, `signed-in.ts`, `build-server.ts`, `main.ts` (clean-up). Extend the log test to sign-up, a used email and a wrong password.
 - [x] 7. **Thought requests** (AC-001.4, AC-001.5, AC-001.7). `src/server/features/tasks/`, `http/task-routes.ts`. Test: `tests/server/every-route.test.ts` collects routes with Fastify's `onRoute` and fails for any `/api` route that has neither a second-account try nor a place on a short public list. Extend the log test to words and notes.
 - [x] 8. **Sign-up and sign-in screens** (AC-001.1, AC-001.2). `src/web/data/request.ts`, `session.ts`, `src/web/features/accounts/`, `src/web/app/`, `src/web/ui/`. Replaces the placeholder and `tests/browser/foundation.spec.ts`. Keep its "lost connection" test, against the new screen. Let `tsconfig.web.json` check the types of web tests (tested: it works).
-- [ ] 9. **The queue of unsent thoughts** (AC-001.7, AC-001.11). `src/web/data/unsaved-thoughts.ts` and its test beside it. No screen yet.
+- [x] 9. **The queue of unsent thoughts** (AC-001.7, AC-001.11). `src/web/data/unsaved-thoughts.ts` and its test beside it. No screen yet.
 - [ ] 10. **The box and Unsorted** (AC-001.5 to AC-001.7). `src/web/features/tasks/`, and the menu with its count.
 - [ ] 11. **Settings, sign-out and ended sessions** (AC-001.2, AC-001.11). `src/web/features/settings/`.
 - [ ] 12. **Account changed in another tab** (AC-001.12, and Back in AC-001.2). `src/web/app/other-account.tsx`.
