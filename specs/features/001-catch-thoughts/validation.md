@@ -1,7 +1,7 @@
 # 001 Catch thoughts: validation
 
 Validated on: 2026-12-13
-Commit: (set in the validation commit)
+Commit: 2bbb2d3
 
 ## Automated
 
@@ -13,7 +13,7 @@ Commit: (set in the validation commit)
 | AC-001.4 Nobody sees anyone else's thoughts | `tests/server/account-separation.test.ts`, `tests/server/task-routes.test.ts`, `tests/server/every-route.test.ts` | Pass |
 | AC-001.5 Catch a thought | `src/shared/split-thought.test.ts`, `tests/server/task-routes.test.ts`, `tests/browser/thoughts.spec.ts`, `tests/browser/whole-journey.spec.ts` (2,000) | Pass |
 | AC-001.6 Long and pasted text | `src/shared/split-thought.test.ts`, `tests/server/task-routes.test.ts`, `tests/browser/thoughts.spec.ts` | Pass |
-| AC-001.7 Nothing is lost or doubled | `src/web/data/unsaved-thoughts.test.ts`, `tests/server/task-routes.test.ts`, `tests/browser/thoughts.spec.ts` | Pass |
+| AC-001.7 Nothing is lost or doubled | `src/web/data/unsaved-thoughts.test.ts`, `src/web/data/request.test.ts` (10 seconds), `tests/server/task-routes.test.ts`, `tests/browser/thoughts.spec.ts` | Pass |
 | AC-001.8 See it on the other device | `tests/browser/keeping-up.spec.ts` | Pass |
 | AC-001.9 Both devices are complete | `tests/browser/whole-journey.spec.ts`, `tests/browser/shortcuts.spec.ts` | Pass |
 | AC-001.10 Good neighbour | `src/server/http/own-address.test.ts`, `tests/server/session-routes.test.ts`, `tests/server/build-server.test.ts`, `tests/server/main.test.ts` | Pass |
@@ -74,6 +74,8 @@ AC-001.4 has nothing to see on screen, so server tests cover it.
 | Check | Evidence | Result |
 |---|---|---|
 | Links in `bash scripts/preview-link.sh list` are the same before and after | Same three links: `:10443` → 4310 (this app), `:443` → 5984, `:8443` → 3100 | Pass |
+| The server listens only on 127.0.0.1 | `tests/server/main.test.ts` starts the real server and fails on any other address | Pass |
+| A 360-pixel-wide phone works without sideways scrolling | `whole-journey.spec.ts` uses 360 by 780; the preview was also checked at 844 by 390 | Pass |
 | Unsorted with 2,000 thoughts shows within 1 second on the owner's phone | The browser test on this computer loaded 2,000 and added a thought within 200 ms; the owner's phone is still to try | Not checked on the phone |
 | Real iPhone: the keyboard hides nothing, and the password manager works | Playwright's WebKit phone project is the closest so far; a real iPhone is still to try | Not checked |
 
@@ -83,7 +85,23 @@ The health check that came before this feature still passes in `tests/server/bui
 
 ## Independent review
 
-Pending. Covers sign-in and account separation.
+Reviewer: **GLM-5.3-Flash** (`opencode`, high effort), a different model family from the builder. It read the branch against the requirements, plan, design, product spec, architecture, conventions and ADRs. **Verdict: sign-in and account separation are safe to merge.** It confirmed the account header is captured at send time and checked against the session, that a mid-flight account change gives 409 and never a cross-account save, and that the database rules hold when the code forgets.
+
+What it found, and what was done:
+
+| Finding | Severity | What was done |
+|---|---|---|
+| The browser suite did not test a used email (including the offered sign-in) or a double press | Major | Added both to `accounts.spec.ts`; pass on phone and desktop |
+| Any unique violation in sign-up was reported as a used email | Minor | Now checks the email's own constraint; anything else is thrown |
+| A session whose account was gone kept and renewed its cookie | Minor | `GET /api/session` now clears the cookie |
+| A database outage during boot clean-up stopped the server | Minor | Boot and hourly clean-up tolerate it; `/api/health` reports it |
+| The 10-second give-up had no test | Minor | Added `src/web/data/request.test.ts` |
+| The reload warning had no test | Minor | `thoughts.spec.ts` now proves the event is prevented while unsaved |
+| The 2,000-thought add was asserted under 2 s, not 200 ms | Minor | The page-side measurement now holds to 200 ms and passes |
+| `/sign-up` while signed in was untested | Minor | Added to `accounts.spec.ts` |
+| The server trims words but not notes | Cosmetic | Deliberate: the screen's splitter already trims, and neither R-003 nor AC-001.6 asks the server to; recorded here |
+
+It also noted 360 pixels and the 127.0.0.1-only listen; both are already covered (`whole-journey.spec.ts` sets 360 by 780, and `main.test.ts` proves the real server answers on no other address).
 
 ## For the owner to try
 
@@ -97,4 +115,4 @@ Pending. Covers sign-in and account separation.
 
 - A real iPhone's Safari keyboard, and a real iPhone's 1-second load with 2,000 thoughts.
 - Safari signing in at `http://127.0.0.1:4310` (the cookie always asks for HTTPS, which is intended).
-- The independent review's findings are not in yet.
+- The independent review ran on the branch, not on a real device; every finding is listed above.
