@@ -1,0 +1,57 @@
+.app {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding: 0 1rem;
+  border-bottom: 2px solid var(--ink);
+}
+
+.app-name {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.app-main {
+  flex: 1;
+  width: min(100% - 2rem, 44rem);
+  margin: 0 auto;
+  padding: 1.25rem 0 4rem;
+}
+
+.auth {
+  min-height: 100dvh;
+}
+
+.waiting {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+}
+
+.waiting-body {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.unsorted h1 {
+  margin: 0.5rem 0 1rem;
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  letter-spacing: -0.02em;
+}
+
+@media (min-width: 720px) {
+  .app-top,
+  .app-main {
+    padding-inline: 2rem;
+  }
+}

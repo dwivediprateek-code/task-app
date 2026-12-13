@@ -1,5 +1,6 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "lib": ["ES2023"], "types": ["node"] },
-  "include": ["src/shared", "src/server", "tests", "scripts", "*.config.ts"]
+  "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node"] },
+  "include": ["src/shared", "src/server", "tests", "scripts", "*.config.ts"],
+  "exclude": ["tests/browser/**/*.spec.ts", "tests/browser/app-test.ts"]
 }

@@ -98,6 +98,16 @@ export async function buildServer({
   // While developing, Vite serves the screens and this folder may not exist.
   if (existsSync(screens)) {
     await server.register(fastifyStatic, { root: screens });
+    // Every address in this app shows a screen; the browser router picks which one (AC-001.2).
+    server.setNotFoundHandler((request, reply) => {
+      if (request.url.startsWith("/api")) return reply.code(404).send({ code: "not_found" });
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return reply.code(404).send({ code: "not_found" });
+      }
+      return reply.header("cache-control", "no-cache").sendFile("index.html");
+    });
+  } else {
+    server.setNotFoundHandler((_request, reply) => reply.code(404).send({ code: "not_found" }));
   }
 
   return server;

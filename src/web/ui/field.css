@@ -1,0 +1,36 @@
+.field {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.field-label {
+  font-weight: 700;
+}
+
+.field-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.field-input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: 0 0.65rem;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.field-error {
+  margin: 0;
+  color: #a3271c;
+  font-weight: 700;
+}

@@ -10,6 +10,9 @@ export const messages = {
   saving: "Saving",
   notSaved: "Not saved",
   tryAgain: "Try again",
+  unreachable: "Couldn't reach the server. Your details are still here.",
+  checking: "Checking your sign-in",
+  somethingWrong: "Something went wrong. Try again.",
   tooLongNote: (remove: number) =>
     `Shorten the note by ${remove} ${remove === 1 ? "character" : "characters"}.`,
 } as const;
