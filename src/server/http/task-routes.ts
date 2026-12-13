@@ -58,6 +58,7 @@ const editBody = z.object({
   words: z.string().optional(),
   note: z.string().optional(),
   placeId: z.string().nullable().optional(),
+  projectId: z.string().nullable().optional(),
 });
 
 function accountOf(request: FastifyRequest): string | null {
@@ -124,12 +125,20 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         ...(body.data.words === undefined ? {} : { words: body.data.words }),
         ...(body.data.note === undefined ? {} : { note: body.data.note }),
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
+        ...(body.data.projectId === undefined ? {} : { projectId: body.data.projectId }),
       },
       deps.now(),
     );
     if (!result.ok) {
-      if (result.code === "not_found" || result.code === "place_not_found") {
+      if (
+        result.code === "not_found" ||
+        result.code === "place_not_found" ||
+        result.code === "project_not_found"
+      ) {
         return reply.code(404).send({ code: result.code });
+      }
+      if (result.code === "project_not_active") {
+        return reply.code(409).send({ code: "project_not_active" });
       }
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }

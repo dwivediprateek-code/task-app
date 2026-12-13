@@ -146,6 +146,8 @@ describe("AC-001.5 catching a thought", () => {
       doneAt: null,
       trashedAt: null,
       lastChangeId: null,
+      projectId: null,
+      projectName: null,
     });
   });
 

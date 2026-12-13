@@ -1,11 +1,17 @@
+import type { Kysely } from "kysely";
 import { compareReady } from "../../../shared/ready.ts";
 import type { Database } from "../../db/open-database.ts";
+import type { ProductTables } from "../../db/tables.ts";
+import { projectsById } from "../projects/index.ts";
 
 export type ReadyTask = {
   id: string;
   words: string;
   placeId: string;
   readySince: string;
+  /** AC-004.2: Ready shows a task's project under its words. */
+  projectId: string | null;
+  projectName: string | null;
 };
 
 /** AC-002.7: everything Ready, in the order it became Ready. A retry never doubles it. */
@@ -13,26 +19,55 @@ export async function listReady(
   withAccount: Database["withAccount"],
   accountId: string,
 ): Promise<ReadyTask[]> {
-  const rows = await withAccount(accountId, (product) =>
-    product
+  return withAccount(accountId, async (product) => {
+    const rows = await product
       .selectFrom("tasks")
-      .select(["id", "words", "place_id", "ready_since"])
+      .select(["id", "words", "place_id", "ready_since", "project_id"])
       .where("state", "=", "ready")
-      .execute(),
-  );
+      .execute();
 
-  return rows
-    .flatMap((row) =>
-      row.place_id && row.ready_since
-        ? [
-            {
-              id: row.id,
-              words: row.words,
-              placeId: row.place_id,
-              readySince: row.ready_since.toISOString(),
-            },
-          ]
-        : [],
-    )
-    .sort(compareReady);
+    const projectIds = rows.flatMap((row) => (row.project_id ? [row.project_id] : []));
+    const projects = await projectsById(product, projectIds);
+
+    return rows
+      .flatMap((row) =>
+        row.place_id && row.ready_since
+          ? [
+              {
+                id: row.id,
+                words: row.words,
+                placeId: row.place_id,
+                readySince: row.ready_since.toISOString(),
+                projectId: row.project_id,
+                projectName: row.project_id ? (projects.get(row.project_id)?.name ?? null) : null,
+              },
+            ]
+          : [],
+      )
+      .sort(compareReady);
+  });
+}
+
+/** One Ready task with its project's name, for an answer that isn't a whole list. */
+export async function readyTaskFor(
+  product: Kysely<ProductTables>,
+  task: {
+    id: string;
+    words: string;
+    place_id: string | null;
+    ready_since: Date | null;
+    project_id: string | null;
+  },
+): Promise<ReadyTask> {
+  const project = task.project_id
+    ? (await projectsById(product, [task.project_id])).get(task.project_id)
+    : undefined;
+  return {
+    id: task.id,
+    words: task.words,
+    placeId: task.place_id ?? "",
+    readySince: task.ready_since?.toISOString() ?? "",
+    projectId: task.project_id,
+    projectName: project?.name ?? null,
+  };
 }

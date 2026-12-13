@@ -2,7 +2,7 @@ import type { Kysely } from "kysely";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables } from "../../db/tables.ts";
 import { lockTask, recordChange } from "./change.ts";
-import type { ReadyTask } from "./list-ready.ts";
+import { type ReadyTask, readyTaskFor } from "./list-ready.ts";
 
 export type UndoFinishResult =
   | { ok: true; task: ReadyTask }
@@ -21,7 +21,7 @@ export async function undoFinish(
     if (!task) return { ok: false, code: "not_found" };
 
     if (task.last_change_id === changeId) {
-      return { ok: true, task: readyOf(task) };
+      return { ok: true, task: await readyTaskFor(product, task) };
     }
     if (task.state !== "done" || task.last_change_id !== undoes) {
       return { ok: false, code: "changed" };
@@ -39,20 +39,6 @@ export async function undoFinish(
       .where("id", "=", id)
       .execute();
 
-    return { ok: true, task: readyOf(task) };
+    return { ok: true, task: await readyTaskFor(product, task) };
   });
-}
-
-function readyOf(task: {
-  id: string;
-  words: string;
-  place_id: string | null;
-  ready_since: Date | null;
-}): ReadyTask {
-  return {
-    id: task.id,
-    words: task.words,
-    placeId: task.place_id ?? "",
-    readySince: task.ready_since?.toISOString() ?? "",
-  };
 }

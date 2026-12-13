@@ -440,12 +440,16 @@ describe("AC-002.7 and AC-002.12 places and Ready", () => {
         words: "Earlier",
         placeId: browser.places[0],
         readySince: "2026-12-13T09:00:00.000Z",
+        projectId: null,
+        projectName: null,
       },
       {
         id: later,
         words: "Later",
         placeId: browser.places[3],
         readySince: "2026-12-13T09:00:02.000Z",
+        projectId: null,
+        projectName: null,
       },
     ]);
   });
@@ -569,6 +573,8 @@ describe("AC-002.9 ticking and undoing", () => {
       words: "Put me back",
       placeId: browser.places[0],
       readySince: readySince?.toISOString(),
+      projectId: null,
+      projectName: null,
     });
     const task = await taskInDatabase(id);
     expect(task.state).toBe("ready");

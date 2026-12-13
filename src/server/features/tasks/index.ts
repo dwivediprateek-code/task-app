@@ -1,3 +1,4 @@
+export { type AddStepResult, addStep } from "./add-step.ts";
 export {
   type CatchThoughtFields,
   type CatchThoughtResult,
@@ -7,8 +8,8 @@ export {
 export { isChangeId, lockTask, recordChange } from "./change.ts";
 export { type EditFields, type EditResult, editTask } from "./edit-task.ts";
 export { type FinishResult, finishTask } from "./finish-task.ts";
-export { getTask, type TaskDetail, taskDetailOf } from "./get-task.ts";
-export { listReady, type ReadyTask } from "./list-ready.ts";
+export { getTask, type TaskDetail, taskDetailFor, taskDetailOf } from "./get-task.ts";
+export { listReady, type ReadyTask, readyTaskFor } from "./list-ready.ts";
 export {
   type Counts,
   countStates,

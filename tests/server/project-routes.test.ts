@@ -121,13 +121,13 @@ async function insertTask(
       note: "",
       state: values.state,
       place_id: values.state === "ready" ? await placeFor(browser) : null,
-      ready_since: values.readySince ?? null,
-      done_at: values.doneAt ?? null,
+      ready_since: values.readySince ?? (values.state === "ready" ? clock : null),
+      done_at: values.doneAt ?? (values.state === "done" ? clock : null),
       last_change_id: uuidv7(),
       words_before_sort: null,
       note_before_sort: null,
       with_whom: values.state === "with_others" ? "Sam" : null,
-      handed_over_on: values.handedOverOn ?? null,
+      handed_over_on: values.handedOverOn ?? (values.state === "with_others" ? "2026-12-13" : null),
       state_before_trash: values.state === "trashed" ? "ready" : null,
       trashed_at: values.trashedAt ?? (values.state === "trashed" ? clock : null),
       project_id: values.projectId ?? null,
@@ -430,5 +430,204 @@ describe("AC-004.13 another account's project", () => {
     expect(taken.statusCode).toBe(409);
     expect(taken.json()).toEqual({ code: "changed" });
     expect((await projectHere(owner, id)).json().name).toBe("Move house");
+  });
+});
+
+async function aPlace(browser: Browser): Promise<string> {
+  const answer = await server.inject({
+    method: "GET",
+    url: "/api/places",
+    headers: headersOf(browser),
+  });
+  return answer.json()[0].id as string;
+}
+
+function addStepHere(
+  browser: Browser,
+  projectId: string,
+  step: { id?: string; changeId?: string; words: string; placeId?: string },
+) {
+  return server.inject({
+    method: "POST",
+    url: `/api/projects/${projectId}/steps`,
+    headers: headersOf(browser),
+    payload: { id: step.id ?? uuidv7(), changeId: step.changeId ?? uuidv7(), ...step },
+  });
+}
+
+function editTaskHere(
+  browser: Browser,
+  id: string,
+  body: { changeId?: string; projectId?: string | null },
+) {
+  return server.inject({
+    method: "PATCH",
+    url: `/api/tasks/${id}`,
+    headers: headersOf(browser),
+    payload: {
+      changeId: body.changeId ?? uuidv7(),
+      ...(body.projectId === undefined ? {} : { projectId: body.projectId }),
+    },
+  });
+}
+
+describe("AC-004.2 adding a step", () => {
+  test("it becomes a Ready task in the project, and the same step again makes one", async () => {
+    const browser = await newAccount("step-add@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const placeId = await aPlace(browser);
+    const taskId = uuidv7();
+    const changeId = uuidv7();
+
+    const first = await addStepHere(browser, id, {
+      id: taskId,
+      changeId,
+      words: "Call the plumber",
+      placeId,
+    });
+    expect(first.statusCode).toBe(201);
+    expect(first.json()).toMatchObject({
+      id: taskId,
+      words: "Call the plumber",
+      state: "ready",
+      placeId,
+      projectId: id,
+      projectName: "Move house",
+    });
+
+    const again = await addStepHere(browser, id, {
+      id: taskId,
+      changeId,
+      words: "Call the plumber twice",
+      placeId,
+    });
+    expect(again.statusCode).toBe(200);
+    expect(again.json().id).toBe(taskId);
+    expect(again.json().words).toBe("Call the plumber");
+
+    const ready = await server.inject({
+      method: "GET",
+      url: "/api/tasks?state=ready",
+      headers: headersOf(browser),
+    });
+    expect(ready.json()).toEqual([
+      {
+        id: taskId,
+        words: "Call the plumber",
+        placeId,
+        readySince: clock.toISOString(),
+        projectId: id,
+        projectName: "Move house",
+      },
+    ]);
+  });
+
+  test("a missing step or place is said beside its field", async () => {
+    const browser = await newAccount("step-fields@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const placeId = await aPlace(browser);
+
+    const noWords = await addStepHere(browser, id, { words: "  ", placeId });
+    expect(noWords.statusCode).toBe(422);
+    expect(noWords.json()).toEqual({ code: "invalid", fields: { words: "missing" } });
+
+    const noPlace = await addStepHere(browser, id, { words: "Call the plumber" });
+    expect(noPlace.statusCode).toBe(422);
+    expect(noPlace.json()).toEqual({ code: "invalid", fields: { placeId: "missing" } });
+
+    const gone = await addStepHere(browser, id, {
+      words: "Call the plumber",
+      placeId: uuidv7(),
+    });
+    expect(gone.statusCode).toBe(404);
+    expect(gone.json()).toEqual({ code: "place_not_found" });
+  });
+
+  test("only an active project can take a step", async () => {
+    const browser = await newAccount("step-inactive@example.com");
+    const placeId = await aPlace(browser);
+
+    for (const state of ["later", "finished", "trashed"] as const) {
+      const { id } = await aProject(browser, `Project in ${state}`);
+      await real
+        .as("owner")
+        .updateTable("projects")
+        .set({
+          state,
+          ...(state === "finished" ? { finished_at: clock } : {}),
+          ...(state === "trashed"
+            ? { state_before_trash: "active" as const, trashed_at: clock }
+            : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      const answer = await addStepHere(browser, id, { words: "A step", placeId });
+      expect(answer.statusCode).toBe(409);
+      expect(answer.json()).toEqual({ code: "project_not_active" });
+    }
+
+    const missing = await addStepHere(browser, uuidv7(), { words: "A step", placeId });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json()).toEqual({ code: "not_found" });
+  });
+});
+
+describe("AC-004.11 a task's project", () => {
+  test("it can change to an active project and back to none, in every state that allows it", async () => {
+    const browser = await newAccount("task-project@example.com");
+    const { id: projectId } = await aProject(browser, "Move house");
+
+    for (const state of ["ready", "with_others", "later", "done"] as const) {
+      const taskId = await insertTask(browser, { words: `Task in ${state}`, state });
+      const joined = await editTaskHere(browser, taskId, { projectId });
+      expect(joined.statusCode).toBe(200);
+      expect(joined.json()).toMatchObject({ projectId, projectName: "Move house" });
+
+      const left = await editTaskHere(browser, taskId, { projectId: null });
+      expect(left.statusCode).toBe(200);
+      expect(left.json()).toMatchObject({ projectId: null, projectName: null });
+    }
+  });
+
+  test("a loose end and a task in Trash can't join one", async () => {
+    const browser = await newAccount("task-project-refused@example.com");
+    const { id: projectId } = await aProject(browser, "Move house");
+    const caught = await server.inject({
+      method: "POST",
+      url: "/api/tasks",
+      headers: headersOf(browser),
+      payload: { id: uuidv7(), words: "A loose end" },
+    });
+    const looseEnd = caught.json().id as string;
+
+    const refused = await editTaskHere(browser, looseEnd, { projectId });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toEqual({ code: "invalid", fields: { projectId: "not_allowed" } });
+
+    const trashed = await insertTask(browser, { words: "In Trash", state: "trashed" });
+    const alsoRefused = await editTaskHere(browser, trashed, { projectId });
+    expect(alsoRefused.statusCode).toBe(422);
+    expect(alsoRefused.json()).toEqual({ code: "invalid", fields: { projectId: "not_allowed" } });
+  });
+
+  test("a project in Later or a missing one is refused", async () => {
+    const browser = await newAccount("task-project-inactive@example.com");
+    const { id: projectId } = await aProject(browser, "Move house");
+    await real
+      .as("owner")
+      .updateTable("projects")
+      .set({ state: "later" })
+      .where("id", "=", projectId)
+      .execute();
+    const taskId = await insertTask(browser, { words: "Ready task", state: "ready" });
+
+    const notActive = await editTaskHere(browser, taskId, { projectId });
+    expect(notActive.statusCode).toBe(409);
+    expect(notActive.json()).toEqual({ code: "project_not_active" });
+
+    const missing = await editTaskHere(browser, taskId, { projectId: uuidv7() });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json()).toEqual({ code: "project_not_found" });
   });
 });
