@@ -145,3 +145,24 @@ test("AC-002.1 Start sorting on Unsorted, and the ending leads to Ready", async 
   await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
   await expect(page.getByText("One loose end")).toBeVisible();
 });
+
+test("AC-002.1 on a phone File it stays above the visible edge", async ({
+  page,
+  use,
+}, testInfo) => {
+  if (!testInfo.project.name.startsWith("phone")) return;
+  await twoLooseEnds(page);
+  await page.setViewportSize({ width: 390, height: 400 });
+
+  const file = page.getByRole("button", { name: "File it" });
+  await expect(file).toBeVisible();
+  const box = await file.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(400);
+  // The menu and the catching box are gone, so the card has the screen.
+  await expect(page.getByRole("link", { name: /Unsorted/ })).not.toBeVisible();
+  await expect(page.getByLabel("Catch a thought")).not.toBeVisible();
+
+  await page.getByRole("radio", { name: "Computer" }).check({ force: true });
+  await use(file);
+  await expect(page.getByLabel("First step")).toHaveValue("Newer thought");
+});

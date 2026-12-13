@@ -13,6 +13,7 @@ import { Button } from "../../ui/button.tsx";
 import { isTyping } from "../../ui/is-typing.ts";
 import { Note } from "../../ui/note.tsx";
 import { useMedia } from "../../ui/use-media.ts";
+import { useVisibleHeight } from "../../ui/visible-height.ts";
 import "./sorting.css";
 
 export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: UnsavedThoughts }) {
@@ -21,6 +22,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const places = usePlaces(accountId);
   const queue = useUnsavedThoughts(unsaved);
   const fine = useMedia("(hover: hover) and (pointer: fine)");
+  useVisibleHeight();
   const navigate = useNavigate();
   const heading = useRef<HTMLHeadingElement>(null);
   const words = useRef<HTMLTextAreaElement>(null);
