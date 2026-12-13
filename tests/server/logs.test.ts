@@ -10,6 +10,7 @@ const privateEmail = "secret.person@example.com";
 const privatePassword = "hunter2-is-not-real";
 const privateWords = "buy a surprise present";
 const privateNote = "a note that nobody may write to the log";
+const privatePlace = "secretplace";
 const privateCookie = "a-cookie-value-nobody-may-see";
 
 let real: TestDatabase;
@@ -33,7 +34,14 @@ class Collector extends Writable {
 }
 
 function expectNothingPrivate(log: string): void {
-  for (const secret of [privateEmail, privatePassword, privateWords, privateNote, privateCookie]) {
+  for (const secret of [
+    privateEmail,
+    privatePassword,
+    privateWords,
+    privateNote,
+    privatePlace,
+    privateCookie,
+  ]) {
     expect(log).not.toContain(secret);
   }
 }
@@ -83,6 +91,33 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
     payload: { id: uuidv7(), words: privateWords, note: privateNote },
   });
   expect(caught.statusCode).toBe(201);
+  const taskId = caught.json().id as string;
+
+  // A change of state logs the route and record, never the words, note or place name.
+  const place = await real
+    .as("owner")
+    .selectFrom("places")
+    .select("id")
+    .where("account_id", "=", accountId)
+    .orderBy("position")
+    .executeTakeFirstOrThrow();
+  await real
+    .as("owner")
+    .updateTable("places")
+    .set({ name: privatePlace })
+    .where("id", "=", place.id)
+    .execute();
+  const sorted = await server.inject({
+    method: "POST",
+    url: `/api/tasks/${taskId}/sort`,
+    headers: {
+      origin,
+      cookie: `__Host-taskapp-preview=${cookie}`,
+      "taskapp-account": accountId,
+    },
+    payload: { changeId: uuidv7(), words: privateWords, placeId: place.id },
+  });
+  expect(sorted.statusCode).toBe(200);
 
   const used = await signUp(privateEmail.toUpperCase(), privatePassword);
   expect(used.statusCode).toBe(409);
@@ -124,6 +159,7 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   expect(written).toContain('"status":401');
   expect(written).toContain('"route":"/api/tasks"');
   expect(written).toContain('"status":201');
+  expect(written).toContain('"route":"/api/tasks/:id/sort"');
   expect(written).toContain('"route":"/api/explode"');
   expect(written).toContain('"code":"23505"');
   expect(written).toContain('"constraint":"accounts_email_key"');
