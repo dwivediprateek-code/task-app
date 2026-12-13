@@ -77,3 +77,9 @@
   flex-wrap: wrap;
   gap: 0.25rem;
 }
+
+/* AC-002.7: Ready uses the full width; every other screen keeps a readable column. */
+.app-main-wide {
+  width: 100%;
+  max-width: none;
+}

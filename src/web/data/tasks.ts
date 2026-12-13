@@ -35,3 +35,18 @@ export function getThought(id: string, signal?: AbortSignal) {
     ...(signal ? { signal } : {}),
   });
 }
+
+export const readyItem = z.object({
+  id: z.string(),
+  words: z.string(),
+  placeId: z.string(),
+  readySince: z.string(),
+});
+export type ReadyItem = z.infer<typeof readyItem>;
+
+export function listReady(signal?: AbortSignal) {
+  return request("/api/tasks?state=ready", z.array(readyItem), {
+    account: accountHeader(),
+    ...(signal ? { signal } : {}),
+  });
+}

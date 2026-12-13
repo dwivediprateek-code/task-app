@@ -10,6 +10,8 @@ async function signInByHand(
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await page.getByRole("link", { name: /Unsorted/ }).click();
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
 }
 

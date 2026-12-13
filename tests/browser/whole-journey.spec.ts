@@ -11,6 +11,8 @@ async function signUpHeretheDeviceWay(
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill("correct horse");
   await use(page.getByRole("button", { name: "Create account" }));
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await use(page.getByRole("link", { name: /Unsorted/ }));
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
 }
 

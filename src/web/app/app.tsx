@@ -7,6 +7,7 @@ import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
 import { SignUp } from "../features/accounts/sign-up.tsx";
+import { Ready } from "../features/ready/ready.tsx";
 import { Settings } from "../features/settings/settings.tsx";
 import { Unsorted } from "../features/tasks/unsorted.tsx";
 import { Button } from "../ui/button.tsx";
@@ -95,17 +96,29 @@ export function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/unsorted" replace />} />
-      <Route path="/sign-in" element={signedIn ? <Navigate to="/unsorted" replace /> : signIn} />
+      <Route path="/" element={<Navigate to="/ready" replace />} />
+      <Route path="/sign-in" element={signedIn ? <Navigate to="/ready" replace /> : signIn} />
       <Route
         path="/sign-up"
         element={
           signedIn ? (
-            <Navigate to="/unsorted" replace />
+            <Navigate to="/ready" replace />
           ) : (
             <AuthPage>
               <SignUp unsaved={unsaved} />
             </AuthPage>
+          )
+        }
+      />
+      <Route
+        path="/ready"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account} wide>
+              <Ready accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            signIn
           )
         }
       />
@@ -133,7 +146,7 @@ export function App() {
           )
         }
       />
-      <Route path="*" element={<Navigate to="/unsorted" replace />} />
+      <Route path="*" element={<Navigate to="/ready" replace />} />
     </Routes>
   );
 }

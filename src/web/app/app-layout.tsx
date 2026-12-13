@@ -10,7 +10,16 @@ import { ShortcutDialog } from "./shortcut-dialog.tsx";
 import { useShortcutKeys } from "./shortcuts.ts";
 
 /** The box, the menu and the Not saved strip are on every signed-in screen (R-003). */
-export function AppLayout({ account, children }: { account: Account; children: ReactNode }) {
+export function AppLayout({
+  account,
+  children,
+  wide = false,
+}: {
+  account: Account;
+  children: ReactNode;
+  /** AC-002.7: Ready uses the full width, so five places fit side by side at 1280. */
+  wide?: boolean;
+}) {
   const at = useLocation();
   const queue = useUnsavedThoughts(unsaved);
   const list = useUnsorted(account.id);
@@ -49,6 +58,9 @@ export function AppLayout({ account, children }: { account: Account; children: R
       <header className="app-top">
         <ThoughtBox unsaved={unsaved} />
         <nav className="app-menu" aria-label="Main">
+          <Link to="/ready" aria-current={at.pathname === "/ready" ? "page" : undefined}>
+            Ready
+          </Link>
           <Link to="/unsorted" aria-current={at.pathname === "/unsorted" ? "page" : undefined}>
             Unsorted ({count})
           </Link>
@@ -58,7 +70,7 @@ export function AppLayout({ account, children }: { account: Account; children: R
         </nav>
         <UnsavedStrip unsaved={unsaved} />
       </header>
-      <main className="app-main">{children}</main>
+      <main className={`app-main${wide ? " app-main-wide" : ""}`}>{children}</main>
       <ShortcutDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );

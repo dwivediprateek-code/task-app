@@ -1,10 +1,11 @@
 import { expect, type Page } from "@playwright/test";
+import { uuidv7 } from "uuidv7";
 
 export function aFreshEmail(): string {
   return `${globalThis.crypto.randomUUID()}@example.com`;
 }
 
-/** Signs up through the screens and waits for Unsorted, so a second browser can use the account. */
+/** Signs up through the screens, then opens Unsorted, so the tests of 001 keep their start. */
 export async function signUpByHand(
   page: Page,
   email = aFreshEmail(),
@@ -14,6 +15,79 @@ export async function signUpByHand(
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await page.getByRole("link", { name: /Unsorted/ }).click();
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
   return email;
+}
+
+async function accountIdOn(page: Page): Promise<string> {
+  const session = (await page.evaluate(() =>
+    fetch("/api/session").then((answer) => answer.json()),
+  )) as { account: { id: string } };
+  return session.account.id;
+}
+
+export type TestPlace = { id: string; name: string; colour: string };
+export type TestReadyTask = {
+  id: string;
+  words: string;
+  placeId: string;
+  readySince: string;
+};
+
+export async function placesOn(page: Page): Promise<TestPlace[]> {
+  const accountId = await accountIdOn(page);
+  return page.evaluate(
+    (accountId) =>
+      fetch("/api/places", { headers: { "taskapp-account": accountId } }).then((answer) =>
+        answer.json(),
+      ),
+    accountId,
+  ) as Promise<TestPlace[]>;
+}
+
+/** Files a thought through the requests, so a Ready test doesn't have to sort by hand. */
+export async function catchByRequest(page: Page, words: string, note = ""): Promise<string> {
+  const accountId = await accountIdOn(page);
+  const id = uuidv7();
+  await page.evaluate(
+    async ({ id, words, note, accountId }) => {
+      const answer = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify({ id, words, note }),
+      });
+      if (!answer.ok) throw new Error(`catching answered ${answer.status}`);
+    },
+    { id, words, note, accountId },
+  );
+  return id;
+}
+
+export async function fileByRequest(
+  page: Page,
+  {
+    original,
+    words = original,
+    note = "",
+    placeId,
+  }: { original?: string; words?: string; note?: string; placeId: string },
+): Promise<TestReadyTask> {
+  if (!original && !words) throw new Error("fileByRequest needs words");
+  const accountId = await accountIdOn(page);
+  const id = await catchByRequest(page, original ?? (words as string), note);
+  const changeId = uuidv7();
+  return page.evaluate(
+    async ({ id, changeId, words, placeId, accountId }) => {
+      const answer = await fetch(`/api/tasks/${id}/sort`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify({ changeId, words, placeId }),
+      });
+      if (!answer.ok) throw new Error(`filing answered ${answer.status}`);
+      return answer.json();
+    },
+    { id, changeId, words: words as string, placeId, accountId },
+  ) as Promise<TestReadyTask>;
 }
