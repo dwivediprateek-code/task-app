@@ -117,6 +117,8 @@ describe("AC-002.1 the quickest path", () => {
       words: "Call the gas fitter",
       placeId: browser.places[1],
       readySince: "2026-12-13T09:00:00.000Z",
+      projectId: null,
+      projectName: null,
     });
 
     const task = await taskInDatabase(id);
@@ -311,7 +313,12 @@ describe("AC-002.5 undo a filed card", () => {
 
     const response = await undoHere(browser, id, { undoes: sortChange });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ id, words: "Old words" });
+    expect(response.json()).toEqual({
+      id,
+      words: "Old words",
+      project: null,
+      projectKept: false,
+    });
 
     const task = await taskInDatabase(id);
     expect(task).toMatchObject({

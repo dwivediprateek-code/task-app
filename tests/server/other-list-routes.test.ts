@@ -150,6 +150,8 @@ describe("AC-003.1 someone else has it", () => {
       readySince: null,
       withWhom: "Sam",
       handedOverOn: "2026-12-13",
+      projectId: null,
+      projectName: null,
     });
 
     const task = await taskInDatabase(id);
@@ -281,7 +283,12 @@ describe("AC-003.2 and AC-003.3 the quick actions and their undo", () => {
       await moveHere(browser, id, { changeId, to, words: "Changed" });
       const response = await undoHere(browser, id, { undoes: changeId });
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ id, words: "Original" });
+      expect(response.json()).toEqual({
+        id,
+        words: "Original",
+        project: null,
+        projectKept: false,
+      });
       const task = await taskInDatabase(id);
       expect(task).toMatchObject({
         state: "unsorted",

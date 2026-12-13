@@ -31,11 +31,17 @@ const catchBody = z.object({
   note: z.string().optional(),
 });
 
+const cardProjectBody = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+});
+
 const sortBody = z.object({
   changeId: z.string(),
   words: z.string(),
   placeId: z.string().optional(),
   withWhom: z.string().optional(),
+  project: cardProjectBody.optional(),
 });
 
 const moveBody = z.object({
@@ -44,6 +50,7 @@ const moveBody = z.object({
   words: z.string().optional(),
   placeId: z.string().optional(),
   withWhom: z.string().optional(),
+  project: cardProjectBody.optional(),
 });
 
 const undoBody = z.object({
@@ -195,14 +202,21 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         today: localDay(now.toISOString(), timeZone),
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
         ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
+        ...(body.data.project === undefined ? {} : { project: body.data.project }),
       },
       now,
     );
     if (!result.ok) {
-      if (result.code === "not_found" || result.code === "place_not_found") {
+      if (
+        result.code === "not_found" ||
+        result.code === "place_not_found" ||
+        result.code === "project_not_found"
+      ) {
         return reply.code(404).send({ code: result.code });
       }
-      if (result.code === "already_sorted") return reply.code(409).send({ code: "already_sorted" });
+      if (result.code === "already_sorted" || result.code === "project_not_active") {
+        return reply.code(409).send({ code: result.code });
+      }
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
     return result.task;
@@ -235,14 +249,21 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         ...(body.data.words === undefined ? {} : { words: body.data.words }),
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
         ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
+        ...(body.data.project === undefined ? {} : { project: body.data.project }),
       },
       now,
     );
     if (!result.ok) {
-      if (result.code === "not_found" || result.code === "place_not_found") {
+      if (
+        result.code === "not_found" ||
+        result.code === "place_not_found" ||
+        result.code === "project_not_found"
+      ) {
         return reply.code(404).send({ code: result.code });
       }
-      if (result.code === "wrong_state") return reply.code(409).send({ code: "wrong_state" });
+      if (result.code === "wrong_state" || result.code === "project_not_active") {
+        return reply.code(409).send({ code: result.code });
+      }
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
     return { ...result.task, hiddenIn: result.hiddenIn, leftProject: result.leftProject };
@@ -363,6 +384,10 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
       return reply.code(409).send({ code: "changed" });
     }
-    return result.task;
+    return {
+      ...result.task,
+      project: result.project,
+      projectKept: result.projectKept,
+    };
   });
 }

@@ -1200,3 +1200,284 @@ describe("AC-004.10 deleting and restoring a project", () => {
     expect((await listHere(other)).json()).toEqual([]);
   });
 });
+
+async function aLooseEnd(browser: Browser, words: string): Promise<string> {
+  const id = uuidv7();
+  const answer = await server.inject({
+    method: "POST",
+    url: "/api/tasks",
+    headers: headersOf(browser),
+    payload: { id, words },
+  });
+  expect(answer.statusCode).toBe(201);
+  return id;
+}
+
+function sortHere(
+  browser: Browser,
+  id: string,
+  card: {
+    changeId?: string;
+    words?: string;
+    placeId: string;
+    project?: { id: string; name?: string };
+  },
+) {
+  return server.inject({
+    method: "POST",
+    url: `/api/tasks/${id}/sort`,
+    headers: headersOf(browser),
+    payload: {
+      changeId: card.changeId ?? uuidv7(),
+      words: card.words ?? "Call the plumber",
+      placeId: card.placeId,
+      ...(card.project === undefined ? {} : { project: card.project }),
+    },
+  });
+}
+
+function moveHere(
+  browser: Browser,
+  id: string,
+  move: {
+    changeId?: string;
+    to: string;
+    placeId?: string;
+    project?: { id: string; name?: string };
+  },
+) {
+  return server.inject({
+    method: "POST",
+    url: `/api/tasks/${id}/move`,
+    headers: headersOf(browser),
+    payload: {
+      changeId: move.changeId ?? uuidv7(),
+      to: move.to,
+      ...(move.placeId === undefined ? {} : { placeId: move.placeId }),
+      ...(move.project === undefined ? {} : { project: move.project }),
+    },
+  });
+}
+
+async function undoCardHere(browser: Browser, id: string, undoes: string) {
+  return server.inject({
+    method: "POST",
+    url: `/api/tasks/${id}/undo-card`,
+    headers: headersOf(browser),
+    payload: { changeId: uuidv7(), undoes },
+  });
+}
+
+async function projectNames(browser: Browser): Promise<string[]> {
+  return ((await listHere(browser)).json() as { name: string }[]).map((project) => project.name);
+}
+
+describe("AC-004.4 a card's project", () => {
+  test("a card can join an existing project, and Ready says its name", async () => {
+    const browser = await newAccount("card-existing@example.com");
+    const placeId = await aPlace(browser);
+    const { id: projectId } = await aProject(browser, "Move house");
+    const taskId = await aLooseEnd(browser, "Call the plumber");
+
+    const sorted = await sortHere(browser, taskId, {
+      placeId,
+      project: { id: projectId },
+    });
+    expect(sorted.statusCode).toBe(200);
+    expect(sorted.json()).toMatchObject({ projectId, projectName: "Move house" });
+
+    const ready = await server.inject({
+      method: "GET",
+      url: "/api/tasks?state=ready",
+      headers: headersOf(browser),
+    });
+    expect(ready.json()).toEqual([
+      expect.objectContaining({ id: taskId, projectId, projectName: "Move house" }),
+    ]);
+  });
+
+  test("a card can make a project, and the card's ID is kept by retries", async () => {
+    const browser = await newAccount("card-new@example.com");
+    const placeId = await aPlace(browser);
+    const taskId = await aLooseEnd(browser, "Call the plumber");
+    const projectId = uuidv7();
+    const changeId = uuidv7();
+
+    const sorted = await sortHere(browser, taskId, {
+      changeId,
+      placeId,
+      project: { id: projectId, name: "Call the plumber" },
+    });
+    expect(sorted.statusCode).toBe(200);
+    expect(sorted.json()).toMatchObject({ projectId, projectName: "Call the plumber" });
+    expect(await projectNames(browser)).toEqual(["Call the plumber"]);
+
+    // A retry with a new name renames only the project this card made.
+    const renamed = await sortHere(browser, taskId, {
+      changeId,
+      placeId,
+      project: { id: projectId, name: "Fix the kitchen" },
+    });
+    expect(renamed.statusCode).toBe(200);
+    expect(await projectNames(browser)).toEqual(["Fix the kitchen"]);
+  });
+
+  test("a project that is no longer active is refused, and the card stays filled in", async () => {
+    const browser = await newAccount("card-inactive@example.com");
+    const placeId = await aPlace(browser);
+    const { id: projectId } = await aProject(browser, "Move house");
+    await moveProjectHere(browser, projectId, { from: "active", to: "later" });
+    const taskId = await aLooseEnd(browser, "Call the plumber");
+
+    const refused = await sortHere(browser, taskId, { placeId, project: { id: projectId } });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toEqual({ code: "project_not_active" });
+
+    const task = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["state", "project_id"])
+      .where("id", "=", taskId)
+      .executeTakeFirstOrThrow();
+    expect(task).toEqual({ state: "unsorted", project_id: null });
+  });
+
+  test("a project that doesn't exist and has no name is not found", async () => {
+    const browser = await newAccount("card-missing@example.com");
+    const placeId = await aPlace(browser);
+    const taskId = await aLooseEnd(browser, "Call the plumber");
+
+    const refused = await sortHere(browser, taskId, { placeId, project: { id: uuidv7() } });
+    expect(refused.statusCode).toBe(404);
+    expect(refused.json()).toEqual({ code: "project_not_found" });
+  });
+
+  test("a retry with another project, or none, removes the one the card made", async () => {
+    const browser = await newAccount("card-retry@example.com");
+    const placeId = await aPlace(browser);
+    const taskId = await aLooseEnd(browser, "Call the plumber");
+    const changeId = uuidv7();
+    const first = uuidv7();
+    await sortHere(browser, taskId, {
+      changeId,
+      placeId,
+      project: { id: first, name: "First try" },
+    });
+
+    const second = uuidv7();
+    const moved = await sortHere(browser, taskId, {
+      changeId,
+      placeId,
+      project: { id: second, name: "Second try" },
+    });
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json()).toMatchObject({ projectId: second, projectName: "Second try" });
+    expect(await projectNames(browser)).toEqual(["Second try"]);
+
+    const none = await sortHere(browser, taskId, { changeId, placeId });
+    expect(none.statusCode).toBe(200);
+    expect(none.json()).toMatchObject({ projectId: null, projectName: null });
+    expect(await projectNames(browser)).toEqual([]);
+  });
+
+  test("the quick buttons keep the project, and Delete ignores it", async () => {
+    const browser = await newAccount("card-quick@example.com");
+    const placeId = await aPlace(browser);
+    const laterTask = await aLooseEnd(browser, "Keep this");
+    const laterProject = uuidv7();
+    const kept = await moveHere(browser, laterTask, {
+      to: "later",
+      placeId,
+      project: { id: laterProject, name: "Later project" },
+    });
+    expect(kept.statusCode).toBe(200);
+    expect(kept.json()).toMatchObject({ projectId: laterProject });
+
+    const doneTask = await aLooseEnd(browser, "Finish this");
+    const doneProject = uuidv7();
+    const done = await moveHere(browser, doneTask, {
+      to: "done",
+      project: { id: doneProject, name: "Done project" },
+    });
+    expect(done.statusCode).toBe(200);
+    expect(done.json()).toMatchObject({ projectId: doneProject });
+
+    const deletedTask = await aLooseEnd(browser, "Delete this");
+    const ignoredProject = uuidv7();
+    const deleted = await moveHere(browser, deletedTask, {
+      to: "trashed",
+      project: { id: ignoredProject, name: "Never made" },
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toMatchObject({ projectId: null });
+
+    expect(await projectNames(browser)).toEqual(["Done project", "Later project"]);
+  });
+
+  test("Undo removes the project the card made, and the card gets it back", async () => {
+    const browser = await newAccount("card-undo@example.com");
+    const placeId = await aPlace(browser);
+    const taskId = await aLooseEnd(browser, "Call the plumber");
+    const projectId = uuidv7();
+    const changeId = uuidv7();
+    await sortHere(browser, taskId, {
+      changeId,
+      placeId,
+      project: { id: projectId, name: "Made by the card" },
+    });
+
+    const undone = await undoCardHere(browser, taskId, changeId);
+    expect(undone.statusCode).toBe(200);
+    expect(undone.json()).toEqual({
+      id: taskId,
+      words: "Call the plumber",
+      project: null,
+      projectKept: false,
+    });
+    expect(await projectNames(browser)).toEqual([]);
+  });
+
+  test("Undo keeps the project when something else is in it, or it changed since", async () => {
+    const browser = await newAccount("card-undo-kept@example.com");
+    const placeId = await aPlace(browser);
+    const projectId = uuidv7();
+    const first = await aLooseEnd(browser, "First");
+    const firstChange = uuidv7();
+    await sortHere(browser, first, {
+      changeId: firstChange,
+      placeId,
+      project: { id: projectId, name: "Shared" },
+    });
+
+    // A second card joins the same project with its own change ID.
+    const second = await aLooseEnd(browser, "Second");
+    await sortHere(browser, second, { placeId, project: { id: projectId } });
+
+    const shared = await undoCardHere(browser, first, firstChange);
+    expect(shared.statusCode).toBe(200);
+    expect(shared.json()).toMatchObject({
+      projectKept: true,
+      project: { id: projectId, name: "Shared" },
+    });
+    expect(await projectNames(browser)).toEqual(["Shared"]);
+
+    // And a project renamed since is kept too.
+    const third = await aLooseEnd(browser, "Third");
+    const thirdChange = uuidv7();
+    const changed = uuidv7();
+    await sortHere(browser, third, {
+      changeId: thirdChange,
+      placeId,
+      project: { id: changed, name: "Changed since" },
+    });
+    await server.inject({
+      method: "PATCH",
+      url: `/api/projects/${changed}`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), name: "Renamed" },
+    });
+    const kept = await undoCardHere(browser, third, thirdChange);
+    expect(kept.statusCode).toBe(200);
+    expect(kept.json()).toMatchObject({ projectKept: true, project: { id: changed } });
+  });
+});
