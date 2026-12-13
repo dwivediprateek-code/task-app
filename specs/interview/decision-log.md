@@ -1,0 +1,420 @@
+# Decision log
+
+Newest last. Never rewrite an old entry: add a new one and mark the old one "Superseded by D-NNN".
+After the spec is frozen, change notes go here too.
+
+## D-001 · Scope · Costly
+
+**Superseded by D-017.**
+
+- **Question:** What is in version 1?
+- **Answer:** Core first, then Huddle, Gmail stars, SocReel. Readout after version 1.
+- **Decided by:** Agent default
+- **Why:** The core must earn trust before anything feeds it. Readout holds no actions.
+- **Date:** 2026-12-13
+- **Affects:** brief
+
+## D-002 · Domain · One-way door
+
+**Superseded by D-017.**
+
+- **Question:** Which app owns a commitment?
+- **Answer:** This app. Sources only suggest. No write-back in version 1.
+- **Decided by:** Agent default
+- **Why:** Huddle's IDs and ticks don't survive a regenerate, so it can't be the record.
+- **Date:** 2026-12-13
+- **Affects:** data model, integrations
+
+## D-003 · AI behaviour · Costly
+
+**Superseded by D-025.**
+
+- **Question:** Can AI create commitments?
+- **Answer:** No. It may suggest wording or a project. A person accepts.
+- **Decided by:** Agent default
+- **Why:** 60 machine-made actions and no ticks shows that volume isn't the problem.
+- **Date:** 2026-12-13
+- **Affects:** clarify, suggestions
+
+## D-004 · Roles · One-way door
+
+**Superseded by D-018.**
+
+- **Question:** One person or many?
+- **Answer:** One person, no tenancy.
+- **Decided by:** Agent default, asked as Q1
+- **Why:** A personal tool. Multi-user adds work to every feature.
+- **Date:** 2026-12-13
+- **Affects:** data model, permissions
+
+## D-005 · Privacy · One-way door
+
+**Superseded by D-021.**
+
+- **Question:** May work actions live here, and may a hosted model read them?
+- **Answer:** Yes on this computer. No hosted model reads them in version 1.
+- **Decided by:** Agent default, asked as Q2
+- **Why:** They cover staffing and name colleagues.
+- **Date:** 2026-12-13
+- **Affects:** AI, hosting, backups
+
+## D-006 · Integrations · Cheap
+
+**Superseded by D-017.**
+
+- **Question:** How does an email get in?
+- **Answer:** Star it. Only stars added after go-live. Read-only.
+- **Decided by:** Agent default, asked as Q3
+- **Why:** The inbox is mostly bulk mail, and there are 130 old starred threads.
+- **Date:** 2026-12-13
+- **Affects:** Gmail feature
+
+## D-007 · Integrations · One-way door
+
+**Superseded by D-017.**
+
+- **Question:** How do apps connect?
+- **Answer:** This app pulls a small versioned read-only feed from each app, with a token.
+- **Decided by:** Agent default
+- **Why:** Reading their databases directly is quicker, but breaks whenever they change. Pulling also survives either side being off.
+- **Date:** 2026-12-13
+- **Affects:** Huddle, SocReel
+
+## D-008 · Integrations · Costly
+
+**Superseded by D-017.**
+
+- **Question:** How do SocReel problems appear?
+- **Answer:** One alert per cause, which closes itself when fixed.
+- **Decided by:** Agent default
+- **Why:** 42 failures have about ten causes.
+- **Date:** 2026-12-13
+- **Affects:** alerts
+
+## D-009 · Operations · Costly
+
+**Superseded by D-020.**
+
+- **Question:** Where does it run?
+- **Answer:** This computer, over Tailscale, with nightly encrypted backup and a tested restore.
+- **Decided by:** Agent default
+- **Why:** Free, private and the same as the owner's other apps. Cost: no fresh lists when the computer is off.
+- **Date:** 2026-12-13
+- **Affects:** architecture
+
+## D-010 · Platforms · Costly
+
+- **Question:** Native or web?
+- **Answer:** Installable web app. Captures queue on the device and send once.
+- **Decided by:** Agent default
+- **Why:** One codebase for phone and desktop. iPhone web apps have no background sync, so queued captures send when the app is next opened.
+- **Date:** 2026-12-13
+- **Affects:** capture
+
+## D-011 · Integrations · Cheap
+
+**Superseded by D-017.**
+
+- **Question:** Import old Huddle actions?
+- **Answer:** Only meetings from the last 14 days before go-live.
+- **Decided by:** Agent default
+- **Why:** Older ones stay in Huddle. A stale pile on day one kills trust.
+- **Date:** 2026-12-13
+- **Affects:** Huddle feature
+
+## D-012 · Notifications · Cheap
+
+**Superseded by D-036.**
+
+- **Question:** What may interrupt?
+- **Answer:** One weekly reset reminder and items due today. Nothing for suggestions.
+- **Decided by:** Agent default
+- **Why:** Interruptions work against a trusted system.
+- **Date:** 2026-12-13
+- **Affects:** notifications
+
+## D-013 · Data · Costly
+
+- **Question:** What does delete mean?
+- **Answer:** Trash for 30 days, then gone. Rejected suggestions keep a fingerprint only, so they don't return.
+- **Decided by:** Agent default
+- **Why:** Undo matters more than space.
+- **Date:** 2026-12-13
+- **Affects:** data model
+
+## D-014 · Analytics · Cheap
+
+**Superseded by D-023.**
+
+- **Question:** How do we know it worked?
+- **Answer:** A finished weekly reset in 4 of the first 6 weeks of use.
+- **Decided by:** Agent default
+- **Why:** The review is the habit the system depends on. Stored locally.
+- **Date:** 2026-12-13
+- **Affects:** analytics
+
+## D-015 · Monetization · Cheap
+
+**Superseded by D-022.**
+
+- **Question:** Will it be sold?
+- **Answer:** No.
+- **Decided by:** Agent default
+- **Why:** Depends on Q1.
+- **Date:** 2026-12-13
+- **Affects:** none
+
+## D-016 · Design · Cheap
+
+**Superseded by D-026.**
+
+- **Question:** Look and layout?
+- **Answer:** Calm, few fields, one item at a time when sorting. Mockups come before the freeze.
+- **Decided by:** Agent default
+- **Why:** Owner prefers uncluttered screens and samples to choose from.
+- **Date:** 2026-12-13
+- **Affects:** screens
+
+## D-017 · Scope · Costly
+
+- **Question:** What is in version 1?
+- **Answer:** The core system only: catch, sort, lists, dated items, weekly reset. No connection to the owner's apps or Gmail.
+- **Decided by:** Owner
+- **Why:** The owner dropped the integrations.
+- **Date:** 2026-12-13
+- **Affects:** brief
+
+## D-018 · Roles · One-way door
+
+- **Question:** One person or many?
+- **Answer:** Many people, each with an account. Every record belongs to an account from day one.
+- **Decided by:** Owner
+- **Why:** They may sell it.
+- **Date:** 2026-12-13
+- **Affects:** data model, permissions
+
+## D-019 · Roles · One-way door
+
+**Superseded by D-027.**
+
+- **Question:** Private accounts, or shared projects and teams?
+- **Answer:** Private accounts. With others holds a person's name, not a link to their account.
+- **Decided by:** Agent default, asked as Q2
+- **Why:** This is a personal system. Sharing needs invitations, permissions and conflict rules.
+- **Date:** 2026-12-13
+- **Affects:** data model, permissions
+
+## D-020 · Operations · Costly
+
+**Superseded by D-028.**
+
+- **Question:** Where does it run?
+- **Answer:** A hosted service in one region. Provider, region and cost come to the owner at the foundation step, before anything is paid for.
+- **Decided by:** Agent default
+- **Why:** Customers can't depend on a home computer.
+- **Date:** 2026-12-13
+- **Affects:** architecture, budget
+
+## D-021 · Privacy · Costly
+
+**Superseded by D-029.**
+
+- **Question:** What do we promise about people's data?
+- **Answer:** Full export, account deletion that removes data, encryption in transit and at rest, no ads, no selling. Staff access is logged. Not end-to-end encrypted.
+- **Decided by:** Agent default
+- **Why:** Task lists are intimate. End-to-end encryption would be very hard to add later, but it breaks search, email reminders and account recovery.
+- **Date:** 2026-12-13
+- **Affects:** privacy
+
+## D-022 · Monetization · Cheap
+
+- **Question:** Will it be sold?
+- **Answer:** Maybe. Version 1 is a free invited beta with no billing.
+- **Decided by:** Agent default
+- **Why:** Prove people keep using it before building payments.
+- **Date:** 2026-12-13
+- **Affects:** roadmap
+
+## D-023 · Analytics · Cheap
+
+**Superseded by D-030.**
+
+- **Question:** How do we know it worked?
+- **Answer:** By 31 March 2027, 5 of 10 invited people finish a weekly reset in their fourth week.
+- **Decided by:** Agent default
+- **Why:** The weekly reset is where people give up, so it's our claim to test.
+- **Date:** 2026-12-13
+- **Affects:** analytics
+
+## D-024 · Brand · Costly
+
+- **Question:** Can the product mention the method that inspired it?
+- **Answer:** No. No reference to it, its author or its special terms in the product, name, marketing or code. We use our own words, listed in the brief. Get legal advice before selling.
+- **Decided by:** Owner
+- **Why:** The method's names are registered trademarks, and the product should stand by itself.
+- **Date:** 2026-12-13
+- **Affects:** name, every screen, marketing
+
+## D-025 · AI behaviour · Cheap
+
+- **Question:** Is there AI in version 1?
+- **Answer:** No.
+- **Decided by:** Agent default
+- **Why:** It adds cost per user and privacy questions before the method itself is proven.
+- **Date:** 2026-12-13
+- **Affects:** none
+
+## D-026 · Design · Costly
+
+- **Question:** Which look and elements?
+- **Answer:** C's layout with A's colours, 2B and 3A. The owner wrote "1", read as 1A, one question at a time. Colours belong to places.
+- **Decided by:** Owner
+- **Why:** Owner's taste. 1A was the recommendation, and its name matches.
+- **Date:** 2026-12-13
+- **Affects:** screens
+
+## D-027 · Roles · One-way door
+
+- **Question:** Private accounts or sharing?
+- **Answer:** Private accounts.
+- **Decided by:** Owner
+- **Why:** Confirms D-019.
+- **Date:** 2026-12-13
+- **Affects:** permissions
+
+## D-028 · Operations · Costly
+
+- **Question:** Where does it run for now?
+- **Answer:** The owner's Ubuntu computer over Tailscale. Built so it can move later.
+- **Decided by:** Owner
+- **Why:** No cost, and no need to choose a host yet.
+- **Date:** 2026-12-13
+- **Affects:** architecture
+
+## D-029 · Operations · Costly
+
+- **Question:** What about the duties of running a service?
+- **Answer:** Parked: backups, export, account removal, email, policies, support, monitoring, legal. They return before the first account that isn't the owner's. Account privacy and password safety stay in, because they're hard to add later.
+- **Decided by:** Owner
+- **Why:** The owner asked to revisit them later. The trigger is the agent's.
+- **Date:** 2026-12-13
+- **Affects:** scope
+
+## D-030 · Analytics · Cheap
+
+- **Question:** How do we know it worked?
+- **Answer:** The owner finishes a reset in 4 of the first 6 weeks, by 28 February 2027.
+- **Decided by:** Agent default
+- **Why:** Outside testers are parked, so the owner is the first user.
+- **Date:** 2026-12-13
+- **Affects:** metrics
+
+## D-031 · Journeys · Cheap
+
+**Superseded by D-039.**
+
+- **Question:** Which sorting questions, in what order?
+- **Answer:** Five at most, in R-005. Nothing saves until the last.
+- **Decided by:** Agent default
+- **Why:** Half-sorted tasks would undermine trust in the lists.
+- **Date:** 2026-12-13
+- **Affects:** R-005
+
+## D-032 · Privacy · Cheap
+
+- **Question:** What does the app promise now?
+- **Answer:** No outside services. Whoever runs the computer can read the database, and sign-up says so.
+- **Decided by:** Agent default
+- **Why:** Honest and simple while it's private.
+- **Date:** 2026-12-13
+- **Affects:** privacy
+
+## D-033 · Access · Cheap
+
+- **Question:** How is a forgotten password reset?
+- **Answer:** By a command that prints a one-time link.
+- **Decided by:** Agent default
+- **Why:** The app sends no email yet.
+- **Date:** 2026-12-13
+- **Affects:** R-001
+
+## D-034 · Business rules · Costly
+
+- **Question:** When is a project stuck?
+- **Answer:** No Ready, no With others and nothing with a bring-back date.
+- **Decided by:** Agent default
+- **Why:** Anything else would flag projects that are moving.
+- **Date:** 2026-12-13
+- **Affects:** R-007
+
+## D-035 · Edge states · Costly
+
+- **Question:** What works offline?
+- **Answer:** Catching only. Lists are read-only.
+- **Decided by:** Agent default
+- **Why:** Full offline editing needs conflict handling on every screen. Losing a thought is the failure that matters most.
+- **Date:** 2026-12-13
+- **Affects:** R-003, R-011
+
+## D-036 · Notifications · Cheap
+
+- **Question:** What may interrupt?
+- **Answer:** One line inside the app from reset day. Nothing outside the app.
+- **Decided by:** Agent default
+- **Why:** No email, and push on iPhone needs extra setup.
+- **Date:** 2026-12-13
+- **Affects:** R-010
+
+## D-037 · Edge states · Cheap
+
+- **Question:** Two devices change the same task?
+- **Answer:** Last save wins for each field.
+- **Decided by:** Agent default
+- **Why:** One person rarely edits the same field twice at once.
+- **Date:** 2026-12-13
+- **Affects:** R-011
+
+## D-038 · Design · Cheap
+
+- **Question:** How many places?
+- **Answer:** Up to 8, each with its own colour.
+- **Decided by:** Agent default
+- **Why:** Signs get crowded, and more colours become hard to tell apart.
+- **Date:** 2026-12-13
+- **Affects:** R-004
+
+## D-039 · Journeys · Cheap
+
+- **Question:** How are loose ends sorted?
+- **Answer:** 1B, everything on one card. This replaces the 1A part of D-026. Only a place is needed beyond what is filled in already.
+- **Decided by:** Owner
+- **Why:** Faster. The risk is that beginners face a form, so the card starts filled in and the three easy ways out need no fields.
+- **Date:** 2026-12-13
+- **Affects:** R-005, J-2, sort screen
+
+## D-040 · Business rules · Cheap
+
+- **Question:** How are the gaps from the first independent review settled?
+- **Answer:** 24 findings from GLM-5.3-Flash, all settled in the spec. The main ones: a skipped reset step moves on but the reset isn't counted, the reset week starts on reset day, restored items fall back to no project or Anywhere, and only changed fields are saved.
+- **Decided by:** Agent default
+- **Why:** Each had one reading that fitted the product's purpose, and none is hard to change. The review read the spec while 1A was being replaced by 1B, so a second review covers the new card.
+- **Date:** 2026-12-13
+- **Affects:** R-001, R-003, R-005 to R-011, data model
+
+## D-041 · Business rules · Cheap
+
+- **Question:** How are the gaps from the second independent review settled?
+- **Answer:** 11 findings from GLM-5.3-Flash, none blocking, all settled in the spec. The main ones: undo covers all four buttons and restores the loose end exactly, a reset starts only when the person presses Start, and changing reset day never rewrites past weeks.
+- **Decided by:** Agent default
+- **Why:** Each is small and easy to change. No third round, because nothing material is left.
+- **Date:** 2026-12-13
+- **Affects:** R-005, R-006, R-010, R-011, data model
+
+## D-042 · Scope · Costly
+
+- **Question:** Is the version 1 spec frozen, and are backups in it?
+- **Answer:** Frozen as written. Backups stay parked (D-029). The owner was told a disk failure would lose every task, was offered a nightly copy to pCloud, and chose to go without.
+- **Decided by:** Owner. "Catching only works offline" (D-035) and "whoever runs the app can read the database" (D-032) were listed as costly to change and accepted without comment.
+- **Why:** Owner's choice. Changes from here go through `spec-feature`.
+- **Date:** 2026-12-13
+- **Affects:** all of `specs/product/`
