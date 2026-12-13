@@ -1,0 +1,35 @@
+---
+name: sdd-implement
+description: Build an approved, planned feature task by task with small green commits. Use when asked to implement or continue feature NNN.
+---
+
+# Implement a feature
+
+## Before the first change
+
+1. Be in the feature's own worktree, on `feat/NNN-slug`. Rename a generated branch: `git branch -m feat/NNN-slug`.
+2. Run `bash scripts/check.sh`. If the spec gate fails, stop. Never edit a status to get past it.
+3. Read the feature's `requirements.md` and `plan.md`, plus `specs/conventions.md` and `specs/glossary.md`.
+4. Set `Status: Implementing` in `requirements.md`.
+
+## For each task in plan.md
+
+1. For domain logic, write the failing test first and see it fail for the right reason.
+2. Write the smallest change that passes. Use glossary names.
+3. If a person can see it, make it work on every device on the `Devices:` line now, not at the end. Hints and labels must match the device: never tell a phone user to press a key.
+4. Run `bash scripts/check.sh`.
+5. Tick the task and commit it: a Conventional Commit with a `Spec: NNN` trailer.
+
+## Stop and ask when
+
+- a stop condition in `AGENTS.md` applies
+- the spec or plan turns out to be wrong. Say what you found, propose the spec change, and wait
+- the same check fails three times for reasons you can't explain
+- you want to build something the spec doesn't mention
+
+Never weaken, skip or delete a test to get a green check.
+
+## Finish
+
+Commit everything, with every task ticked. Report what now works, the final check output, and anything you didn't do.
+End with: reply **next** to have it tested and reviewed.

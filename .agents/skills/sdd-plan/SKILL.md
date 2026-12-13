@@ -1,0 +1,23 @@
+---
+name: sdd-plan
+description: Turn an approved feature spec into an implementation plan with small tasks, a test strategy and ADRs. Use after a feature's requirements.md is Approved and before any code is written.
+---
+
+# Plan a feature
+
+The builder may be a smaller model that never saw this chat, so the plan must stand on its own.
+
+1. Read `specs/features/NNN-slug/requirements.md`. If it isn't Approved, or Open questions isn't empty, stop.
+2. Read `specs/architecture.md`, `specs/conventions.md`, `specs/tech-stack.md`, related ADRs, and the code the feature will touch.
+3. Write `plan.md` from `docs/sdd/templates/plan.md`:
+   - the approach, and the alternatives you rejected with reasons
+   - data and API changes, with migration and rollback steps
+   - tasks, each one small commit that leaves the check green, naming its acceptance criteria and the files it touches
+   - the test for every acceptance criterion, on every device on the `Devices:` line
+   - where the implementer must stop and ask
+4. Create `validation.md` from its template, with empty results for every criterion and device.
+5. If planning shows the spec is wrong or incomplete, stop and fix the spec first.
+6. Send the owner the approach in five lines, the risks, and any one-way door as a question in the format in `docs/sdd/recommendation-format.md`. Don't paste the task list. Link to it.
+7. When they agree, set `Status: Agreed` in `plan.md`, record one-way doors with `sdd-adr`, and commit the feature folder on the main branch.
+
+End with: reply **next** to build it. If they approved the plan and said "next" together, start it.
