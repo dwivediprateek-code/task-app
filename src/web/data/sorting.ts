@@ -1,16 +1,16 @@
 import { useSyncExternalStore } from "react";
 import { uuidv7 } from "uuidv7";
 import { compareReady } from "../../shared/ready.ts";
-import type { CardFields } from "../../shared/sort-card.ts";
 import { queryClient } from "./query-client.ts";
 import { pageAccountNow } from "./session.ts";
 import {
   createSortSession,
+  type MoveOutcome,
   type SortOutcome,
   type SortSnapshot,
   type UndoSortOutcome,
 } from "./sort-session.ts";
-import { type ReadyItem, sortTask, type ThoughtItem, undoSortTask } from "./tasks.ts";
+import { moveTask, type ReadyItem, sortTask, type ThoughtItem, undoSortTask } from "./tasks.ts";
 
 function unsortedKey(accountId: string) {
   return ["tasks", "unsorted", accountId] as const;
@@ -38,7 +38,10 @@ function sortOutcomeOf(answer: Awaited<ReturnType<typeof sortTask>>): SortOutcom
           ? { words: answer.fields["words"] as "missing" | "too_long" }
           : {}),
         ...(answer.fields?.["placeId"] ? { placeId: "missing" as const } : {}),
-      } satisfies CardFields,
+        ...(answer.fields?.["withWhom"]
+          ? { withWhom: answer.fields["withWhom"] as "missing" | "too_long" }
+          : {}),
+      },
     };
   }
   return { kind: "failed" };
@@ -67,11 +70,17 @@ const session = createSortSession({
         queryClient.setQueryData<ThoughtItem[]>(looseKey, (list) =>
           list ? list.filter((thought) => thought.id !== outcome.task.id) : list,
         );
-        queryClient.setQueryData<ReadyItem[]>(ready, (list) => {
-          if (!list) return list;
-          if (list.some((task) => task.id === outcome.task.id)) return list;
-          return [...list, outcome.task].sort(compareReady);
-        });
+        if ("state" in outcome.task && outcome.task.state === "with_others") {
+          void queryClient.invalidateQueries({ queryKey: ["tasks", "with_others", accountId] });
+          void queryClient.invalidateQueries({ queryKey: ["tasks", "counts", accountId] });
+        } else {
+          const readyTask = outcome.task as ReadyItem;
+          queryClient.setQueryData<ReadyItem[]>(ready, (list) => {
+            if (!list) return list;
+            if (list.some((task) => task.id === readyTask.id)) return list;
+            return [...list, readyTask].sort(compareReady);
+          });
+        }
       } else if (outcome.kind === "already_sorted" || outcome.kind === "not_found") {
         // The server proved it is no longer a loose end, so the list and its count drop it now.
         void queryClient.cancelQueries({ queryKey: looseKey });
@@ -96,7 +105,32 @@ const session = createSortSession({
       );
       // The loose end's old position comes back with the fresh list, by its caught moment.
       void queryClient.invalidateQueries({ queryKey: looseKey });
+      void queryClient.invalidateQueries({ queryKey: ["tasks", "counts", accountId] });
+      void queryClient.invalidateQueries({ queryKey: ["tasks", "with_others", accountId] });
     }
+    return outcome;
+  },
+  async move(input) {
+    const answer = await moveTask(input);
+    let outcome: MoveOutcome;
+    if (answer.ok) outcome = { kind: "saved" };
+    else if (answer.code === "place_not_found") outcome = { kind: "place_not_found" };
+    else if (answer.code === "not_found") outcome = { kind: "not_found" };
+    else if (answer.code === "wrong_state") outcome = { kind: "wrong_state" };
+    else if (answer.code === "invalid" && answer.fields) {
+      outcome = {
+        kind: "invalid",
+        fields: {
+          ...(answer.fields["words"]
+            ? { words: answer.fields["words"] as "missing" | "too_long" }
+            : {}),
+          ...(answer.fields["placeId"] ? { placeId: "missing" as const } : {}),
+          ...(answer.fields["withWhom"]
+            ? { withWhom: answer.fields["withWhom"] as "missing" | "too_long" }
+            : {}),
+        },
+      };
+    } else outcome = { kind: "failed" };
     return outcome;
   },
 });
@@ -109,9 +143,13 @@ export const sorting = {
   subscribe: session.subscribe,
   sync: session.sync,
   setWords: session.setWords,
+  setMode: session.setMode,
+  setWithWhom: session.setWithWhom,
   choosePlace: session.choosePlace,
   file: session.file,
   retryFile: session.retryFile,
+  retry: session.retry,
+  quick: session.quick,
   skip: session.skip,
   sortMore: session.sortMore,
   useOriginalWords: session.useOriginalWords,

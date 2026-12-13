@@ -67,10 +67,32 @@ export function undoFinish(id: string, changeId: string, undoes: string) {
   });
 }
 
-export function sortTask(input: { id: string; changeId: string; words: string; placeId: string }) {
-  return request(`/api/tasks/${encodeURIComponent(input.id)}/sort`, readyItem, {
+export const withOthersCard = z.object({
+  state: z.literal("with_others"),
+  id: z.string(),
+  words: z.string(),
+  placeId: z.null(),
+  readySince: z.null(),
+  withWhom: z.string(),
+  handedOverOn: z.string(),
+});
+export type WithOthersCard = z.infer<typeof withOthersCard>;
+
+export function sortTask(input: {
+  id: string;
+  changeId: string;
+  words: string;
+  placeId?: string;
+  withWhom?: string;
+}) {
+  return request(`/api/tasks/${encodeURIComponent(input.id)}/sort`, readyItem.or(withOthersCard), {
     method: "POST",
-    body: { changeId: input.changeId, words: input.words, placeId: input.placeId },
+    body: {
+      changeId: input.changeId,
+      words: input.words,
+      ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
+      ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
+    },
     account: accountHeader(),
   });
 }

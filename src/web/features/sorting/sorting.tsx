@@ -28,6 +28,8 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const heading = useRef<HTMLHeadingElement>(null);
   const words = useRef<HTMLTextAreaElement>(null);
   const placeFirst = useRef<HTMLInputElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [asking, setAsking] = useState<"skip" | "stop" | "undo" | null>(null);
   const allowLeave = useRef(false);
@@ -42,6 +44,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const cardOriginal = card?.original ?? "";
   const wordsProblem = snapshot.fields.words;
   const placeProblem = snapshot.fields.placeId;
+  const withWhomProblem = snapshot.fields.withWhom;
   const note = useNote(accountId, card?.taskId ?? "", noteOpen && (card?.hasNote ?? false));
 
   const loaded = unsorted.data !== undefined;
@@ -71,6 +74,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const which = Number(event.key);
       if (!Number.isInteger(which) || which < 1 || which > 8) return;
+      if (sorting.getSnapshot().card?.mode !== "me") return;
       const place = places.data?.[which - 1];
       if (!place) return;
       event.preventDefault();
@@ -91,6 +95,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   useEffect(() => {
     if (!cardTaskId) return;
     setNoteOpen(false);
+    setMoreOpen(false);
     if (fine) {
       const field = words.current;
       field?.focus();
@@ -107,9 +112,10 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
     if (snapshot.focusToken === 0) return;
     if (wordsProblem) words.current?.focus();
     else if (placeProblem) placeFirst.current?.focus();
+    else if (withWhomProblem) nameField.current?.focus();
     else if (fine) words.current?.focus();
     else heading.current?.focus();
-  }, [snapshot.focusToken, wordsProblem, placeProblem, fine]);
+  }, [snapshot.focusToken, wordsProblem, placeProblem, withWhomProblem, fine]);
 
   function moveToPlaces() {
     placeFirst.current?.focus();
@@ -123,7 +129,8 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
       void sorting.file();
       return;
     }
-    moveToPlaces();
+    if (card?.mode === "someone") nameField.current?.focus();
+    else moveToPlaces();
   }
 
   function stop() {
@@ -138,12 +145,18 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
 
   const notice =
     snapshot.notice === "filed" && snapshot.filedIn
-      ? `Filed in ${snapshot.filedIn}`
-      : snapshot.notice === "already-sorted"
-        ? "That thought was already sorted elsewhere."
-        : snapshot.notice === "undo-changed"
-          ? "That thought changed on another device, so undo did nothing."
-          : "";
+      ? `Filed ${snapshot.filedWith ? "with" : "in"} ${snapshot.filedIn}`
+      : snapshot.notice === "later"
+        ? "Kept for later."
+        : snapshot.notice === "done"
+          ? "Marked done."
+          : snapshot.notice === "trashed"
+            ? "Moved to Trash."
+            : snapshot.notice === "already-sorted"
+              ? "That thought was already sorted elsewhere."
+              : snapshot.notice === "undo-changed"
+                ? "That thought changed on another device, so undo did nothing."
+                : "";
 
   return (
     <section className={`sorting${fine ? "" : " sorting-phone"}`}>
@@ -243,18 +256,69 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
               ) : null}
             </div>
 
-            <PlaceButtons
-              places={places.data ?? []}
-              value={card.placeId}
-              onChange={sorting.choosePlace}
-              error={snapshot.fields.placeId ? messages.placeMissing : undefined}
-              firstInputRef={placeFirst}
-            />
+            <fieldset className="sort-who">
+              <legend className="field-label">Who</legend>
+              <div className="sort-who-list">
+                <label className="sort-who-option">
+                  <input
+                    type="radio"
+                    name="who"
+                    checked={card.mode === "me"}
+                    onChange={() => sorting.setMode("me")}
+                  />
+                  <span>Me</span>
+                </label>
+                <label className="sort-who-option">
+                  <input
+                    type="radio"
+                    name="who"
+                    checked={card.mode === "someone"}
+                    onChange={() => sorting.setMode("someone")}
+                  />
+                  <span>Someone else</span>
+                </label>
+              </div>
+            </fieldset>
+
+            {card.mode === "someone" ? (
+              <div className="field sort-field">
+                <label className="field-label" htmlFor="with-whom">
+                  Name
+                </label>
+                <input
+                  id="with-whom"
+                  ref={nameField}
+                  className="field-input"
+                  value={card.withWhom}
+                  onChange={(event) => sorting.setWithWhom(event.target.value)}
+                  aria-invalid={snapshot.fields.withWhom ? true : undefined}
+                  aria-describedby={snapshot.fields.withWhom ? "with-whom-error" : "with-whom-hint"}
+                />
+                <p className="field-hint" id="with-whom-hint">
+                  Who has it.
+                </p>
+                {snapshot.fields.withWhom ? (
+                  <p className="field-error" id="with-whom-error" role="alert">
+                    {snapshot.fields.withWhom === "missing"
+                      ? "Write who has it."
+                      : "Use 60 characters or fewer."}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <PlaceButtons
+                places={places.data ?? []}
+                value={card.placeId}
+                onChange={sorting.choosePlace}
+                error={snapshot.fields.placeId ? messages.placeMissing : undefined}
+                firstInputRef={placeFirst}
+              />
+            )}
 
             {snapshot.problem === "not-saved" ? (
               <div className="sort-problem" role="alert">
                 <p>Not saved. Your card is still filled in.</p>
-                <Button type="button" onClick={() => void sorting.retryFile()}>
+                <Button type="button" onClick={() => void sorting.retry()}>
                   Try again
                 </Button>
               </div>
@@ -276,7 +340,45 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
             ) : null}
           </div>
 
+          {moreOpen ? (
+            <div className="sort-more-actions">
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={snapshot.saving}
+                onClick={() => void sorting.quick("later")}
+              >
+                Keep for later
+              </Button>
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={snapshot.saving}
+                onClick={() => void sorting.quick("done")}
+              >
+                Already done
+              </Button>
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={snapshot.saving}
+                onClick={() => void sorting.quick("trashed")}
+              >
+                Delete
+              </Button>
+            </div>
+          ) : null}
+
           <div className="sort-actions">
+            <Button
+              type="button"
+              variant="quiet"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((open) => !open)}
+              disabled={snapshot.saving}
+            >
+              More actions
+            </Button>
             <Button type="button" variant="quiet" onClick={skip} disabled={snapshot.saving}>
               Skip
             </Button>
