@@ -12,6 +12,7 @@ import { AskDialog } from "../../ui/ask-dialog.tsx";
 import { Button } from "../../ui/button.tsx";
 import { isTyping } from "../../ui/is-typing.ts";
 import { Note } from "../../ui/note.tsx";
+import { PlaceButtons } from "../../ui/place-buttons.tsx";
 import { useMedia } from "../../ui/use-media.ts";
 import { useVisibleHeight } from "../../ui/visible-height.ts";
 import "./sorting.css";
@@ -26,7 +27,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const navigate = useNavigate();
   const heading = useRef<HTMLHeadingElement>(null);
   const words = useRef<HTMLTextAreaElement>(null);
-  const placeInputs = useRef<(HTMLInputElement | null)[]>([]);
+  const placeFirst = useRef<HTMLInputElement>(null);
   const [noteOpen, setNoteOpen] = useState(false);
   const [asking, setAsking] = useState<"skip" | "stop" | "undo" | null>(null);
   const allowLeave = useRef(false);
@@ -105,13 +106,13 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   useEffect(() => {
     if (snapshot.focusToken === 0) return;
     if (wordsProblem) words.current?.focus();
-    else if (placeProblem) placeInputs.current[0]?.focus();
+    else if (placeProblem) placeFirst.current?.focus();
     else if (fine) words.current?.focus();
     else heading.current?.focus();
   }, [snapshot.focusToken, wordsProblem, placeProblem, fine]);
 
   function moveToPlaces() {
-    placeInputs.current[0]?.focus();
+    placeFirst.current?.focus();
   }
 
   function onWordsKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -242,42 +243,13 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
               ) : null}
             </div>
 
-            <fieldset className="sort-places" aria-describedby="place-error">
-              <legend className="field-label">Place</legend>
-              <div className="sort-place-list">
-                {(places.data ?? []).map((place, index) => (
-                  <label
-                    className="sort-place"
-                    key={place.id}
-                    data-colour={place.colour}
-                    data-chosen={card.placeId === place.id ? "true" : undefined}
-                  >
-                    <input
-                      ref={(element) => {
-                        placeInputs.current[index] = element;
-                      }}
-                      type="radio"
-                      name="place"
-                      value={place.id}
-                      checked={card.placeId === place.id}
-                      onChange={() => sorting.choosePlace(place.id)}
-                      aria-invalid={snapshot.fields.placeId ? true : undefined}
-                    />
-                    <span className="sort-place-name">{place.name}</span>
-                    {card.placeId === place.id ? (
-                      <span className="sort-place-tick" aria-hidden="true">
-                        ✓
-                      </span>
-                    ) : null}
-                  </label>
-                ))}
-              </div>
-              {snapshot.fields.placeId ? (
-                <p className="field-error" id="place-error" role="alert">
-                  {messages.placeMissing}
-                </p>
-              ) : null}
-            </fieldset>
+            <PlaceButtons
+              places={places.data ?? []}
+              value={card.placeId}
+              onChange={sorting.choosePlace}
+              error={snapshot.fields.placeId ? messages.placeMissing : undefined}
+              firstInputRef={placeFirst}
+            />
 
             {snapshot.problem === "not-saved" ? (
               <div className="sort-problem" role="alert">

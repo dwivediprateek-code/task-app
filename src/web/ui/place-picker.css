@@ -1,0 +1,24 @@
+.place-picker {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 26rem;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.place-picker h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.place-picker-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.place-picker:not([open]) {
+  display: none;
+}
