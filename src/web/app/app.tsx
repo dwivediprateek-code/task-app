@@ -10,6 +10,7 @@ import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
 import { SignUp } from "../features/accounts/sign-up.tsx";
+import { More } from "../features/more/more.tsx";
 import { Ready } from "../features/ready/ready.tsx";
 import { Settings } from "../features/settings/settings.tsx";
 import { Sorting } from "../features/sorting/sorting.tsx";
@@ -145,6 +146,18 @@ export function App() {
           signedIn ? (
             <AppLayout account={state.account}>
               <Unsorted accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/more"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <More accountId={state.account.id} />
             </AppLayout>
           ) : (
             signIn

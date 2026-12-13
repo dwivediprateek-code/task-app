@@ -91,3 +91,25 @@ export async function fileByRequest(
     { id, changeId, words: words as string, placeId, accountId },
   ) as Promise<TestReadyTask>;
 }
+
+/** Moves a task through the request, so a list test doesn't have to open the card. */
+export async function moveByRequest(
+  page: Page,
+  id: string,
+  to: "ready" | "with_others" | "later" | "done" | "trashed",
+  fields: { words?: string; placeId?: string; withWhom?: string } = {},
+): Promise<void> {
+  const accountId = await accountIdOn(page);
+  const changeId = uuidv7();
+  await page.evaluate(
+    async ({ id, to, fields, changeId, accountId }) => {
+      const answer = await fetch(`/api/tasks/${id}/move`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify({ changeId, to, ...fields }),
+      });
+      if (!answer.ok) throw new Error(`moving answered ${answer.status}`);
+    },
+    { id, to, fields, changeId, accountId },
+  );
+}
