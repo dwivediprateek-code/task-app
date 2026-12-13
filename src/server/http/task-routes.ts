@@ -275,7 +275,13 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       }
       return reply.code(409).send({ code: "changed" });
     }
-    return result;
+    return {
+      ok: true,
+      task: result.task,
+      placeReplaced: result.placeReplaced,
+      hiddenIn: result.hiddenIn,
+      leftProject: result.leftProject,
+    };
   });
 
   // AC-002.9: ticking, and undoing it while the task is still on screen.

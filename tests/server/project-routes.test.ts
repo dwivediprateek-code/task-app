@@ -636,13 +636,18 @@ describe("AC-004.11 a task's project", () => {
 function moveProjectHere(
   browser: Browser,
   id: string,
-  move: { changeId?: string; from: string; to: string },
+  move: { changeId?: string; from: string; to: string; tasks?: "finish" | "keep" | "delete" },
 ) {
   return server.inject({
     method: "POST",
     url: `/api/projects/${id}/move`,
     headers: headersOf(browser),
-    payload: { changeId: move.changeId ?? uuidv7(), from: move.from, to: move.to },
+    payload: {
+      changeId: move.changeId ?? uuidv7(),
+      from: move.from,
+      to: move.to,
+      ...(move.tasks === undefined ? {} : { tasks: move.tasks }),
+    },
   });
 }
 
@@ -761,5 +766,183 @@ describe("AC-004.9 moving a project to Later and back", () => {
       leftProject: null,
     });
     expect((await listsOn(browser)).ready).toEqual([]);
+  });
+});
+
+describe("AC-004.8 finishing and reopening a project", () => {
+  test("finishing asks with the counts, marks them all done, and reopening leaves them done", async () => {
+    const browser = await newAccount("project-finish@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const readyId = await insertTask(browser, {
+      words: "Ready one",
+      state: "ready",
+      projectId: id,
+    });
+    const otherReadyId = await insertTask(browser, {
+      words: "Ready two",
+      state: "ready",
+      projectId: id,
+    });
+    const laterId = await insertTask(browser, { words: "Kept", state: "later", projectId: id });
+    const doneId = await insertTask(browser, {
+      words: "Already done",
+      state: "done",
+      projectId: id,
+    });
+    await insertTask(browser, { words: "In Trash", state: "trashed", projectId: id });
+
+    const question = await moveProjectHere(browser, id, { from: "active", to: "finished" });
+    expect(question.statusCode).toBe(409);
+    expect(question.json()).toEqual({ code: "choose", counts: { tasks: 3, done: 0 } });
+    expect((await projectHere(browser, id)).json().state).toBe("active");
+
+    const finished = await moveProjectHere(browser, id, {
+      from: "active",
+      to: "finished",
+      tasks: "finish",
+    });
+    expect(finished.statusCode).toBe(200);
+    expect(finished.json()).toMatchObject({ id, state: "finished" });
+
+    const tasks = (await projectHere(browser, id)).json().tasks as { id: string; state: string }[];
+    expect(tasks.map((task) => task.state)).toEqual(["done", "done", "done", "done"]);
+    const ids = tasks.map((task) => task.id);
+    expect(ids.sort()).toEqual([doneId, laterId, otherReadyId, readyId].sort());
+    expect((await listsOn(browser)).counts.done).toBe(4);
+
+    // Reopen makes it active; the tasks marked done stay done.
+    const reopened = await moveProjectHere(browser, id, { from: "finished", to: "active" });
+    expect(reopened.statusCode).toBe(200);
+    expect(reopened.json()).toMatchObject({ state: "active" });
+    expect(
+      (await projectHere(browser, id)).json().tasks.map((task: { state: string }) => task.state),
+    ).toEqual(["done", "done", "done", "done"]);
+  });
+
+  test("keeping them leaves them where they were, without a project", async () => {
+    const browser = await newAccount("project-finish-keep@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const readyId = await insertTask(browser, {
+      words: "Ready one",
+      state: "ready",
+      projectId: id,
+    });
+    const laterId = await insertTask(browser, { words: "Kept", state: "later", projectId: id });
+
+    const finished = await moveProjectHere(browser, id, {
+      from: "active",
+      to: "finished",
+      tasks: "keep",
+    });
+    expect(finished.statusCode).toBe(200);
+    expect((await projectHere(browser, id)).json().tasks).toEqual([]);
+
+    const counts = (await listsOn(browser)).counts;
+    expect(counts).toMatchObject({ later: 1, done: 0 });
+    const later = (await listsOn(browser)).later as { id: string; projectId: string | null }[];
+    expect(later.map((task) => [task.id, task.projectId])).toEqual([[laterId, null]]);
+    const ready = (await listsOn(browser)).ready as { id: string; projectId: string | null }[];
+    expect(ready.map((task) => [task.id, task.projectId])).toEqual([[readyId, null]]);
+  });
+
+  test("with nothing unfinished it finishes at once", async () => {
+    const browser = await newAccount("project-finish-easy@example.com");
+    const { id } = await aProject(browser, "Move house");
+    await insertTask(browser, { words: "Already done", state: "done", projectId: id });
+
+    const finished = await moveProjectHere(browser, id, { from: "active", to: "finished" });
+    expect(finished.statusCode).toBe(200);
+    expect(finished.json()).toMatchObject({ state: "finished" });
+  });
+
+  test("a step added between the question and the answer is finished too", async () => {
+    const browser = await newAccount("project-finish-race@example.com");
+    const { id } = await aProject(browser, "Move house");
+    await insertTask(browser, { words: "First step", state: "ready", projectId: id });
+
+    const question = await moveProjectHere(browser, id, { from: "active", to: "finished" });
+    expect(question.json().counts).toEqual({ tasks: 1, done: 0 });
+
+    const placeId = await aPlace(browser);
+    await addStepHere(browser, id, { words: "A step at the same moment", placeId });
+
+    const finished = await moveProjectHere(browser, id, {
+      from: "active",
+      to: "finished",
+      tasks: "finish",
+    });
+    expect(finished.statusCode).toBe(200);
+    expect((await listsOn(browser)).ready).toEqual([]);
+    expect((await listsOn(browser)).counts.done).toBe(2);
+  });
+
+  test("reopening or restoring an unfinished task brings it back without the project", async () => {
+    const browser = await newAccount("project-finish-left@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const doneId = await insertTask(browser, {
+      words: "Done earlier",
+      state: "done",
+      projectId: id,
+      withPlace: true,
+      readySince: new Date("2026-12-13T08:00:00Z"),
+    });
+    const trashedId = await insertTask(browser, {
+      words: "Trashed earlier",
+      state: "trashed",
+      projectId: id,
+      withPlace: true,
+    });
+    await moveProjectHere(browser, id, { from: "active", to: "finished" });
+
+    const reopened = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${doneId}/move`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), to: "ready" },
+    });
+    expect(reopened.statusCode).toBe(200);
+    expect(reopened.json()).toMatchObject({
+      id: doneId,
+      projectId: null,
+      leftProject: "Move house",
+    });
+
+    const trashed = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["last_change_id", "state_before_trash"])
+      .where("id", "=", trashedId)
+      .executeTakeFirstOrThrow();
+    const restored = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${trashedId}/restore`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), undoes: trashed.last_change_id },
+    });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json()).toMatchObject({
+      placeReplaced: false,
+      leftProject: "Move house",
+      hiddenIn: null,
+    });
+    expect(restored.json().task.projectId).toBeNull();
+  });
+
+  test("a choice that isn't one changes nothing", async () => {
+    const browser = await newAccount("project-finish-bad-choice@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const taskId = await insertTask(browser, { words: "Ready one", state: "ready", projectId: id });
+
+    const refused = await moveProjectHere(browser, id, {
+      from: "active",
+      to: "finished",
+      tasks: "delete",
+    });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toEqual({ code: "invalid", fields: { tasks: "invalid" } });
+    expect((await projectHere(browser, id)).json().state).toBe("active");
+    expect(
+      (await projectHere(browser, id)).json().tasks.map((task: { id: string }) => task.id),
+    ).toEqual([taskId]);
   });
 });

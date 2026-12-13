@@ -114,12 +114,16 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
         changeId: body.data.changeId,
         from: body.data.from,
         to: body.data.to,
+        ...(body.data.tasks === undefined ? {} : { tasks: body.data.tasks }),
       },
       deps.now(),
     );
     if (!result.ok) {
       if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
       if (result.code === "changed") return reply.code(409).send({ code: "changed" });
+      if (result.code === "choose") {
+        return reply.code(409).send({ code: "choose", counts: result.counts });
+      }
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
     return result.project;

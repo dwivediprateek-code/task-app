@@ -124,3 +124,63 @@ export async function laterProjectIds(product: Kysely<ProductTables>): Promise<S
     .execute();
   return new Set(rows.map((row) => row.id));
 }
+
+/** R-007: Ready, With others and Later are what a finish or a delete asks about. */
+const unfinishedStates = ["ready", "with_others", "later"] as const;
+
+/** AC-004.8: how many tasks finishing or keeping would touch. */
+export async function countUnfinishedProjectTasks(
+  product: Kysely<ProductTables>,
+  projectId: string,
+): Promise<number> {
+  const row = await product
+    .selectFrom("tasks")
+    .select(({ fn }) => fn.countAll<string>().as("count"))
+    .where("project_id", "=", projectId)
+    .where("state", "in", [...unfinishedStates])
+    .executeTakeFirst();
+  return Number(row?.count ?? 0);
+}
+
+/** AC-004.8 "Mark them all done": they keep their place, name and day, as a tick does. */
+export async function finishProjectTasks(
+  product: Kysely<ProductTables>,
+  projectId: string,
+  changeId: string,
+  now: Date,
+): Promise<void> {
+  await product
+    .updateTable("tasks")
+    .set({
+      state: "done",
+      done_at: now,
+      words_before_sort: null,
+      note_before_sort: null,
+      last_change_id: changeId,
+      updated_at: now,
+    })
+    .where("project_id", "=", projectId)
+    .where("state", "in", [...unfinishedStates])
+    .execute();
+}
+
+/** AC-004.8 "Keep them without a project": they stay exactly where they are otherwise. */
+export async function releaseProjectTasks(
+  product: Kysely<ProductTables>,
+  projectId: string,
+  changeId: string,
+  now: Date,
+): Promise<void> {
+  await product
+    .updateTable("tasks")
+    .set({
+      project_id: null,
+      words_before_sort: null,
+      note_before_sort: null,
+      last_change_id: changeId,
+      updated_at: now,
+    })
+    .where("project_id", "=", projectId)
+    .where("state", "in", [...unfinishedStates])
+    .execute();
+}

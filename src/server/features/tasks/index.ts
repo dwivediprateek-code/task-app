@@ -28,9 +28,12 @@ export {
 } from "./move-task.ts";
 export {
   countProjectTasks,
+  countUnfinishedProjectTasks,
+  finishProjectTasks,
   type ProjectCounts,
   type ProjectTask,
   projectTasks,
+  releaseProjectTasks,
 } from "./project-tasks.ts";
 export { purgeTrash } from "./purge-trash.ts";
 export { type RestoreResult, restoreTask } from "./restore-task.ts";

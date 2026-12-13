@@ -2,11 +2,19 @@ import type { Kysely } from "kysely";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables, TaskState } from "../../db/tables.ts";
 import { anywherePlaceId, hasPlace } from "../places/index.ts";
+import { findProject } from "../projects/index.ts";
 import { lockTask, recordChange } from "./change.ts";
 import { type MovedTask, movedTaskOf } from "./move-task.ts";
+import { settleProject } from "./settle-project.ts";
 
 export type RestoreResult =
-  | { ok: true; task: MovedTask; placeReplaced: boolean }
+  | {
+      ok: true;
+      task: MovedTask;
+      placeReplaced: boolean;
+      hiddenIn: string | null;
+      leftProject: string | null;
+    }
   | { ok: false; code: "not_found" | "changed" | "place_not_found" };
 
 /**
@@ -22,8 +30,15 @@ export async function restoreTask(
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
     const task = await lockTask(product, id);
     if (!task) return { ok: false, code: "not_found" };
+    const project = task.project_id ? await findProject(product, task.project_id) : null;
     if (task.last_change_id === changeId) {
-      return { ok: true, task: movedTaskOf(task), placeReplaced: false };
+      return {
+        ok: true,
+        task: movedTaskOf(task, project ?? undefined),
+        placeReplaced: false,
+        hiddenIn: null,
+        leftProject: null,
+      };
     }
     if (task.last_change_id !== undoes) return { ok: false, code: "changed" };
     if (
@@ -37,6 +52,13 @@ export async function restoreTask(
     }
 
     const target = task.state_before_trash as TaskState;
+    // R-007: a task restored into a finished or deleted project comes back without one.
+    const settle = project
+      ? settleProject({
+          project: { id: project.id, name: project.name, state: project.state },
+          to: target,
+        })
+      : { projectId: task.project_id, hiddenIn: null, leftProject: null };
     let placeId = task.place_id;
     let placeReplaced = false;
     if (placeId !== null && !(await hasPlace(product, placeId))) {
@@ -63,6 +85,7 @@ export async function restoreTask(
         handed_over_on: keepsName ? task.handed_over_on : null,
         state_before_trash: null,
         trashed_at: null,
+        project_id: settle.projectId,
         words_before_sort: null,
         note_before_sort: null,
         ...recordChange(changeId, now),
@@ -73,8 +96,13 @@ export async function restoreTask(
     return {
       ok: true,
       placeReplaced,
+      hiddenIn: settle.hiddenIn,
+      leftProject: settle.leftProject,
       task: {
-        ...movedTaskOf(task),
+        ...movedTaskOf(
+          task,
+          settle.projectId === task.project_id ? (project ?? undefined) : undefined,
+        ),
         state: target,
         placeId: keepsPlace ? placeId : null,
         readySince: target === "ready" ? (task.ready_since ?? now) : null,
@@ -82,6 +110,8 @@ export async function restoreTask(
         withWhom: keepsName ? task.with_whom : null,
         handedOverOn: keepsName ? task.handed_over_on : null,
         trashedAt: null,
+        projectId: settle.projectId,
+        projectName: settle.projectId ? (project?.name ?? null) : null,
       },
     };
   });
