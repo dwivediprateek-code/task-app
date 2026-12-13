@@ -9,6 +9,7 @@ import { usePlaces } from "../../data/use-places.ts";
 import { useReady } from "../../data/use-ready.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
 import { Button } from "../../ui/button.tsx";
+import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { useMedia } from "../../ui/use-media.ts";
 import "./ready.css";
 
@@ -150,11 +151,11 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   // AC-002.9: leaving Ready ends the chance to undo; a save in flight carries on.
   useEffect(() => () => ticking.leave(), []);
 
-  // Closing a task returns focus to its row.
-  useEffect(() => {
-    if (!focusTask || !ready.data) return;
+  // AC-003.8: closing a task returns focus to its row, once for that visit.
+  useFocusOnce(at.key, !!focusTask && !!ready.data, () => {
+    if (!focusTask) return;
     document.querySelector<HTMLElement>(`[data-ready-task="${focusTask}"] .ready-words`)?.focus();
-  }, [focusTask, ready.data]);
+  });
 
   // A fresh list settles anything it no longer holds, and anything it now holds.
   useEffect(() => {

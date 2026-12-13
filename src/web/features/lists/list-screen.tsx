@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { ListItem, ListState } from "../../data/tasks.ts";
 import { usePlaces } from "../../data/use-places.ts";
 import { useTaskList } from "../../data/use-task-list.ts";
 import { Button } from "../../ui/button.tsx";
 import { PlacePicker } from "../../ui/place-picker.tsx";
+import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import "./lists.css";
 
 export type RunResult = { ok: true; notice?: string } | { ok: false; code: string };
@@ -64,11 +65,11 @@ export function ListScreen({
   const placeName = (id: string | null): string | null =>
     places.data?.find((place) => place.id === id)?.name ?? null;
 
-  useEffect(() => {
-    if (!focusTask || !list.data) return;
-    const link = document.querySelector<HTMLElement>(`[data-list-task="${focusTask}"] .list-words`);
-    link?.focus();
-  }, [focusTask, list.data]);
+  // AC-003.8: closing a task returns focus to its row, once for that visit.
+  useFocusOnce(at.key, !!focusTask && !!list.data, () => {
+    if (!focusTask) return;
+    document.querySelector<HTMLElement>(`[data-list-task="${focusTask}"] .list-words`)?.focus();
+  });
 
   async function perform(task: ListItem, action: ListAction, placeId?: string) {
     if (busy) return;

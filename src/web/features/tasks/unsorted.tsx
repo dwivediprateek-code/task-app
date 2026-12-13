@@ -5,6 +5,7 @@ import { useNote } from "../../data/use-note.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
 import { Button } from "../../ui/button.tsx";
 import { Note } from "../../ui/note.tsx";
+import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import type { TasksProps } from "./types.ts";
 import "./tasks.css";
 
@@ -59,12 +60,13 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
   const at = useLocation();
   const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
 
-  useEffect(() => {
-    if (!focusTask || !list.data) return;
+  // AC-003.8: closing a task returns focus to its row, once for that visit.
+  useFocusOnce(at.key, !!focusTask && !!list.data, () => {
+    if (!focusTask) return;
     document
       .querySelector<HTMLElement>(`[data-unsorted-task="${focusTask}"] .thought-words`)
       ?.focus();
-  }, [focusTask, list.data]);
+  });
 
   const queued = new Set(queue.map((thought) => thought.id));
   const sending = queue

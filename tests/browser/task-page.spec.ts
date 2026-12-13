@@ -34,6 +34,35 @@ test("AC-003.8 a task is a page on a phone and a panel beside its list on a desk
   await expect(page.locator(`[data-list-task="${id}"] .list-words`)).toBeFocused();
 });
 
+test("AC-003.8 focus stays where the person put it when the list refreshes", async ({ page }) => {
+  await page.clock.install();
+  await signUpByHand(page);
+  const { id, placeId } = await laterTask(page, "Open my task");
+  await page.goto("/later");
+  await page.getByRole("link", { name: "Open my task" }).click();
+  await expect(page.getByRole("heading", { name: "Open my task" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("heading", { name: "Later" })).toBeVisible();
+
+  // Closing puts focus on the row, and the person moves on to its button.
+  const makeReady = page
+    .locator(`[data-list-task="${id}"]`)
+    .getByRole("button", { name: "Make ready" });
+  await makeReady.focus();
+  await expect(makeReady).toBeFocused();
+
+  // Another device adds a task, and this list refreshes on its own.
+  const other = await page.context().newPage();
+  await other.goto("/later");
+  const added = await catchByRequest(other, "From the other device");
+  await moveByRequest(other, added, "later", { placeId });
+  await other.close();
+  await page.clock.runFor(60_000);
+
+  await expect(page.getByText("From the other device")).toBeVisible();
+  await expect(makeReady).toBeFocused();
+});
+
 test("AC-003.8 words, note and place can be changed, and a failed save keeps them", async ({
   page,
 }) => {
