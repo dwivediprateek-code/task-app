@@ -4,7 +4,15 @@ import { signUpByHand } from "./setup.ts";
 async function catchOn(page: import("@playwright/test").Page, words: string) {
   const box = page.getByLabel("Catch a thought");
   await box.fill(words);
+  // The fake clock below can jump past the 10-second request timeout, so let the save land first.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      response.url().endsWith("/api/tasks") &&
+      response.ok(),
+  );
   await box.press("Enter");
+  await saved;
   await expect(page.getByText(words)).toBeVisible();
 }
 
