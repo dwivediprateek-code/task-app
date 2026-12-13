@@ -652,3 +652,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" after reading the draft and its one question.
 - **Date:** 2026-12-13
 - **Affects:** feature 003
+
+## D-069 · Scope · Cheap
+
+- **Question:** Is the plan for feature 003 agreed?
+- **Answer:** Yes, as in D-066 and D-067, and the build may start.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" to the approach and its risks. There are no one-way doors.
+- **Date:** 2026-12-13
+- **Affects:** feature 003, plan and design
