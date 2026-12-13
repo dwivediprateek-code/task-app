@@ -16,8 +16,8 @@ RESET ||--o{ RESET_ANSWER : records
 |---|---|
 | Account | email, email in lower case (unique), password hash, time zone, reset day, reset line dismissed on |
 | Place | name, colour, position, is Anywhere |
-| Project | name, done when, state, state before trash, trashed at, finished at, last looked at |
-| Task | words, note, state, place, project, with whom, handed over on, due on, bring back on, ready since, done at, state before trash, trashed at, last looked at, last change, words and note before sorting |
+| Project | name, done when, state, state before trash, trashed at, finished at, last looked at, last change |
+| Task | words, note, state, place, project, with whom, handed over on, due on, bring back on, ready since, done at, state before trash, trashed at, whether it was deleted with its project, last looked at, last change, words and note before sorting |
 | Reset | started at, current step, result of each step (clear or skipped), finished at, counted or not, first day of its reset week |
 | Reset answer | step, item, answer, at |
 | Session | token hash, last used at, expires at |

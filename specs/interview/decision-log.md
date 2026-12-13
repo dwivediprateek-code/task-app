@@ -661,3 +661,30 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" to the approach and its risks. There are no one-way doors.
 - **Date:** 2026-12-13
 - **Affects:** feature 003, plan and design
+
+## D-070 · Business rules · Cheap
+
+- **Question:** How should projects behave where the frozen spec leaves it open?
+- **Answer:** "What's next?" is asked only if Ready is still open when the 5 seconds end, and never takes focus. Stuck projects come first in the list, then by name. Finished projects are listed in Done for 90 days. A finished project holds no unfinished tasks, so one that is reopened or restored leaves it and says so. Deleting a project "with its tasks" includes its done ones, after saying how many. They are listed in Trash one by one, so one can be restored alone. Undoing a card keeps a project it created if that project has changed since. Settings moves from the menu into More.
+- **Decided by:** Owner accepted the recommendation. These add detail to the frozen R-005 to R-008
+- **Why:** A question that pops up on another screen interrupts. Stuck projects are what the screen is for. Done already holds finished things, so no new list is needed. Moving a task back to life shouldn't quietly reopen a whole project. Four menu links fit a phone, and the screens already put Settings in More.
+- **Date:** 2026-12-13
+- **Affects:** feature 004, R-005 to R-008, AC-004.4, AC-004.6, AC-004.8, AC-004.10
+
+## D-071 · Scope · Cheap
+
+- **Question:** Does the spec for feature 004 need an independent review?
+- **Answer:** No. The independent code review in `sdd-validate` still happens.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** It doesn't touch sign-in, payments or new personal data, and the database change only adds. Only pretend tasks exist until 008.
+- **Date:** 2026-12-13
+- **Affects:** feature 004
+
+## D-072 · Scope · Cheap
+
+- **Question:** Is the spec for feature 004 approved?
+- **Answer:** Yes, with D-070 and D-071, including the details they add to the frozen R-005 to R-008. The plan also looks into two browser tests that failed once on a busy computer: a lost first letter on the card, and a task that stayed in a list.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" to the draft and its seven choices.
+- **Date:** 2026-12-13
+- **Affects:** feature 004, R-005 to R-008

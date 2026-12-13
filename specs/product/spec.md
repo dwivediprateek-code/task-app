@@ -105,7 +105,7 @@ The product never names or hints at the method that inspired it (D-024).
   - If the loose end has a note, the card shows it behind "Note", to read only (D-060).
   - "Skip" leaves it in Unsorted and shows the next. Skipped ones return when sorting is next opened, still oldest first.
   - Leaving or skipping a changed card asks first: keep editing or discard.
-  - After each one, "Undo" is offered on that device until the next one is finished or sorting is closed. If the task has since changed elsewhere, undo says so and does nothing. It works for all four buttons, and puts the loose end back exactly as it was: original words, original note, no project or dates, and out of Trash if it was deleted. A project created by that card is removed for good if nothing else is in it. The card opens again as it was filled in (D-060).
+  - After each one, "Undo" is offered on that device until the next one is finished or sorting is closed. If the task has since changed elsewhere, undo says so and does nothing. It works for all four buttons, and puts the loose end back exactly as it was: original words, original note, no project or dates, and out of Trash if it was deleted. A project created by that card is removed for good if nothing else is in it and it hasn't changed since (D-070). The card opens again as it was filled in (D-060).
   - Ends with "All sorted" and a link to Ready, or with the number skipped. Opening sorting with nothing to sort shows "All sorted" too. Inside a weekly reset this ending is replaced by step 1's own (R-010).
   - Desktop: Tab moves through the fields, 1 to 8 chooses a place when not typing, and Ctrl or Cmd with Enter files it.
 - **Edge cases:** if it was already sorted on another device, say so and move on. Sorting needs a connection. If saving fails, the card stays filled in.
@@ -120,7 +120,7 @@ The product never names or hints at the method that inspired it (D-024).
   - Places with nothing ready are hidden. Places keep the person's order.
   - Desktop: side-by-side columns, scrolling sideways past five. Phone: stacked bands with counts. One is open at a time, starting with the last one opened on that device. If the device has forgotten, or that place is hidden, the first opens.
   - Ticking marks it done. It stays visible, struck through, for 5 seconds with "Undo", then goes. The 5 seconds wait while the keyboard focus or mouse pointer is on "Undo" (D-061). After that it can be reopened from Done, as Ready. It asks for a place if it has none, and any name is dropped.
-  - If that leaves its project stuck, the app asks "What's next for (project)?" with a box and the places, which add a Ready task to the project. It also offers "Project finished", which follows the finishing rule in R-007, and "Not now".
+  - If that leaves its project stuck, the app asks "What's next for (project)?" with a box and the places, which add a Ready task to the project. It also offers "Project finished", which follows the finishing rule in R-007, and "Not now". It asks only if Ready is still open when the 5 seconds end (D-070).
 - **Edge cases:** nothing ready shows a message and the most useful next move: sort loose ends if any, otherwise a stuck project, otherwise add a thought.
 
 ### R-007 Projects
@@ -132,7 +132,7 @@ The product never names or hints at the method that inspired it (D-024).
   - States: active, later, finished, trashed.
   - A task belongs to one project or none. "Add a step" makes a Ready task and asks for a place. Steps have no enforced order.
   - **Stuck** means the project is active, and has no Ready task, no With others task and no task waiting for a "bring back" date.
-  - Finishing while any task is Ready, With others or Later asks whether to mark them all done or keep them without a project.
+  - Finishing while any task is Ready, With others or Later asks whether to mark them all done or keep them without a project. Finished projects are listed in Done. A finished project holds no unfinished tasks, so one that is reopened or restored comes back without a project, and the app says so (D-070).
   - Moving a project to Later keeps its tasks but hides them from Ready, With others, coming dates and the weekly reset. Making it active brings them back as they were.
   - Deleting a project asks whether its tasks go too or stay without a project.
 - **Edge cases:** two projects may share a name.
@@ -144,7 +144,7 @@ The product never names or hints at the method that inspired it (D-024).
 - **Rules and limits:**
   - With others shows the name and the date it was handed over, longest wait first. Actions: it's done, take it back (becomes Ready and asks for a place), edit.
   - Later shows tasks and projects, newest first, with any due date. Tasks inside a Later project show only within it. Actions: make ready (a task asks for a place if it has none, a project becomes active), edit, delete.
-  - Done shows the last 90 days, newest first. Older ones are kept and can be found by search in a later version.
+  - Done shows tasks and finished projects from the last 90 days, newest first. Older ones are kept and can be found by search in a later version.
   - Trash keeps items for 30 days, then deletes them for good. Restoring returns an item to the state it had. A project brings back the tasks deleted with it. If a task's project is in Trash or gone, it returns without one. If its place is gone, it goes to Anywhere. Either way the app says so.
   - Opening a task shows its words, note, place, project, dates and state, all editable. Notes hold up to 10,000 characters of plain text, and web addresses in them are clickable.
 
