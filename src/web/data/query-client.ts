@@ -12,3 +12,10 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+/** Everything listed for the account goes when it is no longer this page's account (AC-001.12). */
+export function forgetAccountLists(): void {
+  for (const queryKey of [["tasks"], ["places"], ["thought"]]) {
+    queryClient.removeQueries({ queryKey });
+  }
+}

@@ -41,6 +41,15 @@ export type TaskRow = {
   words: string;
   note: string;
   state: TaskState;
+  /** A Ready task always has a place; a loose end never does (0003). */
+  place_id: string | null;
+  ready_since: Date | null;
+  done_at: Date | null;
+  /** The change that last touched this task, so a retry and another device are told apart. */
+  last_change_id: string | null;
+  /** The words and note as they were before sorting, so undo puts them back exactly. */
+  words_before_sort: string | null;
+  note_before_sort: string | null;
   created_at: Date;
   updated_at: Date;
 };

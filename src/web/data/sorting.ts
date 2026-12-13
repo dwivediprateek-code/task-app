@@ -1,0 +1,133 @@
+import { useSyncExternalStore } from "react";
+import { uuidv7 } from "uuidv7";
+import { compareReady } from "../../shared/ready.ts";
+import type { CardFields } from "../../shared/sort-card.ts";
+import { queryClient } from "./query-client.ts";
+import { pageAccountNow } from "./session.ts";
+import {
+  createSortSession,
+  type SortOutcome,
+  type SortSnapshot,
+  type UndoSortOutcome,
+} from "./sort-session.ts";
+import { type ReadyItem, sortTask, type ThoughtItem, undoSortTask } from "./tasks.ts";
+
+function unsortedKey(accountId: string) {
+  return ["tasks", "unsorted", accountId] as const;
+}
+
+function readyKey(accountId: string) {
+  return ["tasks", "ready", accountId] as const;
+}
+
+function sortOutcomeOf(answer: Awaited<ReturnType<typeof sortTask>>): SortOutcome {
+  if (answer.ok) return { kind: "saved", task: answer.data };
+  if (answer.status === 404 && answer.code === "place_not_found") {
+    return { kind: "place_not_found" };
+  }
+  if (answer.status === 404) return { kind: "not_found" };
+  if (answer.status === 409 && answer.code === "already_sorted") return { kind: "already_sorted" };
+  if (answer.status === 422 && answer.fields?.["note"] === "too_long") {
+    return { kind: "note_too_long" };
+  }
+  if (answer.status === 422) {
+    return {
+      kind: "invalid",
+      fields: {
+        ...(answer.fields?.["words"]
+          ? { words: answer.fields["words"] as "missing" | "too_long" }
+          : {}),
+        ...(answer.fields?.["placeId"] ? { placeId: "missing" as const } : {}),
+      } satisfies CardFields,
+    };
+  }
+  return { kind: "failed" };
+}
+
+function undoOutcomeOf(answer: Awaited<ReturnType<typeof undoSortTask>>): UndoSortOutcome {
+  if (answer.ok) return { kind: "saved", task: answer.data };
+  if (answer.status === 409) return { kind: "changed" };
+  if (answer.status === 404) return { kind: "not_found" };
+  return { kind: "failed" };
+}
+
+const session = createSortSession({
+  now: () => new Date(),
+  makeId: () => uuidv7(),
+  async sort(input) {
+    const answer = await sortTask(input);
+    const outcome = sortOutcomeOf(answer);
+    const accountId = pageAccountNow()?.id;
+    if (accountId) {
+      const looseKey = unsortedKey(accountId);
+      const ready = readyKey(accountId);
+      if (outcome.kind === "saved") {
+        void queryClient.cancelQueries({ queryKey: looseKey });
+        void queryClient.cancelQueries({ queryKey: ready });
+        queryClient.setQueryData<ThoughtItem[]>(looseKey, (list) =>
+          list ? list.filter((thought) => thought.id !== outcome.task.id) : list,
+        );
+        queryClient.setQueryData<ReadyItem[]>(ready, (list) => {
+          if (!list) return list;
+          if (list.some((task) => task.id === outcome.task.id)) return list;
+          return [...list, outcome.task].sort(compareReady);
+        });
+      } else if (outcome.kind === "already_sorted" || outcome.kind === "not_found") {
+        // The server proved it is no longer a loose end, so the list and its count drop it now.
+        void queryClient.cancelQueries({ queryKey: looseKey });
+        queryClient.setQueryData<ThoughtItem[]>(looseKey, (list) =>
+          list ? list.filter((thought) => thought.id !== input.id) : list,
+        );
+      }
+    }
+    return outcome;
+  },
+  async undoSort(input) {
+    const answer = await undoSortTask(input);
+    const outcome = undoOutcomeOf(answer);
+    const accountId = pageAccountNow()?.id;
+    if (outcome.kind === "saved" && accountId) {
+      const looseKey = unsortedKey(accountId);
+      const ready = readyKey(accountId);
+      void queryClient.cancelQueries({ queryKey: looseKey });
+      void queryClient.cancelQueries({ queryKey: ready });
+      queryClient.setQueryData<ReadyItem[]>(ready, (list) =>
+        list ? list.filter((task) => task.id !== input.id) : list,
+      );
+      // The loose end's old position comes back with the fresh list, by its caught moment.
+      void queryClient.invalidateQueries({ queryKey: looseKey });
+    }
+    return outcome;
+  },
+});
+
+let owner: string | null = null;
+
+/** AC-002.6: the one sort session for this tab. Sign-in replaces the screen; the card survives. */
+export const sorting = {
+  getSnapshot: (): SortSnapshot => session.getSnapshot(),
+  subscribe: session.subscribe,
+  sync: session.sync,
+  setWords: session.setWords,
+  choosePlace: session.choosePlace,
+  file: session.file,
+  retryFile: session.retryFile,
+  skip: session.skip,
+  sortMore: session.sortMore,
+  useOriginalWords: session.useOriginalWords,
+  clearPlacesOutOfDate: session.clearPlacesOutOfDate,
+  undo: session.undo,
+  close: session.close,
+  resumeFor(accountId: string): void {
+    if (owner !== null && owner !== accountId) session.clear();
+    owner = accountId;
+  },
+  discard(): void {
+    session.clear();
+    owner = null;
+  },
+};
+
+export function useSorting(): SortSnapshot {
+  return useSyncExternalStore(sorting.subscribe, sorting.getSnapshot, sorting.getSnapshot);
+}

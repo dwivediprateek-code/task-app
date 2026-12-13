@@ -11,6 +11,7 @@
 | 7 | iPhone clears unsent thoughts | Low | Medium | Home Screen install, and a "Waiting to send" mark | Feature 010 |
 | 8 | Real Safari behaves differently from the test version | Medium | Medium | The owner tries each feature on a real iPhone | Every feature |
 | 9 | The weekly reset feels like homework | Medium | High | Limits in R-010, and the success measure shows it early | Four weeks into real use |
+| 10 | A lost-answer tick retry re-ticks a task another device just undid | Low | Low | Accepted in the design: only undo is protected by `undoes`, and a retry carries this device's change ID | If ticks and undos start racing in real use |
 
 ## Debt taken on purpose
 

@@ -11,6 +11,7 @@ import type { Database } from "../db/open-database.ts";
 import { defaultPasswordCost, hashPassword } from "../features/accounts/index.ts";
 import { registerErrorsAndLogs } from "./errors-and-logs.ts";
 import { isOwnAddress } from "./own-address.ts";
+import { registerPlaceRoutes } from "./place-routes.ts";
 import { registerSessionRoutes } from "./session-routes.ts";
 import { registerTaskRoutes } from "./task-routes.ts";
 
@@ -99,6 +100,7 @@ export async function buildServer({
     passwordCost,
     unknownEmailHash,
   });
+  registerPlaceRoutes(server, { database, config, now });
   registerTaskRoutes(server, { database, config, now });
 
   // While developing, Vite serves the screens and this folder may not exist.

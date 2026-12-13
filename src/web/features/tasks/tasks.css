@@ -196,3 +196,16 @@
   margin: 0 0 0.5rem;
   font-weight: 700;
 }
+
+.unsorted-start {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  margin: 0 0 1rem;
+  padding: 0 1rem;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}

@@ -1,7 +1,7 @@
 import { expect, test } from "./app-test.ts";
 import { aFreshEmail, signUpByHand } from "./setup.ts";
 
-test("AC-001.1 someone can create an account and land on Unsorted", async ({
+test("AC-001.1 someone can create an account and land on Ready", async ({
   page,
   expectAccessible,
 }) => {
@@ -18,13 +18,13 @@ test("AC-001.1 someone can create an account and land on Unsorted", async ({
   await page.getByLabel("Password", { exact: true }).fill("correct horse");
   await page.getByRole("button", { name: "Create account" }).click();
 
-  await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
   await expectAccessible();
 
-  // Opening sign-in or sign-up while signed in goes to Unsorted.
+  // Opening sign-in or sign-up while signed in goes to Ready.
   for (const address of ["/sign-in", "/sign-up"]) {
     await page.goto(address);
-    await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
   }
 });
 
@@ -68,7 +68,7 @@ test("AC-001.1 pressing the button twice makes one account", async ({ page }) =>
     form?.requestSubmit();
   });
 
-  await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
   expect(created).toBe(1);
 });
 
@@ -102,7 +102,7 @@ test("AC-001.2 someone can sign in", async ({ page, browser, baseURL }) => {
   await page.getByLabel("Password", { exact: true }).fill("correct horse");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
 });
 
 test("AC-001.2 a wrong password says so and keeps what was typed", async ({

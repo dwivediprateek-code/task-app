@@ -1,16 +1,27 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { Account } from "../data/session.ts";
+import { sorting } from "../data/sorting.ts";
+import { ticking } from "../data/ticking.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
+import { useUnsorted } from "../data/use-unsorted.ts";
 import { ThoughtBox } from "../features/tasks/thought-box.tsx";
 import { UnsavedStrip } from "../features/tasks/unsaved-strip.tsx";
-import { useUnsorted } from "../features/tasks/use-unsorted.ts";
 import { ShortcutDialog } from "./shortcut-dialog.tsx";
 import { useShortcutKeys } from "./shortcuts.ts";
 
 /** The box, the menu and the Not saved strip are on every signed-in screen (R-003). */
-export function AppLayout({ account, children }: { account: Account; children: ReactNode }) {
+export function AppLayout({
+  account,
+  children,
+  wide = false,
+}: {
+  account: Account;
+  children: ReactNode;
+  /** AC-002.7: Ready uses the full width, so five places fit side by side at 1280. */
+  wide?: boolean;
+}) {
   const at = useLocation();
   const queue = useUnsavedThoughts(unsaved);
   const list = useUnsorted(account.id);
@@ -22,6 +33,8 @@ export function AppLayout({ account, children }: { account: Account; children: R
   // Signed in to this page's own account again: send what was waiting (AC-001.12).
   useEffect(() => {
     unsaved.resumeFor(account.id);
+    sorting.resumeFor(account.id);
+    ticking.resumeFor(account.id);
   }, [account.id]);
 
   // A thought the list already holds came from this queue, so it isn't shown twice.
@@ -45,10 +58,13 @@ export function AppLayout({ account, children }: { account: Account; children: R
   const count = saved + queue.waiting;
 
   return (
-    <div className="app">
+    <div className={`app${at.pathname === "/sort" ? " app-sorting" : ""}`}>
       <header className="app-top">
         <ThoughtBox unsaved={unsaved} />
         <nav className="app-menu" aria-label="Main">
+          <Link to="/ready" aria-current={at.pathname === "/ready" ? "page" : undefined}>
+            Ready
+          </Link>
           <Link to="/unsorted" aria-current={at.pathname === "/unsorted" ? "page" : undefined}>
             Unsorted ({count})
           </Link>
@@ -58,7 +74,7 @@ export function AppLayout({ account, children }: { account: Account; children: R
         </nav>
         <UnsavedStrip unsaved={unsaved} />
       </header>
-      <main className="app-main">{children}</main>
+      <main className={`app-main${wide ? " app-main-wide" : ""}`}>{children}</main>
       <ShortcutDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );

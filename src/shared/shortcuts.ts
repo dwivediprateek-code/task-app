@@ -4,7 +4,11 @@
  */
 export const shortcuts = [
   { keys: ["N"], description: "Catch a thought" },
+  { keys: ["S"], description: "Sort loose ends" },
+  { keys: ["G", "R"], description: "Go to Ready" },
   { keys: ["G", "U"], description: "Go to Unsorted" },
+  { keys: ["Ctrl", "Enter"], description: "File the card" },
+  { keys: ["1", "–", "8"], description: "Choose a place on a card" },
   { keys: ["?"], description: "Show this list" },
 ] as const;
 

@@ -1,13 +1,17 @@
 import { type ReactNode, useEffect } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 import { messages } from "../../shared/messages.ts";
-import { queryClient } from "../data/query-client.ts";
+import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
+import { sorting } from "../data/sorting.ts";
+import { ticking } from "../data/ticking.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
 import { SignUp } from "../features/accounts/sign-up.tsx";
+import { Ready } from "../features/ready/ready.tsx";
 import { Settings } from "../features/settings/settings.tsx";
+import { Sorting } from "../features/sorting/sorting.tsx";
 import { Unsorted } from "../features/tasks/unsorted.tsx";
 import { Button } from "../ui/button.tsx";
 import { AppLayout } from "./app-layout.tsx";
@@ -27,6 +31,7 @@ function AuthPage({ children }: { children: ReactNode }) {
 }
 
 export function App() {
+  const at = useLocation();
   const { state, tryAgain } = useSession();
   const becomeAccount = useSignedIn();
   const queue = useUnsavedThoughts(unsaved);
@@ -35,6 +40,12 @@ export function App() {
   useEffect(() => {
     if (state.kind === "other-account") unsaved.pause();
   }, [state.kind]);
+
+  // AC-002.4: sorting is closed when its address is left, not when its screen unmounts, because an
+  // ended session also unmounts it and must keep the card.
+  useEffect(() => {
+    if (at.pathname !== "/sort") sorting.close();
+  }, [at.pathname]);
 
   // A page restored from the browser's memory checks again rather than trusting what it shows.
   useEffect(() => {
@@ -46,11 +57,12 @@ export function App() {
   /** Everything that belonged to the account goes, so Back can't show its thoughts again. */
   function signedOut() {
     unsaved.discard();
+    ticking.discard();
+    sorting.discard();
     forgetPageAccount();
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
-    queryClient.removeQueries({ queryKey: ["tasks"] });
-    queryClient.removeQueries({ queryKey: ["thought"] });
+    forgetAccountLists();
   }
 
   if (state.kind === "checking") {
@@ -79,8 +91,9 @@ export function App() {
         onContinue={() => {
           // Continue opens the account the browser now has, and drops the first account's queue.
           unsaved.discard();
-          queryClient.removeQueries({ queryKey: ["tasks"] });
-          queryClient.removeQueries({ queryKey: ["thought"] });
+          ticking.discard();
+          sorting.discard();
+          forgetAccountLists();
           becomeAccount(state.account);
           void queryClient.invalidateQueries({ queryKey: ["session"] });
         }}
@@ -97,17 +110,29 @@ export function App() {
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/unsorted" replace />} />
-      <Route path="/sign-in" element={signedIn ? <Navigate to="/unsorted" replace /> : signIn} />
+      <Route path="/" element={<Navigate to="/ready" replace />} />
+      <Route path="/sign-in" element={signedIn ? <Navigate to="/ready" replace /> : signIn} />
       <Route
         path="/sign-up"
         element={
           signedIn ? (
-            <Navigate to="/unsorted" replace />
+            <Navigate to="/ready" replace />
           ) : (
             <AuthPage>
               <SignUp unsaved={unsaved} />
             </AuthPage>
+          )
+        }
+      />
+      <Route
+        path="/ready"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account} wide>
+              <Ready accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            signIn
           )
         }
       />
@@ -117,6 +142,18 @@ export function App() {
           signedIn ? (
             <AppLayout account={state.account}>
               <Unsorted accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/sort"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Sorting accountId={state.account.id} unsaved={unsaved} />
             </AppLayout>
           ) : (
             signIn
@@ -135,7 +172,7 @@ export function App() {
           )
         }
       />
-      <Route path="*" element={<Navigate to="/unsorted" replace />} />
+      <Route path="*" element={<Navigate to="/ready" replace />} />
     </Routes>
   );
 }

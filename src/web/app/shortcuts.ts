@@ -1,33 +1,14 @@
 import { useCallback, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { shortcutsEnabled } from "../../shared/shortcuts.ts";
+import { sorting } from "../data/sorting.ts";
+import { isTyping } from "../ui/is-typing.ts";
 
 const gMemoryMs = 1500;
 
-const notTypingInputs = new Set([
-  "checkbox",
-  "radio",
-  "button",
-  "submit",
-  "reset",
-  "file",
-  "range",
-  "color",
-]);
-
-/** A checkbox or a button is not a box someone types in; a text field is. */
-function isTyping(target: EventTarget | null): boolean {
-  const element = target instanceof HTMLElement ? target : null;
-  if (!element) return false;
-  if (element.isContentEditable) return true;
-  if (element.tagName === "TEXTAREA" || element.tagName === "SELECT") return true;
-  if (element.tagName === "INPUT") return !notTypingInputs.has((element as HTMLInputElement).type);
-  return false;
-}
-
 /**
- * AC-001.9: N catches, G then U goes to Unsorted, and ? shows the list. None of them work while
- * typing, in a dialog, or when the switch is off on this device.
+ * AC-001.9 and AC-002.13: N catches, S sorts, G then R or U goes to Ready or Unsorted, and ?
+ * shows the list. None work while typing, in a dialog, with a changed card, or when switched off.
  */
 export function useShortcutKeys({ onHelp }: { onHelp: () => void }): void {
   const navigate = useNavigate();
@@ -47,12 +28,18 @@ export function useShortcutKeys({ onHelp }: { onHelp: () => void }): void {
       if (!shortcutsEnabled()) return;
 
       const key = event.key.toLowerCase();
-      if (key === "n") {
+      const changedCard = sorting.getSnapshot().hasChanges;
+      if (key === "n" && !changedCard) {
         event.preventDefault();
         focusBox();
         return;
       }
-      if (key === "g") {
+      if (key === "s" && !changedCard) {
+        event.preventDefault();
+        void navigate("/sort");
+        return;
+      }
+      if (key === "g" && !changedCard) {
         gAt = performance.now();
         return;
       }
@@ -61,6 +48,11 @@ export function useShortcutKeys({ onHelp }: { onHelp: () => void }): void {
       if (key === "u" && afterG) {
         event.preventDefault();
         void navigate("/unsorted");
+        return;
+      }
+      if (key === "r" && afterG) {
+        event.preventDefault();
+        void navigate("/ready");
         return;
       }
       if (event.key === "?") {
