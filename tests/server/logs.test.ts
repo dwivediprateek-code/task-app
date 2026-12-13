@@ -1,4 +1,5 @@
 import { Writable } from "node:stream";
+import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
 import { buildServer } from "../../src/server/http/build-server.ts";
@@ -8,6 +9,7 @@ const origin = "https://taskapp.test";
 const privateEmail = "secret.person@example.com";
 const privatePassword = "hunter2-is-not-real";
 const privateWords = "buy a surprise present";
+const privateNote = "a note that nobody may write to the log";
 const privateCookie = "a-cookie-value-nobody-may-see";
 
 let real: TestDatabase;
@@ -31,7 +33,7 @@ class Collector extends Writable {
 }
 
 function expectNothingPrivate(log: string): void {
-  for (const secret of [privateEmail, privatePassword, privateWords, privateCookie]) {
+  for (const secret of [privateEmail, privatePassword, privateWords, privateNote, privateCookie]) {
     expect(log).not.toContain(secret);
   }
 }
@@ -68,6 +70,19 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   const created = await signUp(privateEmail, privatePassword);
   expect(created.statusCode).toBe(201);
   const cookie = created.cookies[0]?.value ?? privateCookie;
+  const accountId = created.json().account.id as string;
+
+  const caught = await server.inject({
+    method: "POST",
+    url: "/api/tasks",
+    headers: {
+      origin,
+      cookie: `__Host-taskapp-preview=${cookie}`,
+      "taskapp-account": accountId,
+    },
+    payload: { id: uuidv7(), words: privateWords, note: privateNote },
+  });
+  expect(caught.statusCode).toBe(201);
 
   const used = await signUp(privateEmail.toUpperCase(), privatePassword);
   expect(used.statusCode).toBe(409);
@@ -107,6 +122,8 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   expect(written).toContain('"status":422');
   expect(written).toContain('"route":"/api/session"');
   expect(written).toContain('"status":401');
+  expect(written).toContain('"route":"/api/tasks"');
+  expect(written).toContain('"status":201');
   expect(written).toContain('"route":"/api/explode"');
   expect(written).toContain('"code":"23505"');
   expect(written).toContain('"constraint":"accounts_email_key"');

@@ -4,7 +4,7 @@ import type { Writable } from "node:stream";
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import fastifyStatic from "@fastify/static";
-import Fastify, { type FastifyInstance, LogController } from "fastify";
+import Fastify, { type FastifyInstance, LogController, type RouteOptions } from "fastify";
 import type { Health } from "../../shared/health.ts";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/open-database.ts";
@@ -12,6 +12,7 @@ import { defaultPasswordCost, hashPassword } from "../features/accounts/index.ts
 import { registerErrorsAndLogs } from "./errors-and-logs.ts";
 import { isOwnAddress } from "./own-address.ts";
 import { registerSessionRoutes } from "./session-routes.ts";
+import { registerTaskRoutes } from "./task-routes.ts";
 
 const screens = join(import.meta.dirname, "../../../dist/web");
 
@@ -25,6 +26,8 @@ type Options = {
   log?: boolean;
   /** Only tests give this: where their log lines go. */
   logStream?: Writable;
+  /** Only the every-route test gives this: it needs to see each route as it is added. */
+  onRoute?: (route: RouteOptions) => void;
 };
 
 export async function buildServer({
@@ -35,6 +38,7 @@ export async function buildServer({
   https,
   log = false,
   logStream,
+  onRoute,
 }: Options): Promise<FastifyInstance> {
   const server = Fastify({
     logger: log ? (logStream ? { level: "info", stream: logStream } : true) : false,
@@ -44,6 +48,7 @@ export async function buildServer({
   });
 
   server.decorateRequest("accountId", null);
+  if (onRoute) server.addHook("onRoute", onRoute);
   registerErrorsAndLogs(server);
 
   // AC-001.10: a change is accepted only from this copy's own address, on every route.
@@ -88,6 +93,7 @@ export async function buildServer({
     passwordCost,
     unknownEmailHash,
   });
+  registerTaskRoutes(server, { database, config, now });
 
   // While developing, Vite serves the screens and this folder may not exist.
   if (existsSync(screens)) {
