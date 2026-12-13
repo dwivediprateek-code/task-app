@@ -44,6 +44,9 @@ export async function brokenPrivacyRules(owner: Kysely<Tables>): Promise<string[
           join pg_attribute t on t.attrelid = c.confrelid and t.attnum = pair.to_column
           where f.attname = 'account_id' and t.attname = 'account_id')
     union all
+    select m.name || ' is readable by the accounts role too' from mine m
+      where m.product_table and has_table_privilege('taskapp_accounts', m.oid, 'select')
+    union all
     select relname || ' is owned by a working role' from pg_class
       where relowner in ('taskapp_accounts'::regrole, 'taskapp_product'::regrole)
     union all

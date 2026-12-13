@@ -21,6 +21,10 @@ test("R-002 the rule check notices each kind of mistake", async () => {
   const owner = broken.as("owner");
   await sql
     .raw(`
+      -- Start from nothing, so the deliberately broken tables can use the real names.
+      drop table tasks, places, sessions, accounts;
+      drop function current_account();
+
       create table accounts (id uuid primary key, password_hash text not null);
       alter table accounts enable row level security;
       create policy own on accounts using (true);
@@ -39,12 +43,14 @@ test("R-002 the rule check notices each kind of mistake", async () => {
       create policy own on bad_link using (true);
       create view leak as select account_id from good;
       grant select on all tables in schema public to taskapp_product;
+      grant select on good to taskapp_accounts;
     `)
     .execute(owner);
 
   const problems = await brokenPrivacyRules(owner);
   expect(problems.filter((problem) => !problem.startsWith("kysely_"))).toEqual([
     "accounts.password_hash is a secret the product role can read",
+    "good is readable by the accounts role too",
     "leak has no per-account rule switched on",
     "leak has no required account_id",
     "no_account has no per-account rule switched on",

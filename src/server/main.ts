@@ -1,23 +1,18 @@
-import { sql } from "kysely";
 import { readConfig } from "./config.ts";
-import { connect } from "./db/connect.ts";
+import { openDatabase } from "./db/open-database.ts";
 import { buildServer } from "./http/build-server.ts";
 
 const config = readConfig();
-const product = connect(config, "product");
+const database = openDatabase(config);
 
 const server = await buildServer({
   log: true,
-  databaseIsUp: () =>
-    sql`select 1`.execute(product).then(
-      () => true,
-      () => false,
-    ),
+  databaseIsUp: database.isUp,
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    void server.close().then(() => product.destroy());
+    void server.close().then(() => database.close());
   });
 }
 

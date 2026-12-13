@@ -1,12 +1,12 @@
 import { Kysely, PostgresDialect } from "kysely";
 import { Pool } from "pg";
 import type { Config } from "../config.ts";
+import type { Tables } from "./tables.ts";
 
 /** Who we are to the database. See "How accounts are kept apart" in specs/architecture.md. */
 export type DatabaseRole = "owner" | "accounts" | "product";
 
-// Feature 001 adds the first tables here.
-export type Tables = Record<never, never>;
+export type { Tables };
 
 export function connect(config: Config, role: DatabaseRole): Kysely<Tables> {
   const password = {
