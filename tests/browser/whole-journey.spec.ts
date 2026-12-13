@@ -263,16 +263,19 @@ test("AC-003.1 to AC-003.8 hand over, keep, finish, edit, reopen and restore", a
   await use(page.getByRole("button", { name: "Save changes" }));
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await use(page.getByRole("button", { name: "Close" }));
-  await expect(page.getByRole("heading", { name: "Later" })).toBeVisible();
+  await expect(page.locator(".task-panel")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Later", level: 1 })).toBeVisible();
 
-  await use(
-    page
-      .locator("[data-list-task]")
-      .filter({ hasText: "Read the manual twice" })
-      .getByRole("button", { name: "Make ready" }),
-  );
-  await page.getByRole("radio", { name: "Errands" }).click({ force: true });
-  await expect(page.getByText("Read the manual twice")).toHaveCount(0);
+  // A mouse click here, so a row that re-renders after Close cannot take the keypress.
+  await page
+    .locator("[data-list-task]")
+    .filter({ hasText: "Read the manual twice" })
+    .getByRole("button", { name: "Make ready" })
+    .click();
+  const placeQuestion = page.getByRole("dialog");
+  await expect(placeQuestion).toBeVisible();
+  await placeQuestion.getByRole("radio", { name: "Errands" }).click({ force: true });
+  await expect(page.getByText("Read the manual twice")).toHaveCount(0, { timeout: 15_000 });
 
   await page.goto("/done");
   await use(
