@@ -110,3 +110,23 @@ test("AC-003.8 a refused field says so in words, not a code", async ({ page, use
   await expect(page.getByText("not_allowed")).toHaveCount(0);
   await page.unroute("**/api/tasks/*");
 });
+
+test("AC-003.8 restoring a task Trash has already emptied says it is gone", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const id = await catchByRequest(page, "Purged before its time");
+  await moveByRequest(page, id, "trashed");
+  await page.goto(`/tasks/${id}`);
+  await page.route("**/api/tasks/*/restore", (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "not_found" }),
+    }),
+  );
+  await use(page.getByRole("button", { name: "Restore" }));
+  await expect(page.getByText("It's gone. Trash keeps things for 30 days.")).toBeVisible();
+  await page.unroute("**/api/tasks/*/restore");
+});
