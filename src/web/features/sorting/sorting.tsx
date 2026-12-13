@@ -169,6 +169,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
             <Button
               type="button"
               variant="quiet"
+              disabled={snapshot.saving || snapshot.undoing}
               onClick={() => {
                 if (sorting.getSnapshot().hasChanges) setAsking("undo");
                 else void sorting.undo();
