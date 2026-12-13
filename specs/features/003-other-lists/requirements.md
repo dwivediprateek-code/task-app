@@ -1,6 +1,6 @@
 # 003 Other lists
 
-Status: Approved
+Status: Implementing
 Implements: R-005 (someone else and the three quick buttons), R-006 (reopen), R-008, R-011 (task editing), N-002
 Devices: phone, desktop
 
