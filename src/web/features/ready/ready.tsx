@@ -9,6 +9,7 @@ import { usePlaces } from "../../data/use-places.ts";
 import { useReady } from "../../data/use-ready.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
 import { Button } from "../../ui/button.tsx";
+import { TickRow } from "../../ui/tick-row.tsx";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { useMedia } from "../../ui/use-media.ts";
 import "./ready.css";
@@ -63,71 +64,28 @@ function Tasks({
     <ul className="ready-tasks">
       {tasks.map((task) => {
         const entry = tickMap.get(task.id);
-        const shownDone = done.get(task.id);
+        const shownDone = done.get(task.id) !== undefined;
         return (
-          <li
-            className={`ready-task${shownDone ? " ready-task-done" : ""}`}
+          <TickRow
             key={task.id}
-            data-ready-task={task.id}
-          >
-            <label className="ready-task-label">
-              <input
-                className="ready-tick"
-                type="checkbox"
-                checked={shownDone !== undefined}
-                onChange={() => {
-                  if (shownDone) {
-                    announce("Undone");
-                    void ticking.undo(task.id);
-                  } else if (entry) {
-                    // A tick that failed untickes itself; trying again uses the same change ID.
-                    void ticking.retry(task.id);
-                  } else {
-                    announce("Done");
-                    void ticking.tick(task);
-                  }
-                }}
-                onFocus={() => {
-                  focusMemory.current = { taskId: task.id, ids };
-                }}
-                aria-label={`${shownDone ? "Undo" : "Tick"} ${task.words}`}
-              />
-              <Link className="ready-words" to={`/tasks/${task.id}`}>
-                {task.words}
-              </Link>
-            </label>
-            {entry ? (
-              <div className="ready-tick-state">
-                {entry.status === "not-saved" ? (
-                  <>
-                    <span className="ready-not-saved" role="alert">
-                      Not saved
-                    </span>
-                    <Button
-                      type="button"
-                      variant="quiet"
-                      onClick={() => void ticking.retry(task.id)}
-                    >
-                      Try again
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="quiet"
-                    className="ready-undo"
-                    onFocus={() => ticking.hold(task.id, "focus", true)}
-                    onBlur={() => ticking.hold(task.id, "focus", false)}
-                    onPointerEnter={() => ticking.hold(task.id, "pointer", true)}
-                    onPointerLeave={() => ticking.hold(task.id, "pointer", false)}
-                    onClick={() => void ticking.undo(task.id)}
-                  >
-                    Undo
-                  </Button>
-                )}
-              </div>
-            ) : null}
-          </li>
+            task={task}
+            done={shownDone}
+            entry={entry}
+            onFocus={() => {
+              focusMemory.current = { taskId: task.id, ids };
+            }}
+            onTick={() => {
+              announce("Done");
+              void ticking.tick(task);
+            }}
+            onUndo={() => {
+              announce("Undone");
+              void ticking.undo(task.id);
+            }}
+            // A tick that failed untickes itself; trying again uses the same change ID.
+            onRetry={() => void ticking.retry(task.id)}
+            onHold={(held, kind) => ticking.hold(task.id, kind, held)}
+          />
         );
       })}
     </ul>
