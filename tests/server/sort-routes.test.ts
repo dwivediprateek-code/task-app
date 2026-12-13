@@ -575,6 +575,8 @@ describe("AC-002.9 ticking and undoing", () => {
       readySince: readySince?.toISOString(),
       projectId: null,
       projectName: null,
+      hiddenIn: null,
+      leftProject: null,
     });
     const task = await taskInDatabase(id);
     expect(task.state).toBe("ready");

@@ -2,6 +2,8 @@ import type { Kysely } from "kysely";
 import { firstOfLastDays, localDay } from "../../../shared/day.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables, TaskRow } from "../../db/tables.ts";
+import { projectsById } from "../projects/index.ts";
+import { laterProjectIds } from "./project-tasks.ts";
 
 export type ListState = "with_others" | "later" | "done" | "trashed";
 
@@ -16,6 +18,9 @@ export type ListItem = {
   doneAt: string | null;
   trashedAt: string | null;
   daysLeft: number | null;
+  /** The project it is in, and its name, so a list can mark it (AC-004.11). */
+  projectId: string | null;
+  projectName: string | null;
 };
 
 const day = 24 * 60 * 60 * 1000;
@@ -30,7 +35,14 @@ async function rowsFor(product: Kysely<ProductTables>, state: ListState): Promis
   } else if (state === "later") {
     query = query.orderBy("created_at", "desc").orderBy("id", "desc");
   }
-  return query.execute();
+  const rows = await query.execute();
+
+  // AC-004.9: a Later project's tasks show only inside it, and count nowhere else.
+  if (state === "with_others" || state === "later") {
+    const hidden = await laterProjectIds(product);
+    return rows.filter((row) => !row.project_id || !hidden.has(row.project_id));
+  }
+  return rows;
 }
 
 function keptByDate(rows: TaskRow[], state: ListState, now: Date, timeZone: string): TaskRow[] {
@@ -49,7 +61,7 @@ function keptByDate(rows: TaskRow[], state: ListState, now: Date, timeZone: stri
   return rows;
 }
 
-function itemOf(row: TaskRow, state: ListState, now: Date): ListItem {
+function itemOf(row: TaskRow, state: ListState, now: Date, projectName: string | null): ListItem {
   return {
     id: row.id,
     lastChangeId: row.last_change_id,
@@ -63,6 +75,8 @@ function itemOf(row: TaskRow, state: ListState, now: Date): ListItem {
       state === "trashed" && row.trashed_at
         ? Math.max(0, 30 - Math.floor((now.getTime() - row.trashed_at.getTime()) / day))
         : null,
+    projectId: row.project_id,
+    projectName,
   };
 }
 
@@ -86,7 +100,13 @@ export async function listState(
         const byMoment = (b.trashed_at?.getTime() ?? 0) - (a.trashed_at?.getTime() ?? 0);
         return byMoment !== 0 ? byMoment : b.id.localeCompare(a.id);
       });
-    return rows.map((row) => itemOf(row, state, now));
+    const projects = await projectsById(
+      product,
+      rows.flatMap((row) => (row.project_id ? [row.project_id] : [])),
+    );
+    return rows.map((row) =>
+      itemOf(row, state, now, row.project_id ? (projects.get(row.project_id)?.name ?? null) : null),
+    );
   });
 }
 

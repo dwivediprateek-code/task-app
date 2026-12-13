@@ -245,7 +245,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       if (result.code === "wrong_state") return reply.code(409).send({ code: "wrong_state" });
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
-    return result.task;
+    return { ...result.task, hiddenIn: result.hiddenIn, leftProject: result.leftProject };
   });
 
   // AC-003.7: putting a trashed task back where it was.
@@ -329,7 +329,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
       return reply.code(409).send({ code: "changed" });
     }
-    return result.task;
+    return { ...result.task, hiddenIn: result.hiddenIn, leftProject: result.leftProject };
   });
 
   // AC-002.5 and AC-003.3: undo puts the loose end back exactly as it was.

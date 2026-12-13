@@ -108,6 +108,7 @@ async function insertTask(
     handedOverOn?: string;
     createdAt?: Date;
     trashedAt?: Date;
+    withPlace?: boolean;
   },
 ): Promise<string> {
   const id = uuidv7();
@@ -120,7 +121,7 @@ async function insertTask(
       words: values.words,
       note: "",
       state: values.state,
-      place_id: values.state === "ready" ? await placeFor(browser) : null,
+      place_id: values.state === "ready" || values.withPlace ? await placeFor(browser) : null,
       ready_since: values.readySince ?? (values.state === "ready" ? clock : null),
       done_at: values.doneAt ?? (values.state === "done" ? clock : null),
       last_change_id: uuidv7(),
@@ -629,5 +630,136 @@ describe("AC-004.11 a task's project", () => {
     const missing = await editTaskHere(browser, taskId, { projectId: uuidv7() });
     expect(missing.statusCode).toBe(404);
     expect(missing.json()).toEqual({ code: "project_not_found" });
+  });
+});
+
+function moveProjectHere(
+  browser: Browser,
+  id: string,
+  move: { changeId?: string; from: string; to: string },
+) {
+  return server.inject({
+    method: "POST",
+    url: `/api/projects/${id}/move`,
+    headers: headersOf(browser),
+    payload: { changeId: move.changeId ?? uuidv7(), from: move.from, to: move.to },
+  });
+}
+
+async function listsOn(browser: Browser) {
+  const get = async (url: string) =>
+    (await server.inject({ method: "GET", url, headers: headersOf(browser) })).json();
+  return {
+    ready: await get("/api/tasks?state=ready"),
+    withOthers: await get("/api/tasks?state=with_others"),
+    later: await get("/api/tasks?state=later"),
+    counts: await get("/api/tasks/counts"),
+  };
+}
+
+describe("AC-004.9 moving a project to Later and back", () => {
+  test("its tasks leave three lists and their counts, and come back exactly as they were", async () => {
+    const browser = await newAccount("project-later@example.com");
+    const { id } = await aProject(browser, "Move house");
+
+    const readyId = await insertTask(browser, {
+      words: "First ready",
+      state: "ready",
+      projectId: id,
+      readySince: new Date("2026-12-13T08:00:00Z"),
+    });
+    const withOthersId = await insertTask(browser, {
+      words: "With Sam",
+      state: "with_others",
+      projectId: id,
+      handedOverOn: "2026-12-10",
+    });
+    const laterId = await insertTask(browser, {
+      words: "Kept for later",
+      state: "later",
+      projectId: id,
+      createdAt: new Date("2026-12-13T08:30:00Z"),
+    });
+    await insertTask(browser, {
+      words: "Already done",
+      state: "done",
+      projectId: id,
+      withPlace: true,
+    });
+
+    const before = await listsOn(browser);
+    expect(before.ready.map((task: { id: string }) => task.id)).toEqual([readyId]);
+    expect(before.withOthers.map((task: { id: string }) => task.id)).toEqual([withOthersId]);
+    expect(before.later.map((task: { id: string }) => task.id)).toEqual([laterId]);
+    expect(before.counts).toMatchObject({ withOthers: 1, later: 1, done: 1 });
+    const detailBefore = (await projectHere(browser, id)).json();
+
+    const moved = await moveProjectHere(browser, id, { from: "active", to: "later" });
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json()).toMatchObject({ id, state: "later" });
+
+    const hidden = await listsOn(browser);
+    expect(hidden.ready).toEqual([]);
+    expect(hidden.withOthers).toEqual([]);
+    expect(hidden.later).toEqual([]);
+    expect(hidden.counts).toMatchObject({ withOthers: 0, later: 0, done: 1 });
+    // It leaves the Projects list, which shows active ones.
+    expect((await listHere(browser)).json()).toEqual([]);
+    // Inside it, its tasks never moved.
+    expect((await projectHere(browser, id)).json().tasks).toEqual(detailBefore.tasks);
+
+    const back = await moveProjectHere(browser, id, { from: "later", to: "active" });
+    expect(back.statusCode).toBe(200);
+    expect(back.json()).toMatchObject({ id, state: "active" });
+    expect(await listsOn(browser)).toEqual(before);
+  });
+
+  test("a repeat answers with the project, and moving from the wrong state says changed", async () => {
+    const browser = await newAccount("project-later-repeat@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const changeId = uuidv7();
+
+    const moved = await moveProjectHere(browser, id, { changeId, from: "active", to: "later" });
+    expect(moved.statusCode).toBe(200);
+    const again = await moveProjectHere(browser, id, { changeId, from: "active", to: "later" });
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toEqual(moved.json());
+
+    const stale = await moveProjectHere(browser, id, { from: "active", to: "later" });
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json()).toEqual({ code: "changed" });
+
+    const unknown = await moveProjectHere(browser, uuidv7(), { from: "active", to: "later" });
+    expect(unknown.statusCode).toBe(404);
+  });
+
+  test("reopening one of its Done tasks makes it Ready, and says where it stays hidden", async () => {
+    const browser = await newAccount("project-later-reopen@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const taskId = await insertTask(browser, {
+      words: "Finished earlier",
+      state: "done",
+      projectId: id,
+      withPlace: true,
+      readySince: new Date("2026-12-13T08:00:00Z"),
+    });
+    await moveProjectHere(browser, id, { from: "active", to: "later" });
+
+    const reopened = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${taskId}/move`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), to: "ready" },
+    });
+    expect(reopened.statusCode).toBe(200);
+    expect(reopened.json()).toMatchObject({
+      id: taskId,
+      state: "ready",
+      projectId: id,
+      projectName: "Move house",
+      hiddenIn: "Move house",
+      leftProject: null,
+    });
+    expect((await listsOn(browser)).ready).toEqual([]);
   });
 });

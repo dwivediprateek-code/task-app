@@ -114,3 +114,13 @@ export async function countProjectTasks(
   }
   return counts;
 }
+
+/** AC-004.9: the projects in Later, whose tasks Ready, With others and Later leave out. */
+export async function laterProjectIds(product: Kysely<ProductTables>): Promise<Set<string>> {
+  const rows = await product
+    .selectFrom("projects")
+    .select("id")
+    .where("state", "=", "later")
+    .execute();
+  return new Set(rows.map((row) => row.id));
+}

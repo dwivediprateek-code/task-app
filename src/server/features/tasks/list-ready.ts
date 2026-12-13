@@ -29,22 +29,26 @@ export async function listReady(
     const projectIds = rows.flatMap((row) => (row.project_id ? [row.project_id] : []));
     const projects = await projectsById(product, projectIds);
 
-    return rows
-      .flatMap((row) =>
-        row.place_id && row.ready_since
-          ? [
-              {
-                id: row.id,
-                words: row.words,
-                placeId: row.place_id,
-                readySince: row.ready_since.toISOString(),
-                projectId: row.project_id,
-                projectName: row.project_id ? (projects.get(row.project_id)?.name ?? null) : null,
-              },
-            ]
-          : [],
-      )
-      .sort(compareReady);
+    return (
+      rows
+        // AC-004.9: a Later project's tasks show only inside it.
+        .filter((row) => !row.project_id || projects.get(row.project_id)?.state !== "later")
+        .flatMap((row) =>
+          row.place_id && row.ready_since
+            ? [
+                {
+                  id: row.id,
+                  words: row.words,
+                  placeId: row.place_id,
+                  readySince: row.ready_since.toISOString(),
+                  projectId: row.project_id,
+                  projectName: row.project_id ? (projects.get(row.project_id)?.name ?? null) : null,
+                },
+              ]
+            : [],
+        )
+        .sort(compareReady)
+    );
   });
 }
 

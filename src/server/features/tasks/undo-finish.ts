@@ -1,11 +1,13 @@
 import type { Kysely } from "kysely";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables } from "../../db/tables.ts";
+import { findProject } from "../projects/index.ts";
 import { lockTask, recordChange } from "./change.ts";
 import { type ReadyTask, readyTaskFor } from "./list-ready.ts";
+import { settleProject } from "./settle-project.ts";
 
 export type UndoFinishResult =
-  | { ok: true; task: ReadyTask }
+  | { ok: true; task: ReadyTask; hiddenIn: string | null; leftProject: string | null }
   | { ok: false; code: "not_found" }
   | { ok: false; code: "changed" };
 
@@ -20,8 +22,22 @@ export async function undoFinish(
     const task = await lockTask(product, id);
     if (!task) return { ok: false, code: "not_found" };
 
+    const project = task.project_id ? await findProject(product, task.project_id) : null;
+    const settle = project
+      ? settleProject({
+          project: { id: project.id, name: project.name, state: project.state },
+          to: "ready",
+        })
+      : { projectId: task.project_id, hiddenIn: null, leftProject: null };
+
     if (task.last_change_id === changeId) {
-      return { ok: true, task: await readyTaskFor(product, task) };
+      const current = { ...task, project_id: settle.projectId };
+      return {
+        ok: true,
+        task: await readyTaskFor(product, current),
+        hiddenIn: settle.hiddenIn,
+        leftProject: settle.leftProject,
+      };
     }
     if (task.state !== "done" || task.last_change_id !== undoes) {
       return { ok: false, code: "changed" };
@@ -32,6 +48,7 @@ export async function undoFinish(
       .set({
         state: "ready",
         done_at: null,
+        project_id: settle.projectId,
         words_before_sort: null,
         note_before_sort: null,
         ...recordChange(changeId, now),
@@ -39,6 +56,11 @@ export async function undoFinish(
       .where("id", "=", id)
       .execute();
 
-    return { ok: true, task: await readyTaskFor(product, task) };
+    return {
+      ok: true,
+      task: await readyTaskFor(product, { ...task, project_id: settle.projectId }),
+      hiddenIn: settle.hiddenIn,
+      leftProject: settle.leftProject,
+    };
   });
 }

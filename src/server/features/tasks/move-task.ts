@@ -6,7 +6,9 @@ import { checkWithWhom, withWhomName } from "../../../shared/with-whom.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables, TaskState } from "../../db/tables.ts";
 import { hasPlace } from "../places/index.ts";
+import { findProject, type ProjectNameAndState } from "../projects/index.ts";
 import { lockTask, recordChange } from "./change.ts";
+import { settleProject } from "./settle-project.ts";
 
 export type MoveTarget = "ready" | "with_others" | "later" | "done" | "trashed";
 
@@ -20,6 +22,8 @@ export type MovedTask = {
   handedOverOn: string | null;
   doneAt: Date | null;
   trashedAt: Date | null;
+  projectId: string | null;
+  projectName: string | null;
 };
 
 export type MoveFields = {
@@ -30,23 +34,27 @@ export type MoveFields = {
 };
 
 export type MoveResult =
-  | { ok: true; task: MovedTask }
+  | { ok: true; task: MovedTask; hiddenIn: string | null; leftProject: string | null }
   | { ok: false; code: "not_found" }
   | { ok: false; code: "place_not_found" }
   | { ok: false; code: "wrong_state" }
   | { ok: false; code: "invalid"; fields: MoveFields };
 
-export function movedTaskOf(task: {
-  id: string;
-  state: TaskState;
-  words: string;
-  place_id: string | null;
-  ready_since: Date | null;
-  with_whom: string | null;
-  handed_over_on: string | null;
-  done_at: Date | null;
-  trashed_at: Date | null;
-}): MovedTask {
+export function movedTaskOf(
+  task: {
+    id: string;
+    state: TaskState;
+    words: string;
+    place_id: string | null;
+    ready_since: Date | null;
+    with_whom: string | null;
+    handed_over_on: string | null;
+    done_at: Date | null;
+    trashed_at: Date | null;
+    project_id: string | null;
+  },
+  project?: ProjectNameAndState,
+): MovedTask {
   return {
     id: task.id,
     state: task.state,
@@ -57,6 +65,8 @@ export function movedTaskOf(task: {
     handedOverOn: task.handed_over_on,
     doneAt: task.done_at,
     trashedAt: task.trashed_at,
+    projectId: task.project_id,
+    projectName: task.project_id ? (project?.name ?? null) : null,
   };
 }
 
@@ -101,10 +111,22 @@ export async function moveTask(
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
     const task = await lockTask(product, id);
     if (!task) return { ok: false, code: "not_found" };
-    if (task.last_change_id === changeId) return { ok: true, task: movedTaskOf(task) };
+    const project = task.project_id ? await findProject(product, task.project_id) : null;
+    const projectOf = project ? { name: project.name, state: project.state } : undefined;
+    if (task.last_change_id === changeId) {
+      return { ok: true, task: movedTaskOf(task, projectOf), hiddenIn: null, leftProject: null };
+    }
     if (task.state === "trashed" || task.state === to) {
       return { ok: false, code: "wrong_state" };
     }
+    // R-007: a task in Trash keeps its project; every other state change settles the link.
+    const settle =
+      to === "trashed" || !project
+        ? { projectId: task.project_id, hiddenIn: null, leftProject: null }
+        : settleProject({
+            project: { id: project.id, name: project.name, state: project.state },
+            to,
+          });
 
     const fromCard = task.state === "unsorted";
     const chosenPlace = to === "with_others" ? null : (placeId ?? task.place_id);
@@ -129,7 +151,9 @@ export async function moveTask(
         .execute();
       return {
         ok: true,
-        task: { ...movedTaskOf(task), state: "trashed", trashedAt: now },
+        task: { ...movedTaskOf(task, projectOf), state: "trashed", trashedAt: now },
+        hiddenIn: null,
+        leftProject: null,
       };
     }
 
@@ -156,6 +180,7 @@ export async function moveTask(
         handed_over_on: to === "with_others" || to === "done" ? keepDay : null,
         state_before_trash: null,
         trashed_at: null,
+        project_id: settle.projectId,
         words_before_sort: fromCard ? task.words : null,
         note_before_sort: fromCard ? task.note : null,
         ...recordChange(changeId, now),
@@ -175,7 +200,11 @@ export async function moveTask(
         handedOverOn: to === "with_others" || to === "done" ? keepDay : null,
         doneAt: to === "done" ? now : null,
         trashedAt: null,
+        projectId: settle.projectId,
+        projectName: settle.projectId ? (project?.name ?? null) : null,
       },
+      hiddenIn: settle.hiddenIn,
+      leftProject: settle.leftProject,
     };
   });
 }
