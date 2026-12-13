@@ -111,7 +111,6 @@ type CardInternal = SortCard & {
   changeId: string;
   quickChangeId: string | null;
   openedAt: number;
-  reopened: boolean;
 };
 
 type LastFiled = {
@@ -187,7 +186,6 @@ export function createSortSession({
   function changed(): boolean {
     if (!card) return false;
     return (
-      card.reopened ||
       oneLine(card.words) !== oneLine(card.original) ||
       card.placeId !== null ||
       card.withWhom.trim() !== ""
@@ -273,7 +271,6 @@ export function createSortSession({
         changeId: makeId(),
         quickChangeId: null,
         openedAt: now().getTime(),
-        reopened: false,
       };
       fields = {};
       remove = 0;
@@ -529,11 +526,25 @@ export function createSortSession({
         notify();
         return;
       }
+      if (outcome.kind === "invalid") {
+        fields = outcome.fields;
+        focusToken += 1;
+        notify();
+        return;
+      }
+      if (outcome.kind === "not_found" || outcome.kind === "wrong_state") {
+        scored.add(current.taskId);
+        lastQuick = null;
+        notice = "already-sorted";
+        openNext();
+        notify();
+        return;
+      }
       problem = "not-saved";
       notify();
     },
     skip() {
-      if (!card) return;
+      if (!card || saving || undoing) return;
       skippedIds = new Set([...skippedIds, card.taskId]);
       card = null;
       openNext();
@@ -587,7 +598,6 @@ export function createSortSession({
           changeId: makeId(),
           quickChangeId: null,
           openedAt: now().getTime(),
-          reopened: true,
         };
         fields = {};
         remove = 0;

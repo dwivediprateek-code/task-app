@@ -505,7 +505,8 @@ describe("AC-003.2 and AC-003.3 quick actions and their undo", () => {
       words: "Later please",
       mode: "me",
     });
-    expect(session.getSnapshot().hasChanges).toBe(true);
+    // A reopened card nobody has edited can be skipped without a question.
+    expect(session.getSnapshot().hasChanges).toBe(false);
   });
 
   test("each quick action names itself", async () => {
@@ -542,5 +543,55 @@ describe("AC-003.2 and AC-003.3 quick actions and their undo", () => {
       mode: "me",
       placeId: "calls",
     });
+  });
+});
+
+describe("AC-003.2 a quick action that cannot save says why", () => {
+  test("a name the server refuses lands beside the name and the card stays", async () => {
+    const move = vi
+      .fn<Move>()
+      .mockResolvedValue({ kind: "invalid", fields: { withWhom: "too_long" } });
+    const { session } = sessionOf({ move });
+    sync(session, [thought("A long name")]);
+    session.setMode("someone");
+    session.setWithWhom("x".repeat(61));
+    await session.quick("done");
+    expect(session.getSnapshot().fields.withWhom).toBe("too_long");
+    expect(session.getSnapshot().notice).toBeNull();
+    expect(session.getSnapshot().card?.words).toBe("A long name");
+    expect(session.getSnapshot().focusToken).toBe(1);
+  });
+
+  test("a task another device already moved says so and moves on", async () => {
+    const move = vi.fn<Move>().mockResolvedValue({ kind: "wrong_state" });
+    const { session } = sessionOf({ move });
+    sync(session, [thought("Already moved")]);
+    await session.quick("later");
+    expect(session.getSnapshot().notice).toBe("already-sorted");
+    expect(session.getSnapshot().card).toBeNull();
+    expect(session.getSnapshot().ending).toBe("all-sorted");
+  });
+
+  test("Skip does nothing while Undo is in flight", async () => {
+    let release: (outcome: UndoSortOutcome) => void = () => {
+      // Replaced as soon as the undo request starts.
+    };
+    const undoSort = vi.fn<Undo>(
+      () =>
+        new Promise<UndoSortOutcome>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const { session } = sessionOf({ undoSort });
+    sync(session, [thought("Next card"), thought("Undo race")]);
+    await session.quick("later");
+    const undoing = session.undo();
+    expect(session.getSnapshot().undoing).toBe(true);
+    session.skip();
+    expect(session.getSnapshot().card?.words).toBe("Next card");
+    release({ kind: "saved", task: { id: "x", words: "Undo race" } });
+    await undoing;
+    expect(session.getSnapshot().undoing).toBe(false);
+    expect(session.getSnapshot().card?.words).toBe("Undo race");
   });
 });
