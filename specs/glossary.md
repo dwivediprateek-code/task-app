@@ -1,0 +1,31 @@
+# Glossary
+
+One name per thing, everywhere. The meanings are in the [product spec](product/spec.md#words). This adds the spelling in code.
+
+| In the app and specs | Code and API | Database | Don't use |
+|---|---|---|---|
+| Task | `Task` | `tasks` | item, todo, card |
+| Loose end, in Unsorted | `state: "unsorted"` | `unsorted` | inbox, backlog |
+| Ready | `"ready"` | `ready` | active, open, today |
+| With others | `"with_others"` | `with_others` | delegated, blocked, pending |
+| Later | `"later"` | `later` | snoozed, maybe, archive |
+| Done | `"done"` | `done` | complete, closed |
+| Trash | `"trashed"` | `trashed` | deleted, removed |
+| Place | `Place` | `places` | context, tag, label, location |
+| Project | `Project`: `active`, `later`, `finished`, `trashed` | `projects` | goal, list, folder |
+| Stuck | `isStuck()` | never stored | stalled |
+| First step | `words` | `words` | title, name, action |
+| With whom | `withWhom` | `with_whom` | assignee, owner |
+| Handed over on | `handedOverOn` | `handed_over_on` | |
+| Due | `dueOn` | `due_on` | deadline |
+| Bring back on | `bringBackOn` | `bring_back_on` | defer, snooze, start date |
+| Catch | `catchThought()` | | capture, collect, quick add |
+| Sort, File it | `sortTask()` | | process, triage |
+| Weekly reset | `Reset` | `resets` | review |
+| Reset week | `resetWeek` | `week_starts_on` | |
+| Account | `Account` | `accounts` | user, member |
+
+`Task` covers every state, so "loose end" never becomes its own type or table.
+Names ending in `On` are days. Names ending in `At` are moments.
+
+Some words are ruled out by D-024. Part B adds a check for them that stores only scrambled forms, so the list itself gives nothing away.
