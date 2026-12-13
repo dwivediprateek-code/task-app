@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect } from "react";
 import { Link, useLocation } from "react-router";
 import type { Account } from "../data/session.ts";
+import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { ThoughtBox } from "../features/tasks/thought-box.tsx";
 import { UnsavedStrip } from "../features/tasks/unsaved-strip.tsx";
 import { useUnsorted } from "../features/tasks/use-unsorted.ts";
-import { unsaved } from "./unsaved.ts";
 
 /** The box, the menu and the Not saved strip are on every signed-in screen (R-003). */
 export function AppLayout({ account, children }: { account: Account; children: ReactNode }) {
@@ -13,8 +13,9 @@ export function AppLayout({ account, children }: { account: Account; children: R
   const queue = useUnsavedThoughts(unsaved);
   const list = useUnsorted(account.id);
 
+  // Signed in to this page's own account again: send what was waiting (AC-001.12).
   useEffect(() => {
-    unsaved.belongTo(account.id);
+    unsaved.resumeFor(account.id);
   }, [account.id]);
 
   // A thought the list already holds came from this queue, so it isn't shown twice.

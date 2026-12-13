@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { queryClient } from "./query-client.ts";
 
 const errorAnswer = z.object({
   code: z.string(),
@@ -65,6 +66,14 @@ export async function request<T>(
       }
     } catch {
       // An answer that isn't ours is still just a failure to the screen.
+    }
+    // AC-001.11 and AC-001.12: an ended session or another account changes what this page may show,
+    // whichever request discovered it.
+    if (
+      (response.status === 401 && code === "signed_out") ||
+      (response.status === 409 && code === "other_account")
+    ) {
+      void queryClient.invalidateQueries({ queryKey: ["session"] });
     }
     return {
       ok: false,

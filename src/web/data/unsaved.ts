@@ -1,7 +1,7 @@
-import { pageAccountNow } from "../data/session.ts";
-import { catchThought, type ThoughtItem } from "../data/tasks.ts";
-import { createUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { queryClient } from "./query-client.ts";
+import { pageAccountNow } from "./session.ts";
+import { catchThought, type ThoughtItem } from "./tasks.ts";
+import { createUnsavedThoughts } from "./unsaved-thoughts.ts";
 
 function listKey(accountId: string) {
   return ["tasks", "unsorted", accountId] as const;
@@ -17,14 +17,8 @@ export const unsaved = createUnsavedThoughts({
   async send(thought) {
     const answer = await catchThought(thought);
     if (answer.ok) return "saved";
-    if (answer.status === 401) {
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
-      return "signed-out";
-    }
-    if (answer.status === 409) {
-      await queryClient.invalidateQueries({ queryKey: ["session"] });
-      return "other-account";
-    }
+    if (answer.status === 401 && answer.code === "signed_out") return "signed-out";
+    if (answer.status === 409 && answer.code === "other_account") return "other-account";
     return "not-saved";
   },
   onSaved(thought) {

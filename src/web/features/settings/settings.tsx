@@ -30,11 +30,13 @@ export function Settings({
     setProblem(null);
     const answer = await signOutHere();
     setSigningOut(false);
-    if (answer.ok) {
+    if (answer.ok || (answer.status === 401 && answer.code === "signed_out")) {
       onSignedOut();
       return;
     }
     setAsking(false);
+    // The browser changed account underneath this page; the screen is about to say so (AC-001.12).
+    if (answer.status === 409 && answer.code === "other_account") return;
     setProblem(messages.stillSignedIn);
   }
 
