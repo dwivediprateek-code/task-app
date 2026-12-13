@@ -1,6 +1,6 @@
 import { taskChanges } from "../../data/changes.ts";
 import type { ListItem } from "../../data/tasks.ts";
-import { dayWords, type ListAction, ListScreen } from "./list-screen.tsx";
+import { type ListAction, ListScreen } from "./list-screen.tsx";
 
 export function Done({ accountId }: { accountId: string }) {
   function actionsFor(task: ListItem): ListAction[] {
@@ -24,7 +24,7 @@ export function Done({ accountId }: { accountId: string }) {
       title="Done"
       empty="Nothing is done in the last 90 days."
       emptyLink={{ to: "/unsorted", label: "Go to Unsorted" }}
-      metaFor={(task) => `Done ${dayWords(task.doneAt)}`}
+      metaFor={() => ""}
       actionsFor={actionsFor}
     />
   );

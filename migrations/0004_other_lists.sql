@@ -19,9 +19,10 @@ alter table tasks
   add constraint state_before_trash_is_real check
     (state_before_trash is null or state_before_trash in
       ('unsorted', 'ready', 'with_others', 'later', 'done'));
-create index on tasks (account_id, handed_over_on, created_at) where state = 'with_others';
-create index on tasks (account_id, done_at desc) where state = 'done';
-create index on tasks (account_id, trashed_at desc) where state = 'trashed';
+create index tasks_with_others_waiting on tasks (account_id, handed_over_on, created_at)
+  where state = 'with_others';
+create index tasks_done_newest on tasks (account_id, done_at desc) where state = 'done';
+create index tasks_trashed_newest on tasks (account_id, trashed_at desc) where state = 'trashed';
 
 -- Only the new fields. Trash may delete a person's own rows; the database still does the filtering.
 grant update (with_whom, handed_over_on, state_before_trash, trashed_at) on tasks to taskapp_product;
@@ -30,6 +31,8 @@ grant delete on tasks to taskapp_product;
 -- Undo
 revoke delete on tasks from taskapp_product;
 revoke update (with_whom, handed_over_on, state_before_trash, trashed_at) on tasks from taskapp_product;
+drop index if exists tasks_done_newest;
+drop index if exists tasks_trashed_newest;
 alter table tasks
   drop column with_whom, drop column handed_over_on,
   drop column state_before_trash, drop column trashed_at,
