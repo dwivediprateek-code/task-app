@@ -48,12 +48,14 @@ One server program sends the screens and answers their requests. There are no ot
 1. Every product table has `account_id` and a database rule: a row is visible only if it belongs to the account named for this request. If no account is named, nothing is visible.
 2. The server does all product work through one function that opens a transaction, names the account, then runs. Nothing else can get a product connection.
 3. Links between records include the account, for example (`account_id`, `project_id`), so a task can't point at someone else's project.
-4. Three database roles. **Owner** changes tables. **Accounts** handles sign-in and can't read tasks. **Product** handles tasks and can't read password hashes. Neither working role owns tables or can switch the rules off.
+4. Three database roles. **Owner** changes tables. **Accounts** handles sign-in and can't read tasks. It may add a new account's places, but not read them, so both are saved together. **Product** handles tasks and can't read password hashes. Neither working role owns tables or can switch the rules off.
 5. Tests try every route from a second account. A new route with no such test fails the check.
 
 ## Sign-in
 
-A random 256-bit token sits in a cookie that scripts can't read, and only its hash is stored. Every change must come from the app's own address, checked by the server.
+A random 256-bit token sits in a cookie that scripts can't read, and only its hash is stored. Every change must come from the app's own address, checked by the server against a list in its settings.
+
+Tabs share one cookie, so each page also says which account it was opened for. If the browser has since signed in to another, the server refuses and does nothing.
 
 ## Sharing this computer with other apps
 

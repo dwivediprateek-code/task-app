@@ -553,3 +553,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" to the whole list.
 - **Date:** 2026-12-13
 - **Affects:** feature 001, R-003, R-011
+
+## D-058 · Architecture · Costly
+
+- **Question:** How is feature 001 built?
+- **Answer:** As in its `plan.md` and `design.md`. The main choices: each page tells the server which account it was opened for, sign-in shows in place instead of using a return address, notes load when opened, the accounts role may add places but not read them, and browser tests run over HTTPS. The matching rules approved in D-057 are ADR 0008.
+- **Decided by:** Agent default, awaiting the owner's agreement to the plan
+- **Why:** The database rules, password cost, time zone check and address check were each tried on this computer on 2026-12-13. No new packages.
+- **Date:** 2026-12-13
+- **Affects:** feature 001, architecture
