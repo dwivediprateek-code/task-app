@@ -42,6 +42,9 @@ export function useSession(): { state: SessionState; tryAgain: () => void } {
     queryFn: fetchSession,
     retry: false,
     networkMode: "always",
+    // AC-001.12: another tab or device signing out is seen within a minute.
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
   });
 
   const tryAgain = () => void query.refetch();

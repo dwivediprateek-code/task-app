@@ -40,7 +40,13 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
 
       {list.isPending && nothing ? <p role="status">Loading your thoughts…</p> : null}
 
-      {list.isError && nothing ? (
+      {list.isError && list.data ? (
+        <p className="thoughts-stale" role="status">
+          This list may be out of date.
+        </p>
+      ) : null}
+
+      {list.isError && !list.data ? (
         <div className="thoughts-problem" role="alert">
           <p>Couldn't load your thoughts.</p>
           <Button type="button" onClick={() => void list.refetch()}>

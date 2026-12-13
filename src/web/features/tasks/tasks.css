@@ -178,3 +178,21 @@
 .thoughts-problem p {
   margin: 0;
 }
+
+.thoughts-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--yellow);
+  border-radius: 6px;
+  background: var(--yellow);
+  font-weight: 700;
+}
+
+.thoughts-stale {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
