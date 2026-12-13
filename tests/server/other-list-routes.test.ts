@@ -223,7 +223,7 @@ describe("AC-003.2 and AC-003.3 the quick actions and their undo", () => {
     expect(response.json().words).toBe("Keep these words");
   });
 
-  test("Already done keeps a name and its day, and drops the place", async () => {
+  test("Already done keeps the place, the name and its day", async () => {
     const browser = await newAccount("done-someone@example.com");
     const id = await catchHere(browser, { words: "Handed over and done" });
     const response = await moveHere(browser, id, {
@@ -236,7 +236,7 @@ describe("AC-003.2 and AC-003.3 the quick actions and their undo", () => {
     const task = await taskInDatabase(id);
     expect(task).toMatchObject({
       state: "done",
-      place_id: null,
+      place_id: browser.places[0],
       with_whom: "Alex",
       handed_over_on: "2026-12-13",
     });
