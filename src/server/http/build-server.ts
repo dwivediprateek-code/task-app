@@ -10,13 +10,16 @@ const screens = join(import.meta.dirname, "../../../dist/web");
 type Options = {
   databaseIsUp: () => Promise<boolean>;
   log?: boolean;
+  /** Only tests give this: they need HTTPS because the sign-in cookie always asks for it. */
+  https?: { key: Buffer; cert: Buffer };
 };
 
 export async function buildServer({
   databaseIsUp,
   log = false,
+  https,
 }: Options): Promise<FastifyInstance> {
-  const server = Fastify({ logger: log });
+  const server = Fastify({ logger: log, ...(https ? { https } : {}) });
 
   await server.register(helmet, {
     contentSecurityPolicy: {

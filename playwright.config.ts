@@ -1,13 +1,18 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Every test runs on all four. The first two are the devices the spec names, the others are N-006.
+// Served over HTTPS with a throwaway certificate, because the sign-in cookie needs HTTPS.
 export default defineConfig({
   testDir: "tests/browser",
   fullyParallel: true,
   forbidOnly: true,
   retries: 0,
   reporter: [["list"]],
-  use: { baseURL: "http://127.0.0.1:4330", trace: "retain-on-failure" },
+  use: {
+    baseURL: "https://127.0.0.1:4330",
+    ignoreHTTPSErrors: true,
+    trace: "retain-on-failure",
+  },
   projects: [
     { name: "phone", use: { ...devices["iPhone 15"] } },
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
@@ -16,7 +21,8 @@ export default defineConfig({
   ],
   webServer: {
     command: "vite build --logLevel warn && node --import tsx tests/browser/server.ts",
-    url: "http://127.0.0.1:4330/api/health",
+    url: "https://127.0.0.1:4330/api/health",
+    ignoreHTTPSErrors: true,
     reuseExistingServer: false,
     gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
   },
