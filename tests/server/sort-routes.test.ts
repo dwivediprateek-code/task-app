@@ -492,3 +492,120 @@ describe("AC-002.7 and AC-002.12 places and Ready", () => {
     }
   });
 });
+
+function doneHere(browser: Browser, id: string, changeId = uuidv7()) {
+  return server.inject({
+    method: "POST",
+    url: `/api/tasks/${id}/done`,
+    headers: headersOf(browser),
+    payload: { changeId },
+  });
+}
+
+function undoDoneHere(browser: Browser, id: string, undoes: string, changeId = uuidv7()) {
+  return server.inject({
+    method: "POST",
+    url: `/api/tasks/${id}/undo-done`,
+    headers: headersOf(browser),
+    payload: { changeId, undoes },
+  });
+}
+
+async function readyTask(browser: Browser, words: string): Promise<string> {
+  const id = await catchHere(browser, { words });
+  await sortHere(browser, id, { words, placeId: browser.places[0] as string });
+  return id;
+}
+
+describe("AC-002.9 ticking and undoing", () => {
+  test("a tick is saved at once and keeps the place and Ready moment", async () => {
+    const browser = await newAccount("tick@example.com");
+    clock = new Date("2026-12-13T09:00:00Z");
+    const id = await readyTask(browser, "Buy milk");
+    const before = await taskInDatabase(id);
+
+    clock = new Date("2026-12-13T09:00:05Z");
+    const changeId = uuidv7();
+    const response = await doneHere(browser, id, changeId);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ id });
+
+    const task = await taskInDatabase(id);
+    expect(task).toMatchObject({
+      state: "done",
+      done_at: new Date("2026-12-13T09:00:05Z"),
+      place_id: before.place_id,
+      ready_since: before.ready_since,
+      words_before_sort: null,
+      note_before_sort: null,
+    });
+  });
+
+  test("the same tick twice changes nothing", async () => {
+    const browser = await newAccount("tick-twice@example.com");
+    const id = await readyTask(browser, "Only once");
+    clock = new Date("2026-12-13T09:00:05Z");
+    const changeId = uuidv7();
+    await doneHere(browser, id, changeId);
+    const first = await taskInDatabase(id);
+    clock = new Date("2026-12-13T09:00:09Z");
+    expect((await doneHere(browser, id, changeId)).statusCode).toBe(200);
+    expect((await taskInDatabase(id)).done_at).toEqual(first.done_at);
+  });
+
+  test("undo puts it back in its old position, and a repeat changes nothing", async () => {
+    const browser = await newAccount("undo-tick@example.com");
+    clock = new Date("2026-12-13T09:00:00Z");
+    const id = await readyTask(browser, "Put me back");
+    const readySince = (await taskInDatabase(id)).ready_since;
+    const tick = uuidv7();
+    await doneHere(browser, id, tick);
+
+    const undo = uuidv7();
+    const response = await undoDoneHere(browser, id, tick, undo);
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      id,
+      words: "Put me back",
+      placeId: browser.places[0],
+      readySince: readySince?.toISOString(),
+    });
+    const task = await taskInDatabase(id);
+    expect(task.state).toBe("ready");
+    expect(task.done_at).toBeNull();
+    expect((await undoDoneHere(browser, id, tick, undo)).statusCode).toBe(200);
+  });
+
+  test("a task changed since says so, and a sort can't be undone after a tick", async () => {
+    const browser = await newAccount("changed-tick@example.com");
+    const id = await readyTask(browser, "Ticked later");
+    const sortChange = (await taskInDatabase(id)).last_change_id as string;
+    const tick = uuidv7();
+    await doneHere(browser, id, tick);
+
+    const sortUndo = await undoHere(browser, id, { undoes: sortChange });
+    expect(sortUndo.statusCode).toBe(409);
+    expect(sortUndo.json()).toEqual({ code: "changed" });
+
+    const staleUndo = await undoDoneHere(browser, id, uuidv7());
+    expect(staleUndo.statusCode).toBe(409);
+    expect(staleUndo.json()).toEqual({ code: "changed" });
+  });
+
+  test("a loose end can't be ticked", async () => {
+    const browser = await newAccount("tick-loose@example.com");
+    const id = await catchHere(browser, { words: "Not ready yet" });
+    expect((await doneHere(browser, id)).statusCode).toBe(409);
+  });
+
+  test("a second account can't tick or undo either", async () => {
+    const mine = await newAccount("tick-mine@example.com");
+    const theirs = await newAccount("tick-theirs@example.com");
+    const theirTask = await readyTask(theirs, "Theirs ready");
+    const theirChange = (await taskInDatabase(theirTask)).last_change_id as string;
+
+    expect((await doneHere(mine, theirTask)).statusCode).toBe(404);
+    expect((await undoDoneHere(mine, theirTask, theirChange)).statusCode).toBe(404);
+    expect((await taskInDatabase(theirTask)).state).toBe("ready");
+  });
+});
