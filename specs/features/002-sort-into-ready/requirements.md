@@ -1,6 +1,6 @@
 # 002 Sort into Ready
 
-Status: Validated
+Status: Done
 Implements: R-005 (first step, place, skip, undo), R-006 (without projects and dates), R-011 (shortcuts), R-002, N-001, N-002
 Devices: phone, desktop
 
