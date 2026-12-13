@@ -67,8 +67,8 @@ The product never names or hints at the method that inspired it (D-024).
 - **Requirement:** from any main screen, a person can type a thought, press Enter, and see it counted in Unsorted.
 - **Why:** D-017, D-035
 - **Rules and limits:**
-  - The box is on every screen except sign-in, and sorting and the weekly reset on a phone.
-  - 1 to 500 characters. Blank input does nothing. If pasted text has several lines, the first becomes the thought and the rest its note. Anything past 500 characters on the first line also goes to the note.
+  - The box is on every screen except sign-in and sign-up, and sorting and the weekly reset on a phone.
+  - 1 to 500 characters. Blank input does nothing. If the text has several lines, the first that isn't blank becomes the thought and the rest its note. Anything past 500 characters on that line also goes to the note. If the note would pass its limit in R-008, nothing is added and the text stays in the box (D-052).
   - The box clears and keeps focus, so several thoughts can be added in a row.
   - Offline: it's saved on the device, counted, and marked "Waiting to send". It's sent when the app is next open and connected. iPhones can't send it while the app is closed.
   - Each thought gets its ID on the device, so sending it twice never creates two.
@@ -187,7 +187,7 @@ The product never names or hints at the method that inspired it (D-024).
 - **Rules and limits:**
   - It can be added to the Home Screen and opens without browser bars. Settings explains how.
   - Layout changes at 720 CSS pixels wide.
-  - Shortcuts: N catch, S sort, G followed by R, U, P or L to go to Ready, Unsorted, Projects or Later, W weekly reset, ? for help. They do nothing while typing in a box or while a card has unsaved changes. The ? key opens a list of the shortcuts.
+  - Shortcuts: N catch, S sort, G followed by R, U, P or L to go to Ready, Unsorted, Projects or Later, W weekly reset, ? for help. They do nothing while typing in a box or while a card has unsaved changes. The ? key opens a list of the shortcuts, which is also in Settings and can switch them off on that device (N-002 needs this, D-051).
   - Offline, lists show the last loaded version as read-only, with "As of 10:42". Only catching works offline.
   - If two devices change the same task, only the fields that were changed are sent, and the last save to arrive wins for each. A change of state, with the fields that go with it, counts as one.
   - A device picks up changes from others when it's opened or returned to, and at least every 60 seconds while visible.

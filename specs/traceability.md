@@ -4,10 +4,10 @@ Every requirement reaches a test, and every test traces back to a requirement. `
 
 | Requirement | Feature | Acceptance criterion | Test | Status |
 |---|---|---|---|---|
-| R-001 Accounts: sign up, in and out, sessions | 001-catch-thoughts | AC-001.1 to AC-001.3 | | Draft |
+| R-001 Accounts: sign up, in and out, sessions | 001-catch-thoughts | AC-001.1 to AC-001.3, AC-001.11 | | Draft |
 | R-001 Accounts: password change, pause, reset link | 007-account-safety | AC-007.1 to AC-007.4 | | Draft |
-| R-002 Accounts are private | 001-catch-thoughts, then every feature | AC-001.4 | | Draft |
-| R-003 Catch a thought, connected | 001-catch-thoughts | AC-001.5 to AC-001.7 | | Draft |
+| R-002 Accounts are private | 001-catch-thoughts, then every feature | AC-001.4, AC-001.12 | | Draft |
+| R-003 Catch a thought, connected | 001-catch-thoughts | AC-001.5 to AC-001.7, AC-001.11 | | Draft |
 | R-003 Catch a thought, offline | 010-offline-and-home-screen | AC-010.1 to AC-010.3 | | Draft |
 | R-004 Places: the five defaults | 001-catch-thoughts | AC-001.1 | | Draft |
 | R-004 Places: changing them | 009-places-and-settings | AC-009.1 to AC-009.3 | | Draft |

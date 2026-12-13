@@ -18,5 +18,5 @@
 |---|---|---|
 | Node 22 stops getting security fixes on 30 April 2027 | Unfixed security holes, shared with your other apps on this computer | March 2027 |
 | TypeScript stays at 6 until the boundary checker supports 7.1 | Slower checks, nothing a person sees | When it's released |
-| No offline catching until feature 010 | A thought typed with no connection stays in the box and is lost if the app closes | Feature 010 |
+| No offline catching until feature 010 | A thought added with no connection stays on screen as "Not saved", and is lost if the app closes | Feature 010 |
 | Parked duties in D-029 | None can wait past the first account that isn't the owner's | That account |

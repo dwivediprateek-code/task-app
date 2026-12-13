@@ -490,3 +490,48 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" to the whole list.
 - **Date:** 2026-12-13
 - **Affects:** every feature
+
+## D-051 · Accessibility · Cheap
+
+- **Question:** R-011 asks for single-key shortcuts, and N-002 promises WCAG 2.2 AA. WCAG 2.1.4 allows single-key shortcuts only if they can be switched off or changed. Which gives?
+- **Answer:** Neither. The shortcut list gets one switch, remembered on that device. It's also in Settings.
+- **Decided by:** Agent default, awaiting the owner's approval of feature 001. This changes the frozen spec
+- **Why:** People who speak to their computer can set off single-key shortcuts by accident. A switch is the smallest fix.
+- **Date:** 2026-12-13
+- **Affects:** R-011, AC-001.9, every later shortcut
+
+## D-052 · Journeys · Cheap
+
+- **Question:** What happens on screen between pressing Enter and the server having the thought?
+- **Answer:** The box clears at once and the thought shows and counts straight away. It says "Saving" after a second, and "Not saved" with "Try again" if it fails or gets no answer in 10 seconds. A blank first line is skipped. Text too long for the note stays in the box instead of being cut.
+- **Decided by:** Agent default, awaiting the owner's approval of feature 001. The last two add detail to the frozen R-003
+- **Why:** Waiting for the server would break the 200 ms promise on a slow phone connection. Showing the state keeps it honest.
+- **Date:** 2026-12-13
+- **Affects:** R-003, AC-001.5 to AC-001.7
+
+## D-053 · Access · Costly
+
+- **Question:** Which details of accounts and sessions were left open?
+- **Answer:** One password box with "Show", not two. Passwords and emails are converted to Unicode NFKC before they're hashed or matched, and emails also to lower case. Any open, visible app counts as use. Unsaved thoughts are never saved to another account, whether the session ran out or another tab changed account. Changes from any other address are refused.
+- **Decided by:** Agent default, awaiting the owner's approval of feature 001
+- **Why:** The password and email rules are the costly part: changing them later could lock people out, because only a hash of the password is stored. The rest protects R-002 in a browser that two accounts share.
+- **Date:** 2026-12-13
+- **Affects:** R-001, R-002, AC-001.1 to AC-001.4, AC-001.10 to AC-001.12
+
+## D-054 · Screens · Cheap
+
+- **Question:** What does the app show before sorting exists?
+- **Answer:** Unsorted, newest first, and Settings. The menu holds only those two. "More" arrives when it has something else in it.
+- **Decided by:** Agent default
+- **Why:** Newest first shows that the thought just added arrived. Sorting still goes oldest first.
+- **Date:** 2026-12-13
+- **Affects:** feature 001
+
+## D-055 · Business rules · Cheap
+
+- **Question:** How are the gaps from the independent review of feature 001 settled?
+- **Answer:** 21 findings from GLM-5.3-Flash, 2 marked as blocking. 20 are settled in the spec. The main ones: exact rules for matching emails and passwords, time zones stored by name, which addresses may send changes, what counts as use of a session, what "Continue" does when the account changed, and links after sign-in limited to this app. Dropped: that AC-001.1 can't be checked on screen, because the server tests cover the parts nobody sees.
+- **Decided by:** Agent default, awaiting the owner's approval of feature 001
+- **Why:** Each had one reading that fitted R-001 and R-002. Newest first uses the server's time, so a device with a wrong clock can't upset the list. Each ID also holds the device's time, so this can change later. The plan must say how the two database roles save an account and its places together without widening what either can read.
+- **Date:** 2026-12-13
+- **Affects:** R-001 to R-003, AC-001.1 to AC-001.12
