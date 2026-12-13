@@ -38,9 +38,6 @@ export function AskDialog({
         event.preventDefault();
         onKeep();
       }}
-      onClose={() => {
-        if (open) onKeep();
-      }}
     >
       <h2 id="ask-dialog-title">{title}</h2>
       {children}

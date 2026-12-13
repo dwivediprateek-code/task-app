@@ -23,3 +23,7 @@
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+
+.ask-dialog:not([open]) {
+  display: none;
+}

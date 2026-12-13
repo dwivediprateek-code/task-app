@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useBlocker, useNavigate } from "react-router";
 import { messages } from "../../../shared/messages.ts";
 import { sorting, useSorting } from "../../data/sorting.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
@@ -25,6 +25,13 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const placeInputs = useRef<(HTMLInputElement | null)[]>([]);
   const [noteOpen, setNoteOpen] = useState(false);
   const [asking, setAsking] = useState<"skip" | "stop" | null>(null);
+  const allowLeave = useRef(false);
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      snapshot.hasChanges &&
+      !allowLeave.current &&
+      currentLocation.pathname !== nextLocation.pathname,
+  );
   const card = snapshot.card;
   const cardTaskId = card?.taskId ?? null;
   const cardOriginal = card?.original ?? "";
@@ -41,6 +48,8 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
       loaded,
     });
   }, [unsorted.data, places.data, queue.waiting, loaded]);
+
+  useAskBeforeLeaving(snapshot.hasChanges, "Your card has changes that will be lost.");
 
   useEffect(() => {
     if (snapshot.placesOutOfDate) {
@@ -308,14 +317,26 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
       ) : null}
 
       <AskDialog
-        open={asking !== null}
+        open={asking !== null || blocker.state === "blocked"}
         title="Discard what you changed?"
-        onKeep={() => setAsking(null)}
+        onKeep={() => {
+          setAsking(null);
+          if (blocker.state === "blocked") blocker.reset();
+        }}
         onDiscard={() => {
           const answer = asking;
           setAsking(null);
-          if (answer === "stop") void navigate("/unsorted");
-          else if (answer === "skip") sorting.skip();
+          if (blocker.state === "blocked") {
+            blocker.proceed();
+            return;
+          }
+          if (answer === "stop") {
+            allowLeave.current = true;
+            sorting.close();
+            void navigate("/unsorted");
+          } else if (answer === "skip") {
+            sorting.skip();
+          }
         }}
       >
         <p>The card's first step and place will be lost.</p>
