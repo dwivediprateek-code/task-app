@@ -24,7 +24,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const words = useRef<HTMLTextAreaElement>(null);
   const placeInputs = useRef<(HTMLInputElement | null)[]>([]);
   const [noteOpen, setNoteOpen] = useState(false);
-  const [asking, setAsking] = useState<"skip" | "stop" | null>(null);
+  const [asking, setAsking] = useState<"skip" | "stop" | "undo" | null>(null);
   const allowLeave = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -122,17 +122,40 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
         <h1 ref={heading} tabIndex={-1}>
           Sort
         </h1>
-        <Button type="button" variant="quiet" onClick={stop}>
-          Stop
-        </Button>
+        <div className="sort-controls">
+          {snapshot.canUndo ? (
+            <Button
+              type="button"
+              variant="quiet"
+              onClick={() => {
+                if (snapshot.hasChanges) setAsking("undo");
+                else void sorting.undo();
+              }}
+            >
+              Undo
+            </Button>
+          ) : null}
+          <Button type="button" variant="quiet" onClick={stop}>
+            Stop
+          </Button>
+        </div>
       </header>
 
-      <p className="visually-hidden" role="status" aria-live="polite">
+      <p className="sort-notice" role="status" aria-live="polite">
         {notice}
         {snapshot.notice === "filed" && snapshot.left > 0
           ? ` ${snapshot.left} more after this.`
           : ""}
       </p>
+
+      {snapshot.undoProblem === "not-saved" ? (
+        <div className="sort-problem" role="alert">
+          <p>The undo didn't save.</p>
+          <Button type="button" onClick={() => void sorting.undo()}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
 
       {card ? (
         <form
@@ -292,19 +315,6 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
               Go to Ready
             </Link>
           </div>
-          {snapshot.canUndo ? (
-            <Button type="button" variant="quiet" onClick={() => void sorting.undo()}>
-              Undo
-            </Button>
-          ) : null}
-          {snapshot.undoProblem ? (
-            <p className="sort-problem" role="alert">
-              The undo didn't save.{" "}
-              <Button type="button" variant="quiet" onClick={() => void sorting.undo()}>
-                Try again
-              </Button>
-            </p>
-          ) : null}
         </div>
       ) : null}
 
@@ -336,6 +346,8 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
             void navigate("/unsorted");
           } else if (answer === "skip") {
             sorting.skip();
+          } else if (answer === "undo") {
+            void sorting.undo();
           }
         }}
       >

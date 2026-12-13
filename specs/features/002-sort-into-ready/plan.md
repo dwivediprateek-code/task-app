@@ -44,7 +44,7 @@ Each task is one small commit that leaves the check green. Write the test first.
 - [x] 10. **The sort session** (AC-002.1, AC-002.4 to AC-002.6). `src/web/data/sort-session.ts` and its test beside it. No screen yet.
 - [x] 11. **The card** (AC-002.1 to AC-002.3). `data/sorting.ts`, `features/sorting/`, the `/sort` address, "Start sorting" in `features/tasks/unsorted.tsx`, and the sort link on an empty Ready.
 - [x] 12. **Skip, stop, leave and the ending** (AC-002.4).
-- [ ] 13. **Undo and trouble** (AC-002.5, AC-002.6). Includes the ended session and the second account. Use the pattern in `tests/browser/settings.spec.ts` and `other-account.spec.ts`.
+- [x] 13. **Undo and trouble** (AC-002.5, AC-002.6). Includes the ended session and the second account. Use the pattern in `tests/browser/settings.spec.ts` and `other-account.spec.ts`.
 - [ ] 14. **Shortcuts** (AC-002.13). `src/shared/shortcuts.ts`, `app/shortcuts.ts`, the numbers in `features/sorting/`. `?` lists the new ones.
 - [ ] 15. **Above the phone keyboard** (AC-002.1 and the rule on "File it"). `ui/visible-height.ts`. Playwright has no phone keyboard, so test by shrinking the window to 390 by 400.
 - [ ] 16. **Everything together** (AC-002.9, AC-002.10). Extend `tests/browser/whole-journey.spec.ts`: catch, sort, tick and undo, by touch, keyboard and mouse, then 2,000 Ready tasks in one place. Update `CHANGELOG.md`.

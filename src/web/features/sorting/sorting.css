@@ -223,3 +223,19 @@
     grid-column: 2;
   }
 }
+
+.sort-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.sort-notice {
+  margin: 0;
+  font-weight: 700;
+}
+
+.sort-notice:empty {
+  display: none;
+}
