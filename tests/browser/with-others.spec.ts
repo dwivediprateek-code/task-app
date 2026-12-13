@@ -73,3 +73,23 @@ test("AC-003.4 a failed action keeps the row and offers Try again", async ({ pag
   await use(page.getByRole("button", { name: "Try again" }));
   await expect(page.getByText("Try this twice")).toHaveCount(0);
 });
+
+test("AC-003.4 an action another device got to first says so and reloads", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await handOver(page, "Already handled", "Sam");
+  await page.goto("/with-others");
+  await page.route("**/api/tasks/*/move", (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "wrong_state" }),
+    }),
+  );
+  await use(page.getByRole("button", { name: "Done" }));
+  await expect(page.getByText("That task changed elsewhere.")).toBeVisible();
+  await expect(page.getByText("Already handled")).toBeVisible();
+  await page.unroute("**/api/tasks/*/move");
+});
