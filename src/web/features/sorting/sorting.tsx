@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate } from "react-router";
 import { messages } from "../../../shared/messages.ts";
+import { shortcutsEnabled } from "../../../shared/shortcuts.ts";
 import { sorting, useSorting } from "../../data/sorting.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
@@ -9,6 +10,7 @@ import { usePlaces } from "../../data/use-places.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
 import { AskDialog } from "../../ui/ask-dialog.tsx";
 import { Button } from "../../ui/button.tsx";
+import { isTyping } from "../../ui/is-typing.ts";
 import { Note } from "../../ui/note.tsx";
 import { useMedia } from "../../ui/use-media.ts";
 import "./sorting.css";
@@ -50,6 +52,30 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   }, [unsorted.data, places.data, queue.waiting, loaded]);
 
   useAskBeforeLeaving(snapshot.hasChanges, "Your card has changes that will be lost.");
+
+  // AC-002.13: 1 to 8 chooses a place when not typing, and Ctrl or Cmd with Enter files it.
+  useEffect(() => {
+    function keyDown(event: globalThis.KeyboardEvent) {
+      if (!sorting.getSnapshot().card) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (event.isComposing || event.keyCode === 229 || event.repeat) return;
+      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+        event.preventDefault();
+        void sorting.file();
+        return;
+      }
+      if (isTyping(event.target) || !shortcutsEnabled()) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const which = Number(event.key);
+      if (!Number.isInteger(which) || which < 1 || which > 8) return;
+      const place = places.data?.[which - 1];
+      if (!place) return;
+      event.preventDefault();
+      sorting.choosePlace(place.id);
+    }
+    window.addEventListener("keydown", keyDown);
+    return () => window.removeEventListener("keydown", keyDown);
+  }, [places.data]);
 
   useEffect(() => {
     if (snapshot.placesOutOfDate) {
