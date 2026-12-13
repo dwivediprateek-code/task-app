@@ -7,6 +7,7 @@ import {
   getTask,
   isChangeId,
   isTaskId,
+  listReady,
   listUnsorted,
   sortTask,
   undoSort,
@@ -45,9 +46,9 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
     const state = (request.query as Record<string, unknown> | undefined)?.["state"];
-    if (state !== "unsorted") return reply.code(422).send({ code: "invalid", fields: {} });
-
-    return listUnsorted(deps.database.withAccount, accountId);
+    if (state === "unsorted") return listUnsorted(deps.database.withAccount, accountId);
+    if (state === "ready") return listReady(deps.database.withAccount, accountId);
+    return reply.code(422).send({ code: "invalid", fields: {} });
   });
 
   server.get("/api/tasks/:id", { preHandler: guard }, async (request, reply) => {

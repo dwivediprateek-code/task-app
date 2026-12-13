@@ -6,6 +6,7 @@ export {
 } from "./catch-thought.ts";
 export { isChangeId, lockTask, recordChange } from "./change.ts";
 export { getTask, type ThoughtDetail } from "./get-task.ts";
+export { listReady, type ReadyTask } from "./list-ready.ts";
 export { listUnsorted } from "./list-unsorted.ts";
 export { type SortedTask, type SortFields, type SortResult, sortTask } from "./sort-task.ts";
 export { isTaskId } from "./task-id.ts";

@@ -396,3 +396,99 @@ describe("AC-002.12 nobody reaches anyone else's task or place", () => {
     expect((await taskInDatabase(myTask)).state).toBe("unsorted");
   });
 });
+
+describe("AC-002.7 and AC-002.12 places and Ready", () => {
+  test("places come in the person's order, and Ready is in the order it became Ready", async () => {
+    const browser = await newAccount("ready-order@example.com");
+    const places = await server.inject({
+      method: "GET",
+      url: "/api/places",
+      headers: headersOf(browser),
+    });
+    expect(places.statusCode).toBe(200);
+    expect(places.json()).toEqual([
+      { id: browser.places[0], name: "Computer", colour: "blue" },
+      { id: browser.places[1], name: "Calls", colour: "green" },
+      { id: browser.places[2], name: "Errands", colour: "yellow" },
+      { id: browser.places[3], name: "Home", colour: "coral" },
+      { id: browser.places[4], name: "Anywhere", colour: "lilac" },
+    ]);
+
+    const later = await catchHere(browser, { words: "Later" });
+    clock = new Date("2026-12-13T09:00:01Z");
+    const earlier = await catchHere(browser, { words: "Earlier" });
+    clock = new Date("2026-12-13T09:00:02Z");
+    await sortHere(browser, later, {
+      words: "Later",
+      placeId: browser.places[3] as string,
+    });
+    clock = new Date("2026-12-13T09:00:00Z");
+    await sortHere(browser, earlier, {
+      words: "Earlier",
+      placeId: browser.places[0] as string,
+    });
+
+    const ready = await server.inject({
+      method: "GET",
+      url: "/api/tasks?state=ready",
+      headers: headersOf(browser),
+    });
+    expect(ready.statusCode).toBe(200);
+    expect(ready.json()).toEqual([
+      {
+        id: earlier,
+        words: "Earlier",
+        placeId: browser.places[0],
+        readySince: "2026-12-13T09:00:00.000Z",
+      },
+      {
+        id: later,
+        words: "Later",
+        placeId: browser.places[3],
+        readySince: "2026-12-13T09:00:02.000Z",
+      },
+    ]);
+  });
+
+  test("two at the same moment still have a fixed order", async () => {
+    const browser = await newAccount("ready-tie@example.com");
+    clock = new Date("2026-12-13T09:00:00Z");
+    const first = await catchHere(browser, { words: "Same moment 1" });
+    const second = await catchHere(browser, { words: "Same moment 2" });
+    await sortHere(browser, first, {
+      words: "Same moment 1",
+      placeId: browser.places[0] as string,
+    });
+    await sortHere(browser, second, {
+      words: "Same moment 2",
+      placeId: browser.places[0] as string,
+    });
+    const ready = await server.inject({
+      method: "GET",
+      url: "/api/tasks?state=ready",
+      headers: headersOf(browser),
+    });
+    const ids = ready.json().map((task: { id: string }) => task.id);
+    expect(ids).toEqual([...ids].sort());
+  });
+
+  test("a second account sees none of it", async () => {
+    const mine = await newAccount("ready-mine@example.com");
+    const theirs = await newAccount("ready-theirs@example.com");
+    const id = await catchHere(mine, { words: "Mine alone" });
+    await sortHere(mine, id, { words: "Mine alone", placeId: mine.places[0] as string });
+
+    const theirPlaces = await server.inject({
+      method: "GET",
+      url: "/api/places",
+      headers: headersOf(theirs),
+    });
+    expect(theirPlaces.json().map((place: { id: string }) => place.id)).toEqual(theirs.places);
+
+    for (const url of ["/api/tasks?state=ready", "/api/tasks?state=unsorted"]) {
+      const response = await server.inject({ method: "GET", url, headers: headersOf(theirs) });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual([]);
+    }
+  });
+});
