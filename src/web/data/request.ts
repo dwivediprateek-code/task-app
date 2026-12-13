@@ -12,7 +12,7 @@ export type Answer<T> =
   | { ok: false; status: number; code: string; fields?: Record<string, string> };
 
 type Options = {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
   /** The account this page was opened for (AC-001.12). Omitted while signing in. */
   account?: string | null;

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { messages } from "../../shared/messages.ts";
+import { taskChanges } from "../data/changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
@@ -59,6 +60,7 @@ export function App() {
     unsaved.discard();
     ticking.discard();
     sorting.discard();
+    taskChanges.forget();
     forgetPageAccount();
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
@@ -93,6 +95,7 @@ export function App() {
           unsaved.discard();
           ticking.discard();
           sorting.discard();
+          taskChanges.forget();
           forgetAccountLists();
           becomeAccount(state.account);
           void queryClient.invalidateQueries({ queryKey: ["session"] });
