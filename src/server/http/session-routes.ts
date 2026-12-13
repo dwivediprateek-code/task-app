@@ -53,7 +53,12 @@ export function registerSessionRoutes(server: FastifyInstance, deps: SessionDeps
       .select(["id", "email"])
       .where("id", "=", session.accountId)
       .executeTakeFirst();
-    return { account: account ?? null };
+    if (!account) {
+      // The session outlived its account; don't keep a cookie that can never work.
+      clearSessionCookie(reply, deps.config);
+      return { account: null };
+    }
+    return { account };
   });
 
   server.post("/api/accounts", async (request, reply) => {

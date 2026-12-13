@@ -78,7 +78,9 @@ export async function signUp({
     });
     return { ok: true, account: { id, email: shownEmail }, token };
   } catch (error) {
-    if (isUniqueViolation(error)) return { ok: false, code: "email_used" };
+    // PostgreSQL names the unique constraint on email_key "accounts_email_key_key".
+    if (isUniqueViolation(error, "accounts_email_key_key"))
+      return { ok: false, code: "email_used" };
     throw error;
   }
 }

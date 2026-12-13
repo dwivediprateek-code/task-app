@@ -21,9 +21,55 @@ test("AC-001.1 someone can create an account and land on Unsorted", async ({
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
   await expectAccessible();
 
-  // Opening sign-in while signed in goes to Unsorted.
-  await page.goto("/sign-in");
+  // Opening sign-in or sign-up while signed in goes to Unsorted.
+  for (const address of ["/sign-in", "/sign-up"]) {
+    await page.goto(address);
+    await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  }
+});
+
+test("AC-001.1 a used email says so, and offers sign-in", async ({ page, browser, baseURL }) => {
+  const email = aFreshEmail();
+  const other = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    ...(baseURL ? { baseURL } : {}),
+  });
+  await signUpByHand(await other.newPage(), email);
+  await other.close();
+
+  await page.goto("/sign-up");
+  await page.getByLabel("Email").fill(email.toUpperCase());
+  await page.getByLabel("Password", { exact: true }).fill("correct horse");
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  await expect(page.getByText("That email already has an account.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+});
+
+test("AC-001.1 pressing the button twice makes one account", async ({ page }) => {
+  let created = 0;
+  page.on("response", (response) => {
+    if (
+      response.url().endsWith("/api/accounts") &&
+      response.request().method() === "POST" &&
+      response.status() === 201
+    ) {
+      created += 1;
+    }
+  });
+
+  await page.goto("/sign-up");
+  await page.getByLabel("Email").fill(aFreshEmail());
+  await page.getByLabel("Password", { exact: true }).fill("correct horse");
+  // Two submits in one moment, before the screen can disable itself.
+  await page.evaluate(() => {
+    const form = document.querySelector("form");
+    form?.requestSubmit();
+    form?.requestSubmit();
+  });
+
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  expect(created).toBe(1);
 });
 
 test("AC-001.1 a badly formed email or short password is said beside the field", async ({

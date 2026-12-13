@@ -8,11 +8,16 @@ const database = openDatabase(config);
 
 const server = await buildServer({ database, config, log: true });
 
-// AC-001.3: old sessions are tidied at start and every hour.
-await deleteExpiredSessions(database.accounts, new Date());
+// AC-001.3: old sessions are tidied at start and every hour. A database outage at boot
+// must not stop the server: /api/health is how the owner sees that it is unreachable.
+try {
+  await deleteExpiredSessions(database.accounts, new Date());
+} catch {
+  // The next hourly pass tries again.
+}
 const cleanUp = setInterval(
   () => {
-    void deleteExpiredSessions(database.accounts, new Date());
+    deleteExpiredSessions(database.accounts, new Date()).catch(() => undefined);
   },
   60 * 60 * 1000,
 );

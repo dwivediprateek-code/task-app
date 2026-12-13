@@ -118,10 +118,19 @@ test("AC-001.5 with 2,000 thoughts the list shows and the box still clears at on
   testInfo.annotations.push({ type: "2,000 thoughts shown in", description: `${shownIn} ms` });
 
   const box = page.getByLabel("Catch a thought");
-  const before = Date.now();
   await box.fill("Still quick with 2,000");
-  await box.press("Enter");
+  const caughtIn = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const input = document.getElementById("catch-a-thought");
+        const at = performance.now();
+        input?.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+        );
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - at)));
+      }),
+  );
+  expect(caughtIn).toBeLessThan(200);
   await expect(box).toHaveValue("");
-  expect(Date.now() - before).toBeLessThan(2000);
   await expect(page.getByRole("link", { name: "Unsorted (2001)" })).toBeVisible();
 });
