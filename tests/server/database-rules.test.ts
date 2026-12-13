@@ -22,7 +22,7 @@ test("R-002 the rule check notices each kind of mistake", async () => {
   await sql
     .raw(`
       -- Start from nothing, so the deliberately broken tables can use the real names.
-      drop table tasks, places, sessions, accounts;
+      drop table tasks, places, projects, sessions, accounts;
       drop function current_account();
 
       create table accounts (id uuid primary key, password_hash text not null);
@@ -58,6 +58,25 @@ test("R-002 the rule check notices each kind of mistake", async () => {
     "no_rule has no per-account rule switched on",
     "unsafe_link links to parents without the account",
   ]);
+});
+
+test("AC-004.13 the rule check covers projects too", async () => {
+  const owner = broken.as("owner");
+  await sql
+    .raw(`
+      create table projects (id uuid primary key, account_id uuid not null);
+      grant select, insert on projects to taskapp_product;
+    `)
+    .execute(owner);
+  expect(await brokenPrivacyRules(owner)).toContain("projects has no per-account rule switched on");
+  expect(await brokenPrivacyRules(owner)).not.toContain("projects has no required account_id");
+});
+
+test("AC-004.13 the accounts role can't read projects", async () => {
+  await expect(sql`select * from projects`.execute(real.as("accounts"))).rejects.toThrow(
+    /permission denied/,
+  );
+  expect(await real.as("product").selectFrom("projects").selectAll().execute()).toEqual([]);
 });
 
 test.each(["accounts", "product"] as const)("the %s role can't create tables", async (role) => {

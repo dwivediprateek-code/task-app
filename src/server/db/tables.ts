@@ -35,6 +35,24 @@ export type PlaceRow = {
 
 export type TaskState = "unsorted" | "ready" | "with_others" | "later" | "done" | "trashed";
 
+export type ProjectState = "active" | "later" | "finished" | "trashed";
+
+export type ProjectRow = {
+  id: string;
+  account_id: string;
+  name: string;
+  done_when: string;
+  state: ProjectState;
+  /** Only a trashed project has both: the state to restore and the moment it was trashed (0005). */
+  state_before_trash: Exclude<ProjectState, "trashed"> | null;
+  finished_at: Date | null;
+  trashed_at: Date | null;
+  /** The change that last touched this project, so a retry and another device are told apart. */
+  last_change_id: string;
+  created_at: Date;
+  updated_at: Date;
+};
+
 export type TaskRow = {
   id: string;
   account_id: string;
@@ -56,6 +74,10 @@ export type TaskRow = {
   /** Only a trashed task has both: the state to restore and the moment it was trashed (0004). */
   state_before_trash: TaskState | null;
   trashed_at: Date | null;
+  /** The project it belongs to, if any (0005). Deleting the project only clears this. */
+  project_id: string | null;
+  /** True when Trash took it along with its project, so restoring the project brings it back (0005). */
+  trashed_with_project: boolean;
   created_at: Date;
   updated_at: Date;
 };
@@ -70,6 +92,7 @@ export type AccountsTables = {
 /** What product work may read and write. The product connection never leaves open-database.ts. */
 export type ProductTables = {
   places: PlaceRow;
+  projects: ProjectRow;
   tasks: TaskRow;
 };
 

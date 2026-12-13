@@ -82,6 +82,7 @@ beforeAll(async () => {
         words: "A's thought",
         note: "",
         state: "unsorted",
+        trashed_with_project: false,
         created_at: now,
         updated_at: now,
       },
@@ -91,6 +92,7 @@ beforeAll(async () => {
         words: "B's thought",
         note: "",
         state: "unsorted",
+        trashed_with_project: false,
         created_at: now,
         updated_at: now,
       },
@@ -127,6 +129,7 @@ test("AC-001.4 creating a record under another account changes nothing", async (
           words: "slipped in",
           note: "",
           state: "unsorted",
+          trashed_with_project: false,
           created_at: new Date(),
           updated_at: new Date(),
         })
@@ -266,6 +269,7 @@ describe("AC-002.12 the database keeps filed and ticked tasks apart too", () => 
         words: "A filed task",
         note: "",
         state: "ready",
+        trashed_with_project: false,
         place_id: placeId,
         ready_since: now,
         done_at: null,
@@ -299,6 +303,7 @@ async function newTask(accountId: string): Promise<string> {
       words: "A task for the state rules",
       note: "",
       state: "unsorted",
+      trashed_with_project: false,
       created_at: at,
       updated_at: at,
     })
@@ -426,5 +431,275 @@ describe("AC-003.1 to AC-003.7 the database keeps each state honest", () => {
       .where("id", "=", theirs)
       .execute();
     expect(left).toEqual([{ id: theirs }]);
+  });
+});
+
+async function newProject(accountId: string): Promise<string> {
+  const id = randomUUID();
+  const at = new Date("2026-12-13T12:00:00Z");
+  await real
+    .as("owner")
+    .insertInto("projects")
+    .values({
+      id,
+      account_id: accountId,
+      name: "Move house",
+      done_when: "",
+      state: "active",
+      state_before_trash: null,
+      finished_at: null,
+      trashed_at: null,
+      last_change_id: randomUUID(),
+      created_at: at,
+      updated_at: at,
+    })
+    .execute();
+  return id;
+}
+
+async function readyTask(accountId: string): Promise<string> {
+  const id = await newTask(accountId);
+  await database.withAccount(accountId, (product) =>
+    product
+      .updateTable("tasks")
+      .set({
+        state: "ready",
+        place_id: accountId === accountA ? placeA : placeB,
+        ready_since: new Date(),
+      })
+      .where("id", "=", id)
+      .execute(),
+  );
+  return id;
+}
+
+describe("AC-004.13 the database keeps projects and their tasks apart too", () => {
+  test("a project's name is 1 to 120 characters, and Done when is up to 300", async () => {
+    await expect(
+      real
+        .as("owner")
+        .insertInto("projects")
+        .values({
+          id: randomUUID(),
+          account_id: accountA,
+          name: "",
+          done_when: "",
+          state: "active",
+          state_before_trash: null,
+          finished_at: null,
+          trashed_at: null,
+          last_change_id: randomUUID(),
+          created_at: new Date(),
+          updated_at: new Date(),
+        })
+        .execute(),
+    ).rejects.toThrow(/projects_name_check/);
+    await expect(
+      real
+        .as("owner")
+        .insertInto("projects")
+        .values({
+          id: randomUUID(),
+          account_id: accountA,
+          name: "n".repeat(121),
+          done_when: "",
+          state: "active",
+          state_before_trash: null,
+          finished_at: null,
+          trashed_at: null,
+          last_change_id: randomUUID(),
+          created_at: new Date(),
+          updated_at: new Date(),
+        })
+        .execute(),
+    ).rejects.toThrow(/projects_name_check/);
+
+    const project = await newProject(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("projects")
+          .set({ done_when: "d".repeat(301) })
+          .where("id", "=", project)
+          .execute(),
+      ),
+    ).rejects.toThrow(/projects_done_when_check/);
+  });
+
+  test("only the four states are allowed", async () => {
+    const project = await newProject(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("projects")
+          .set({ state: "paused" as never })
+          .where("id", "=", project)
+          .execute(),
+      ),
+    ).rejects.toThrow(/projects_state_check/);
+  });
+
+  test("Trash needs the state it came from and the moment, and they come together", async () => {
+    const project = await newProject(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("projects")
+          .set({ state: "trashed" })
+          .where("id", "=", project)
+          .execute(),
+      ),
+    ).rejects.toThrow(/project_trash_is_whole/);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("projects")
+          .set({ state: "trashed", trashed_at: new Date() })
+          .where("id", "=", project)
+          .execute(),
+      ),
+    ).rejects.toThrow(/project_trash_is_paired/);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("projects")
+          .set({ state: "trashed", state_before_trash: "trashed" as never, trashed_at: new Date() })
+          .where("id", "=", project)
+          .execute(),
+      ),
+    ).rejects.toThrow(/projects_state_before_trash_check/);
+  });
+
+  test("only a finished project has a finished moment", async () => {
+    const project = await newProject(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("projects")
+          .set({ state: "finished" })
+          .where("id", "=", project)
+          .execute(),
+      ),
+    ).rejects.toThrow(/project_finished_has_moment/);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("projects")
+          .set({ finished_at: new Date() })
+          .where("id", "=", project)
+          .execute(),
+      ),
+    ).rejects.toThrow(/project_finished_has_moment/);
+  });
+
+  test("a loose end can't be in a project", async () => {
+    const project = await newProject(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product.updateTable("tasks").set({ project_id: project }).where("id", "=", taskA).execute(),
+      ),
+    ).rejects.toThrow(/unsorted_has_no_project/);
+  });
+
+  test("only a task in Trash can say it went with its project", async () => {
+    const project = await newProject(accountA);
+    const id = await readyTask(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("tasks")
+          .set({ project_id: project, trashed_with_project: true })
+          .where("id", "=", id)
+          .execute(),
+      ),
+    ).rejects.toThrow(/trashed_with_project_is_trashed/);
+  });
+
+  test("another account's project is invisible, and a task can't join it", async () => {
+    const theirs = await newProject(accountB);
+    const seen = await database.withAccount(accountA, (product) =>
+      product.selectFrom("projects").selectAll().where("id", "=", theirs).execute(),
+    );
+    expect(seen).toEqual([]);
+
+    const id = await readyTask(accountA);
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product.updateTable("tasks").set({ project_id: theirs }).where("id", "=", id).execute(),
+      ),
+    ).rejects.toThrow(/tasks_project_same_account/);
+
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .insertInto("projects")
+          .values({
+            id: randomUUID(),
+            account_id: accountB,
+            name: "Slipped in",
+            done_when: "",
+            state: "active",
+            state_before_trash: null,
+            finished_at: null,
+            trashed_at: null,
+            last_change_id: randomUUID(),
+            created_at: new Date(),
+            updated_at: new Date(),
+          })
+          .execute(),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  test("the product role sees only the account it names", async () => {
+    const mine = await newProject(accountA);
+    const theirs = await newProject(accountB);
+    const seen = await database.withAccount(accountA, (product) =>
+      product.selectFrom("projects").select("id").where("id", "in", [mine, theirs]).execute(),
+    );
+    expect(seen).toEqual([{ id: mine }]);
+    const hidden = await real
+      .as("product")
+      .selectFrom("projects")
+      .select("id")
+      .where("id", "in", [mine, theirs])
+      .execute();
+    expect(hidden).toEqual([]);
+    expect(theirs).not.toBe(mine);
+  });
+
+  test("the account and caught moment can't be rewritten", async () => {
+    const project = await newProject(accountA);
+    for (const column of ["account_id", "created_at"] as const) {
+      const value = column === "account_id" ? accountB : new Date();
+      await expect(
+        real
+          .as("product")
+          .updateTable("projects")
+          .set({ [column]: value } as never)
+          .where("id", "=", project)
+          .execute(),
+      ).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  test("deleting a project only clears the link on its tasks", async () => {
+    const project = await newProject(accountA);
+    const id = await readyTask(accountA);
+    await database.withAccount(accountA, (product) =>
+      product.updateTable("tasks").set({ project_id: project }).where("id", "=", id).execute(),
+    );
+    const deleted = await database.withAccount(accountA, (product) =>
+      product.deleteFrom("projects").where("id", "=", project).executeTakeFirst(),
+    );
+    expect(Number(deleted.numDeletedRows)).toBe(1);
+
+    const task = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["id", "state", "project_id"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(task).toEqual({ id, state: "ready", project_id: null });
   });
 });
