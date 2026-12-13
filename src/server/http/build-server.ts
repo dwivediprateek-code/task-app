@@ -1,28 +1,40 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Writable } from "node:stream";
+import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, LogController } from "fastify";
 import type { Health } from "../../shared/health.ts";
+import type { Config } from "../config.ts";
+import type { Database } from "../db/open-database.ts";
+import { defaultPasswordCost, hashPassword } from "../features/accounts/index.ts";
 import { registerErrorsAndLogs } from "./errors-and-logs.ts";
+import { isOwnAddress } from "./own-address.ts";
+import { registerSessionRoutes } from "./session-routes.ts";
 
 const screens = join(import.meta.dirname, "../../../dist/web");
 
 type Options = {
-  databaseIsUp: () => Promise<boolean>;
+  database: Database;
+  config: Config;
+  /** Only tests give the next three: a fixed clock, a fast hash and a throwaway certificate. */
+  now?: () => Date;
+  passwordCost?: number;
+  https?: { key: Buffer; cert: Buffer };
   log?: boolean;
   /** Only tests give this: where their log lines go. */
   logStream?: Writable;
-  /** Only tests give this: they need HTTPS because the sign-in cookie always asks for it. */
-  https?: { key: Buffer; cert: Buffer };
 };
 
 export async function buildServer({
-  databaseIsUp,
+  database,
+  config,
+  now = () => new Date(),
+  passwordCost = defaultPasswordCost,
+  https,
   log = false,
   logStream,
-  https,
 }: Options): Promise<FastifyInstance> {
   const server = Fastify({
     logger: log ? (logStream ? { level: "info", stream: logStream } : true) : false,
@@ -31,7 +43,20 @@ export async function buildServer({
     ...(https ? { https } : {}),
   });
 
+  server.decorateRequest("accountId", null);
   registerErrorsAndLogs(server);
+
+  // AC-001.10: a change is accepted only from this copy's own address, on every route.
+  server.addHook("onRequest", async (request, reply) => {
+    if (!isOwnAddress(config.APP_ORIGINS, request.method, request.headers.origin)) {
+      return reply.code(403).send({ code: "wrong_address" });
+    }
+  });
+
+  // Every answer that can hold a person's data is fresh from the server.
+  server.addHook("onSend", async (request, reply) => {
+    if (request.url.startsWith("/api")) reply.header("cache-control", "no-store");
+  });
 
   await server.register(helmet, {
     contentSecurityPolicy: {
@@ -47,11 +72,21 @@ export async function buildServer({
     // Acts on the whole computer name, so it would force the owner's other apps to HTTPS.
     strictTransportSecurity: false,
   });
+  await server.register(cookie);
 
   server.get("/api/health", async (_request, reply): Promise<Health> => {
-    const up = await databaseIsUp();
+    const up = await database.isUp();
     if (!up) reply.code(503);
     return { database: up ? "connected" : "unreachable" };
+  });
+
+  const unknownEmailHash = await hashPassword("nobody signed up with this", passwordCost);
+  registerSessionRoutes(server, {
+    database,
+    config,
+    now,
+    passwordCost,
+    unknownEmailHash,
   });
 
   // While developing, Vite serves the screens and this folder may not exist.

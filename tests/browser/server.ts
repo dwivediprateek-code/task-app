@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { openDatabase } from "../../src/server/db/open-database.ts";
 import { buildServer } from "../../src/server/http/build-server.ts";
 import { createTestDatabase } from "../test-database.ts";
 
@@ -35,11 +36,19 @@ const https = { key: await readFile(keyFile), cert: await readFile(certFile) };
 await rm(folder, { recursive: true, force: true });
 
 // A fixed name, so a run that was cut short is cleaned up by the next one.
-const database = await createTestDatabase("test_browser");
-const server = await buildServer({ databaseIsUp: async () => true, https });
+const testDatabase = await createTestDatabase("test_browser");
+const database = openDatabase(testDatabase.config);
+const config = {
+  ...testDatabase.config,
+  APP_ORIGINS: ["https://127.0.0.1:4330"],
+};
+const server = await buildServer({ database, config, https });
 
 process.once("SIGTERM", () => {
-  void server.close().then(() => database.drop());
+  void server
+    .close()
+    .then(() => database.close())
+    .then(() => testDatabase.drop());
 });
 
 await server.listen({ host: "127.0.0.1", port: 4330 });
