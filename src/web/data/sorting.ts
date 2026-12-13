@@ -26,7 +26,12 @@ function sortOutcomeOf(answer: Awaited<ReturnType<typeof sortTask>>): SortOutcom
   if (answer.status === 404 && answer.code === "place_not_found") {
     return { kind: "place_not_found" };
   }
-  if (answer.status === 404) return { kind: "not_found" };
+  if (answer.status === 409 && answer.code === "project_not_active") {
+    return { kind: "project_gone" };
+  }
+  if (answer.status === 404) {
+    return answer.code === "project_not_found" ? { kind: "project_gone" } : { kind: "not_found" };
+  }
   if (answer.status === 409 && answer.code === "already_sorted") return { kind: "already_sorted" };
   if (answer.status === 422 && answer.fields?.["note"] === "too_long") {
     return { kind: "note_too_long" };
@@ -42,6 +47,9 @@ function sortOutcomeOf(answer: Awaited<ReturnType<typeof sortTask>>): SortOutcom
         ...(answer.fields?.["withWhom"]
           ? { withWhom: answer.fields["withWhom"] as "missing" | "too_long" }
           : {}),
+        ...(answer.fields?.["projectName"]
+          ? { projectName: answer.fields["projectName"] as "missing" | "too_long" }
+          : {}),
       },
     };
   }
@@ -49,7 +57,14 @@ function sortOutcomeOf(answer: Awaited<ReturnType<typeof sortTask>>): SortOutcom
 }
 
 function undoOutcomeOf(answer: Awaited<ReturnType<typeof undoSortTask>>): UndoSortOutcome {
-  if (answer.ok) return { kind: "saved", task: answer.data };
+  if (answer.ok) {
+    return {
+      kind: "saved",
+      task: answer.data,
+      project: answer.data.project,
+      projectKept: answer.data.projectKept,
+    };
+  }
   if (answer.status === 409) return { kind: "changed" };
   if (answer.status === 404) return { kind: "not_found" };
   return { kind: "failed" };
@@ -115,7 +130,9 @@ const session = createSortSession({
     let outcome: MoveOutcome;
     if (answer.ok) outcome = { kind: "saved" };
     else if (answer.code === "place_not_found") outcome = { kind: "place_not_found" };
-    else if (answer.code === "not_found") outcome = { kind: "not_found" };
+    else if (answer.code === "project_not_active" || answer.code === "project_not_found") {
+      outcome = { kind: "project_gone" };
+    } else if (answer.code === "not_found") outcome = { kind: "not_found" };
     else if (answer.code === "wrong_state") outcome = { kind: "wrong_state" };
     else if (answer.code === "invalid" && answer.fields) {
       outcome = {
@@ -127,6 +144,9 @@ const session = createSortSession({
           ...(answer.fields["placeId"] ? { placeId: "missing" as const } : {}),
           ...(answer.fields["withWhom"]
             ? { withWhom: answer.fields["withWhom"] as "missing" | "too_long" }
+            : {}),
+          ...(answer.fields["projectName"]
+            ? { projectName: answer.fields["projectName"] as "missing" | "too_long" }
             : {}),
         },
       };
@@ -150,6 +170,9 @@ export const sorting = {
   setMode: session.setMode,
   setWithWhom: session.setWithWhom,
   choosePlace: session.choosePlace,
+  chooseProject: session.chooseProject,
+  chooseNewProject: session.chooseNewProject,
+  setProjectName: session.setProjectName,
   file: session.file,
   retryFile: session.retryFile,
   retry: session.retry,

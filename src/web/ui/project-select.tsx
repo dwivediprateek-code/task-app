@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import "./field.css";
 
 /** The value that opens the project name field on the sort card. */
@@ -16,6 +17,7 @@ export function ProjectSelect({
   onChange,
   error,
   allowNew = false,
+  selectRef,
 }: {
   id?: string;
   label?: string;
@@ -26,6 +28,7 @@ export function ProjectSelect({
   onChange: (value: string | null) => void;
   error?: string | undefined;
   allowNew?: boolean;
+  selectRef?: RefObject<HTMLSelectElement | null>;
 }) {
   const missing =
     current && !projects.some((project) => project.id === current.id) ? current : null;
@@ -37,6 +40,7 @@ export function ProjectSelect({
       </label>
       <select
         id={id}
+        ref={selectRef}
         className="field-input"
         value={value ?? ""}
         onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}

@@ -197,6 +197,18 @@ export async function editTaskByRequest(
   );
 }
 
+/** Reads the active projects, so a test can see what a card made. */
+export async function listProjectsByRequest(page: Page): Promise<TestProject[]> {
+  const accountId = await accountIdOn(page);
+  return page.evaluate(
+    (accountId) =>
+      fetch("/api/projects", { headers: { "taskapp-account": accountId } }).then((answer) =>
+        answer.json(),
+      ),
+    accountId,
+  ) as Promise<TestProject[]>;
+}
+
 export type TestProjectDetail = TestProject & {
   tasks: Array<{
     id: string;

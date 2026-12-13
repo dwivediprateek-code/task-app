@@ -7,12 +7,14 @@ import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useNote } from "../../data/use-note.ts";
 import { usePlaces } from "../../data/use-places.ts";
+import { useProjects } from "../../data/use-projects.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
 import { AskDialog } from "../../ui/ask-dialog.tsx";
 import { Button } from "../../ui/button.tsx";
 import { isTyping } from "../../ui/is-typing.ts";
 import { Note } from "../../ui/note.tsx";
 import { PlaceButtons } from "../../ui/place-buttons.tsx";
+import { newProjectValue, ProjectSelect } from "../../ui/project-select.tsx";
 import { useMedia } from "../../ui/use-media.ts";
 import { useVisibleHeight } from "../../ui/visible-height.ts";
 import "./sorting.css";
@@ -21,6 +23,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const snapshot = useSorting();
   const unsorted = useUnsorted(accountId);
   const places = usePlaces(accountId);
+  const projects = useProjects(accountId);
   const queue = useUnsavedThoughts(unsaved);
   const fine = useMedia("(hover: hover) and (pointer: fine)");
   useVisibleHeight();
@@ -29,6 +32,8 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const words = useRef<HTMLTextAreaElement>(null);
   const placeFirst = useRef<HTMLInputElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
+  const projectField = useRef<HTMLSelectElement>(null);
+  const projectNameField = useRef<HTMLInputElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [asking, setAsking] = useState<"skip" | "stop" | "undo" | null>(null);
@@ -45,6 +50,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const wordsProblem = snapshot.fields.words;
   const placeProblem = snapshot.fields.placeId;
   const withWhomProblem = snapshot.fields.withWhom;
+  const projectNameProblem = snapshot.fields.projectName;
   const note = useNote(accountId, card?.taskId ?? "", noteOpen && (card?.hasNote ?? false));
 
   const loaded = unsorted.data !== undefined;
@@ -91,6 +97,19 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
     }
   }, [snapshot.placesOutOfDate, places]);
 
+  // AC-004.4: when a chosen project is gone or no longer active, the list behind it is refreshed.
+  const refreshedGoneProject = useRef(false);
+  const refetchProjects = projects.refetch;
+  useEffect(() => {
+    if (snapshot.problem !== "project-gone") {
+      refreshedGoneProject.current = false;
+      return;
+    }
+    if (refreshedGoneProject.current) return;
+    refreshedGoneProject.current = true;
+    void refetchProjects();
+  }, [snapshot.problem, refetchProjects]);
+
   // AC-002.1: the desktop selects the first step at once; a phone focuses the heading.
   useEffect(() => {
     if (!cardTaskId) return;
@@ -113,9 +132,19 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
     if (wordsProblem) words.current?.focus();
     else if (placeProblem) placeFirst.current?.focus();
     else if (withWhomProblem) nameField.current?.focus();
+    else if (projectNameProblem) projectNameField.current?.focus();
+    else if (snapshot.problem === "project-gone") projectField.current?.focus();
     else if (fine) words.current?.focus();
     else heading.current?.focus();
-  }, [snapshot.focusToken, wordsProblem, placeProblem, withWhomProblem, fine]);
+  }, [
+    snapshot.focusToken,
+    snapshot.problem,
+    wordsProblem,
+    placeProblem,
+    withWhomProblem,
+    projectNameProblem,
+    fine,
+  ]);
 
   function moveToPlaces() {
     placeFirst.current?.focus();
@@ -321,6 +350,50 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
               />
             )}
 
+            <div className="sort-project">
+              <ProjectSelect
+                id="card-project"
+                projects={projects.data ?? []}
+                value={
+                  snapshot.project.kind === "existing"
+                    ? snapshot.project.id
+                    : snapshot.project.kind === "new"
+                      ? newProjectValue
+                      : null
+                }
+                onChange={(value) => {
+                  if (value === null) sorting.chooseProject(null);
+                  else if (value === newProjectValue) sorting.chooseNewProject();
+                  else sorting.chooseProject(value);
+                }}
+                selectRef={projectField}
+                allowNew
+              />
+              {snapshot.project.kind === "new" ? (
+                <div className="field sort-field">
+                  <label className="field-label" htmlFor="new-project-name">
+                    New project's name
+                  </label>
+                  <input
+                    id="new-project-name"
+                    ref={projectNameField}
+                    className="field-input"
+                    value={snapshot.project.name}
+                    onChange={(event) => sorting.setProjectName(event.target.value)}
+                    aria-invalid={projectNameProblem ? true : undefined}
+                    aria-describedby={projectNameProblem ? "new-project-name-error" : undefined}
+                  />
+                  {projectNameProblem ? (
+                    <p className="field-error" id="new-project-name-error" role="alert">
+                      {projectNameProblem === "missing"
+                        ? "Write a name for the new project."
+                        : "Use 120 characters or fewer."}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
             {snapshot.problem === "not-saved" ? (
               <div className="sort-problem" role="alert">
                 <p>Not saved. Your card is still filled in.</p>
@@ -334,6 +407,12 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
               <p className="sort-problem" role="alert">
                 That place is no longer there. Choose another.
               </p>
+            ) : null}
+
+            {snapshot.problem === "project-gone" ? (
+              <div className="sort-problem" role="alert">
+                <p>That project is gone or is no longer active. Choose another.</p>
+              </div>
             ) : null}
 
             {snapshot.noteTooLong ? (
@@ -470,7 +549,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
           }
         }}
       >
-        <p>The card's first step and place will be lost.</p>
+        <p>The card's first step, place or project will be lost.</p>
       </AskDialog>
     </section>
   );

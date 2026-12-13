@@ -1,11 +1,13 @@
 import { expect, test } from "./app-test.ts";
 import {
   addStepByRequest,
+  catchByRequest,
   createProjectByRequest,
   editTaskByRequest,
   fileByRequest,
   getProjectByRequest,
   listByRequest,
+  listProjectsByRequest,
   moveByRequest,
   moveProjectByRequest,
   placesOn,
@@ -645,7 +647,7 @@ test("AC-004.11 a task's project is shown, and can be changed to another or None
   const task = await addStepByRequest(page, first.id, "Order the panels", computer.id);
 
   await page.goto(`/tasks/${task.id}`);
-  const select = page.getByLabel("Project");
+  const select = page.getByLabel("Project", { exact: true });
   await expect(select).toHaveValue(first.id);
   await select.selectOption(second.id);
   await use(page.getByRole("button", { name: "Save changes" }));
@@ -669,7 +671,7 @@ test("AC-004.11 a project in Later is still listed on its task", async ({ page }
   await moveProjectByRequest(page, project.id, "active", "later");
 
   await page.goto(`/tasks/${task.id}`);
-  const select = page.getByLabel("Project");
+  const select = page.getByLabel("Project", { exact: true });
   await expect(select).toHaveValue(project.id);
   await expect(select.locator("option").filter({ hasText: "Garden fence" })).toHaveCount(1);
 });
@@ -688,7 +690,7 @@ test("AC-004.12 a project no longer active is refused, and the task keeps its ol
   const target = await createProjectByRequest(page, "Garden fence");
 
   await page.goto(`/tasks/${task.id}`);
-  const select = page.getByLabel("Project");
+  const select = page.getByLabel("Project", { exact: true });
   await moveProjectByRequest(page, target.id, "active", "later");
   await select.selectOption(target.id);
   await use(page.getByRole("button", { name: "Save changes" }));
@@ -741,4 +743,227 @@ test("AC-004.2 Ready shows a task's project under its words", async ({ page }) =
   await expect(
     page.locator(`[data-ready-task="${loose.id}"]`).getByText("Garden fence"),
   ).toHaveCount(0);
+});
+
+test("AC-004.4 choosing an active project files the task into it, and the next card starts at None", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await catchByRequest(page, "Order the panels");
+  await catchByRequest(page, "Call the plumber");
+
+  await page.goto("/sort");
+  await expect(page.getByLabel("First step")).toHaveValue("Order the panels");
+  await page.getByLabel("Project", { exact: true }).selectOption(project.id);
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(page.getByRole("button", { name: "File it" }));
+
+  await expect(page.getByLabel("First step")).toHaveValue("Call the plumber");
+  await expect(page.getByLabel("Project", { exact: true })).toHaveValue("");
+  expect((await getProjectByRequest(page, project.id)).tasks.map((item) => item.id)).toContain(
+    task,
+  );
+});
+
+test("AC-004.4 choosing None files the task into no project", async ({ page, use }) => {
+  await signUpByHand(page);
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await catchByRequest(page, "Order the panels");
+
+  await page.goto("/sort");
+  await page.getByLabel("Project", { exact: true }).selectOption(project.id);
+  await page.getByLabel("Project", { exact: true }).selectOption("");
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(page.getByRole("button", { name: "File it" }));
+
+  const ready = await listByRequest(page, "ready");
+  expect(ready.find((item) => item.id === task)?.projectId).toBeNull();
+});
+
+test("AC-004.4 a new project starts with the words and saves the name I change", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await catchByRequest(page, "Order the panels for the garden fence");
+
+  await page.goto("/sort");
+  await page.getByLabel("Project", { exact: true }).selectOption({ label: "New project…" });
+  const name = page.getByLabel("New project's name");
+  await expect(name).toHaveValue("Order the panels for the garden fence");
+  await name.fill("Garden fence");
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(page.getByRole("button", { name: "File it" }));
+  await expect(page.getByText("All sorted")).toBeVisible();
+
+  const made = (await listProjectsByRequest(page)).find(
+    (project) => project.name === "Garden fence",
+  );
+  expect(made).toBeTruthy();
+  if (!made) throw new Error("the card made no project");
+  expect((await getProjectByRequest(page, made.id)).tasks.map((item) => item.words)).toEqual([
+    "Order the panels for the garden fence",
+  ]);
+});
+
+test("AC-004.4 a new project without a name says so and makes nothing", async ({ page, use }) => {
+  await signUpByHand(page);
+  await catchByRequest(page, "Order the panels");
+
+  await page.goto("/sort");
+  await page.getByLabel("Project", { exact: true }).selectOption({ label: "New project…" });
+  await page.getByLabel("New project's name").fill("");
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(page.getByRole("button", { name: "File it" }));
+
+  await expect(page.getByText("Write a name for the new project.")).toBeVisible();
+  await expect(page.getByLabel("New project's name")).toBeFocused();
+  expect(await listProjectsByRequest(page)).toHaveLength(0);
+});
+
+test("AC-004.4 a project that is no longer active is refused, and the card asks me to choose again", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const later = await createProjectByRequest(page, "Garden fence");
+  const active = await createProjectByRequest(page, "Japan trip");
+  const task = await catchByRequest(page, "Pack the bags");
+
+  await page.goto("/sort");
+  await expect(
+    page.getByLabel("Project", { exact: true }).locator(`option[value="${later.id}"]`),
+  ).toHaveCount(1);
+  await moveProjectByRequest(page, later.id, "active", "later");
+  await page.getByLabel("Project", { exact: true }).selectOption(later.id);
+  await page.getByLabel("First step").fill("Pack the bags and the passports");
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(page.getByRole("button", { name: "File it" }));
+
+  await expect(
+    page.getByText("That project is gone or is no longer active. Choose another."),
+  ).toBeVisible();
+  await expect(page.getByLabel("First step")).toHaveValue("Pack the bags and the passports");
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  expect((await getProjectByRequest(page, later.id)).tasks.map((item) => item.id)).not.toContain(
+    task,
+  );
+
+  await page.getByLabel("Project", { exact: true }).selectOption(active.id);
+  await use(page.getByRole("button", { name: "File it" }));
+  await expect(page.getByText("All sorted")).toBeVisible();
+  expect((await getProjectByRequest(page, active.id)).tasks.map((item) => item.id)).toContain(task);
+});
+
+test("AC-004.4 pressing File it twice makes one project and leaves the next card alone", async ({
+  page,
+}) => {
+  await signUpByHand(page);
+  await catchByRequest(page, "Order the panels");
+  await catchByRequest(page, "Call the plumber");
+  let files = 0;
+  await page.route("**/api/tasks/*/sort", async (route) => {
+    files += 1;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return route.continue();
+  });
+
+  await page.goto("/sort");
+  await page.getByLabel("Project", { exact: true }).selectOption({ label: "New project…" });
+  await page.getByLabel("New project's name").fill("Garden fence");
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  const file = page.getByRole("button", { name: "File it" });
+  await file.click();
+  await file.click({ force: true });
+
+  await expect(page.getByLabel("First step")).toHaveValue("Call the plumber");
+  expect(files).toBe(1);
+  expect(
+    (await listProjectsByRequest(page)).filter((project) => project.name === "Garden fence"),
+  ).toHaveLength(1);
+});
+
+test("AC-004.4 Undo reopens the card with the new project and takes it away again", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await catchByRequest(page, "Order the panels");
+
+  await page.goto("/sort");
+  await page.getByLabel("Project", { exact: true }).selectOption({ label: "New project…" });
+  await page.getByLabel("New project's name").fill("Garden fence");
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(page.getByRole("button", { name: "File it" }));
+  await expect(page.getByText("All sorted")).toBeVisible();
+
+  await use(page.getByRole("button", { name: "Undo" }));
+  await expect(page.getByLabel("Project", { exact: true })).toHaveValue("__new");
+  await expect(page.getByLabel("New project's name")).toHaveValue("Garden fence");
+  expect(
+    (await listProjectsByRequest(page)).filter((project) => project.name === "Garden fence"),
+  ).toHaveLength(0);
+});
+
+test("AC-004.4 Undo keeps a card-made project that something else joined", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  await catchByRequest(page, "Order the panels");
+
+  await page.goto("/sort");
+  await page.getByLabel("Project", { exact: true }).selectOption({ label: "New project…" });
+  await page.getByLabel("New project's name").fill("Garden fence");
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(page.getByRole("button", { name: "File it" }));
+  await expect(page.getByText("All sorted")).toBeVisible();
+
+  const made = (await listProjectsByRequest(page)).find(
+    (project) => project.name === "Garden fence",
+  );
+  if (!made) throw new Error("the card made no project");
+  await addStepByRequest(page, made.id, "Bring the paint", computer.id);
+  await use(page.getByRole("button", { name: "Undo" }));
+
+  await expect(page.getByLabel("Project", { exact: true })).toHaveValue(made.id);
+  expect((await getProjectByRequest(page, made.id)).tasks.map((item) => item.words)).toEqual([
+    "Bring the paint",
+  ]);
+});
+
+test("AC-004.4 on a phone File it stays in reach with a new project", async ({
+  page,
+  use,
+}, testInfo) => {
+  if (!testInfo.project.name.startsWith("phone")) return;
+  await signUpByHand(page);
+  await catchByRequest(page, "Order the panels");
+  await page.goto("/sort");
+  await page.setViewportSize({ width: 390, height: 400 });
+
+  await page.getByLabel("Project", { exact: true }).selectOption({ label: "New project…" });
+  await expect(page.getByLabel("New project's name")).toBeVisible();
+  const file = page.getByRole("button", { name: "File it" });
+  await expect(file).toBeVisible();
+  const box = await file.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(400);
+
+  await page.getByLabel("New project's name").fill("Garden fence");
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(file);
+  await expect(page.getByText("All sorted")).toBeVisible();
 });
