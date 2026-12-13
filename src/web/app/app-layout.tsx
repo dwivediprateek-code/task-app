@@ -70,16 +70,15 @@ export function AppLayout({
           </Link>
           <Link
             to={
-              ["/with-others", "/later", "/done", "/trash"].includes(at.pathname)
+              ["/with-others", "/later", "/done", "/trash", "/settings"].includes(at.pathname)
                 ? `/more?from=${encodeURIComponent(at.pathname)}`
                 : "/more"
             }
-            aria-current={at.pathname === "/more" ? "page" : undefined}
+            aria-current={
+              at.pathname === "/more" || at.pathname === "/settings" ? "page" : undefined
+            }
           >
             More
-          </Link>
-          <Link to="/settings" aria-current={at.pathname === "/settings" ? "page" : undefined}>
-            Settings
           </Link>
         </nav>
         <UnsavedStrip unsaved={unsaved} />

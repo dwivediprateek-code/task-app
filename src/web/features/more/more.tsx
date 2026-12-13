@@ -49,6 +49,18 @@ export function More({ accountId }: { accountId: string }) {
           </li>
         ))}
       </ul>
+
+      <ul className="more-list more-settings">
+        <li>
+          <Link
+            className="more-link"
+            to="/settings"
+            aria-current={cameFrom === "/settings" ? "page" : undefined}
+          >
+            <span>Settings</span>
+          </Link>
+        </li>
+      </ul>
     </section>
   );
 }

@@ -1,6 +1,13 @@
 import { uuidv7 } from "uuidv7";
 import { expect, test } from "./app-test.ts";
-import { aFreshEmail, catchByRequest, moveByRequest, placesOn, signUpByHand } from "./setup.ts";
+import {
+  aFreshEmail,
+  catchByRequest,
+  moveByRequest,
+  openSettings,
+  placesOn,
+  signUpByHand,
+} from "./setup.ts";
 
 async function signUpHeretheDeviceWay(
   page: import("@playwright/test").Page,
@@ -53,8 +60,7 @@ test("AC-001.5 and AC-001.9 the whole journey, on the device's own terms", async
   await expect(page.getByRole("checkbox", { name: "Tick Call the plumber" })).toBeVisible();
   await use(page.getByRole("link", { name: /Unsorted/ }));
 
-  await use(page.getByRole("link", { name: "Settings" }));
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await openSettings(page);
   await expect(page.getByText(email, { exact: true })).toBeVisible();
   const toggle = page.getByRole("checkbox", { name: "Keyboard shortcuts on this device" });
   await expect(toggle).toBeChecked();
@@ -107,8 +113,7 @@ test("AC-001.9 the same journey with a mouse apart from typing", async ({ page, 
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("checkbox", { name: "Tick Buy milk" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await openSettings(page);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });

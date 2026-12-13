@@ -10,6 +10,10 @@
   padding: 0;
 }
 
+.more-settings {
+  margin-top: 1.5rem;
+}
+
 .more-list li {
   border-bottom: 1px solid #d8dde3;
 }

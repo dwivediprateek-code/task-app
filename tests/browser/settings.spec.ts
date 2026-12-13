@@ -1,5 +1,5 @@
 import { expect, test } from "./app-test.ts";
-import { aFreshEmail, signUpByHand } from "./setup.ts";
+import { aFreshEmail, openSettings, signUpByHand } from "./setup.ts";
 
 async function catchByHand(page: import("@playwright/test").Page, words: string) {
   const box = page.getByLabel("Catch a thought");
@@ -15,8 +15,7 @@ test("AC-001.2 signing out ends this browser's session, and Back shows no though
   await catchByHand(page, "A private thought");
   await expect(page.getByText("A private thought")).toBeVisible();
 
-  await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await openSettings(page);
   await expect(page.getByText(email, { exact: true })).toBeVisible();
   await expectAccessible();
 
@@ -32,7 +31,7 @@ test("AC-001.2 if signing out can't reach the server, it says so and offers Try 
   page,
 }) => {
   await signUpByHand(page);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
 
   await page.route("**/api/session", async (route) => {
     if (route.request().method() === "DELETE") return route.abort();
@@ -60,7 +59,7 @@ test("AC-001.11 signing out with unsaved thoughts asks first, and discards on re
   await catchByHand(page, "Keep this");
   await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("button", { name: "Stay signed in" })).toBeVisible();

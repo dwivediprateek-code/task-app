@@ -21,6 +21,13 @@ export async function signUpByHand(
   return email;
 }
 
+/** Settings lives under More now, so every test reaches it the same way. */
+export async function openSettings(page: Page): Promise<void> {
+  await page.getByRole("link", { name: "More" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+}
+
 async function accountIdOn(page: Page): Promise<string> {
   const session = (await page.evaluate(() =>
     fetch("/api/session").then((answer) => answer.json()),
