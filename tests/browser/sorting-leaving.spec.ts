@@ -21,6 +21,7 @@ test("AC-002.4 skipped ones return oldest first next time, and the ending says h
   await expect(page.getByRole("link", { name: "Go to Ready" })).toBeVisible();
 
   await page.goto("/ready");
+  await expect(page.getByText("Nothing is ready")).toBeVisible();
   await page.goto("/sort");
   await expect(page.getByLabel("First step")).toHaveValue("First thought");
 });

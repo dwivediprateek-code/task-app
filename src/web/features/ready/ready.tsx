@@ -50,16 +50,22 @@ function Tasks({
   announce: (text: string) => void;
 }) {
   const ticked = useTicked();
-  const done = new Map(ticked.tasks.map((entry) => [entry.task.id, entry]));
+  const tickMap = new Map(ticked.tasks.map((entry) => [entry.task.id, entry]));
+  const done = new Map(
+    ticked.tasks
+      .filter((entry) => !(entry.status === "not-saved" && entry.retry === "finish"))
+      .map((entry) => [entry.task.id, entry]),
+  );
   const ids = tasks.map((task) => task.id);
 
   return (
     <ul className="ready-tasks">
       {tasks.map((task) => {
-        const entry = done.get(task.id);
+        const entry = tickMap.get(task.id);
+        const shownDone = done.get(task.id);
         return (
           <li
-            className={`ready-task${entry ? " ready-task-done" : ""}`}
+            className={`ready-task${shownDone ? " ready-task-done" : ""}`}
             key={task.id}
             data-ready-task={task.id}
           >
@@ -67,11 +73,14 @@ function Tasks({
               <input
                 className="ready-tick"
                 type="checkbox"
-                checked={entry !== undefined}
+                checked={shownDone !== undefined}
                 onChange={() => {
-                  if (entry) {
+                  if (shownDone) {
                     announce("Undone");
                     void ticking.undo(task.id);
+                  } else if (entry) {
+                    // A tick that failed untickes itself; trying again uses the same change ID.
+                    void ticking.retry(task.id);
                   } else {
                     announce("Done");
                     void ticking.tick(task);
@@ -80,7 +89,7 @@ function Tasks({
                 onFocus={() => {
                   focusMemory.current = { taskId: task.id, ids };
                 }}
-                aria-label={`${entry ? "Undo" : "Tick"} ${task.words}`}
+                aria-label={`${shownDone ? "Undo" : "Tick"} ${task.words}`}
               />
               <span className="ready-words">{task.words}</span>
             </label>
@@ -169,7 +178,11 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
     else if (!lostFocus) return;
   }, [ticked.tasks]);
 
-  const done = new Set(ticked.tasks.map((entry) => entry.task.id));
+  const done = new Set(
+    ticked.tasks
+      .filter((entry) => !(entry.status === "not-saved" && entry.retry === "finish"))
+      .map((entry) => entry.task.id),
+  );
   const saved = ready.data ?? [];
   const shown = [...saved];
   for (const entry of ticked.tasks) {

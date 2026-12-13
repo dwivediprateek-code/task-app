@@ -32,7 +32,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const allowLeave = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      snapshot.hasChanges &&
+      sorting.getSnapshot().hasChanges &&
       !allowLeave.current &&
       currentLocation.pathname !== nextLocation.pathname,
   );
@@ -126,12 +126,12 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   }
 
   function stop() {
-    if (snapshot.hasChanges) setAsking("stop");
+    if (sorting.getSnapshot().hasChanges) setAsking("stop");
     else void navigate("/unsorted");
   }
 
   function skip() {
-    if (snapshot.hasChanges) setAsking("skip");
+    if (sorting.getSnapshot().hasChanges) setAsking("skip");
     else sorting.skip();
   }
 
@@ -156,7 +156,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
               type="button"
               variant="quiet"
               onClick={() => {
-                if (snapshot.hasChanges) setAsking("undo");
+                if (sorting.getSnapshot().hasChanges) setAsking("undo");
                 else void sorting.undo();
               }}
             >

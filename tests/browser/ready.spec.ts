@@ -91,6 +91,26 @@ test("AC-002.8 a phone stacks places with counts, keeps one open, and remembers 
   await expect(page.getByRole("button", { name: /Home/ })).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByText("Water the plants")).toBeVisible();
 
+  // A remembered place with nothing in it falls back to the first, without forgetting it.
+  const accountId = await page.evaluate(async () => {
+    const session = (await fetch("/api/session").then((answer) => answer.json())) as {
+      account: { id: string };
+    };
+    return session.account.id;
+  });
+  const errands = places[2];
+  if (!errands) throw new Error("the default places are missing");
+  await page.evaluate(
+    ({ accountId, placeId }) =>
+      localStorage.setItem("taskapp-open-place", JSON.stringify({ [accountId]: placeId })),
+    { accountId, placeId: errands.id },
+  );
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Calls/ })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+
   await page.evaluate(() => localStorage.removeItem("taskapp-open-place"));
   await page.reload();
   await expect(page.getByRole("button", { name: /Calls/ })).toHaveAttribute(
@@ -135,6 +155,7 @@ test("AC-002.11 Ready comes first, and an opened link is kept", async ({ page })
   await signUpByHand(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await expect(page.getByText("Nothing is ready")).toBeVisible();
 
   await page.goto("/unsorted");
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();

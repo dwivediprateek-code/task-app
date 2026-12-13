@@ -111,9 +111,11 @@ test("AC-002.9 a failed tick says so and offers Try again", async ({ page, use }
   await page.route("**/api/tasks/*/done", (route) => route.abort());
   await use(page.getByRole("checkbox", { name: "Tick First ready task" }));
   await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+  // A failed tick returns to how it was: not struck through, and unticked.
   await expect(
     page.locator("[data-ready-task]").filter({ hasText: "First ready task" }),
-  ).toHaveClass(/ready-task-done/);
+  ).not.toHaveClass(/ready-task-done/);
+  await expect(page.getByRole("checkbox", { name: "Tick First ready task" })).not.toBeChecked();
 
   await page.unroute("**/api/tasks/*/done");
   await use(page.getByRole("button", { name: "Try again" }));

@@ -51,6 +51,7 @@ test("AC-002.5 Undo with a changed card asks first", async ({ page, use }) => {
   await catchByRequest(page, "First thought");
   await catchByRequest(page, "Second thought");
   await fileFirst(page, "First thought");
+  await expect(page.getByLabel("First step")).toHaveValue("Second thought");
   await page.getByLabel("First step").fill("Changed the next card");
   await use(page.getByRole("button", { name: "Undo" }));
   await expect(page.getByRole("dialog")).toBeVisible();
