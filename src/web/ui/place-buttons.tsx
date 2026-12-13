@@ -9,6 +9,7 @@ export function PlaceButtons({
   value,
   onChange,
   legend = "Place",
+  name = "place",
   error,
   errorId = "place-error",
   firstInputRef,
@@ -17,6 +18,7 @@ export function PlaceButtons({
   value: string | null;
   onChange: (placeId: string) => void;
   legend?: string;
+  name?: string;
   error?: string | undefined;
   errorId?: string;
   firstInputRef?: RefObject<HTMLInputElement | null>;
@@ -37,7 +39,7 @@ export function PlaceButtons({
                 if (index === 0 && firstInputRef) firstInputRef.current = element;
               }}
               type="radio"
-              name="place"
+              name={name}
               value={place.id}
               checked={value === place.id}
               onChange={() => onChange(place.id)}

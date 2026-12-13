@@ -33,6 +33,34 @@ const listTitle: Record<TaskState, string> = {
   trashed: "Trash",
 };
 
+function plainDayWords(day: string | null): string {
+  if (!day) return "";
+  return new Intl.DateTimeFormat("en", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T00:00:00.000Z`));
+}
+
+/** Server field codes never reach the screen as they are. */
+function errorWords(fields: Record<string, string>): Record<string, string> {
+  const words: Record<string, string> = {};
+  for (const [field, code] of Object.entries(fields)) {
+    if (field === "words" || field === "note") {
+      words[field] = code;
+      continue;
+    }
+    if (field === "placeId") {
+      words[field] = code === "not_allowed" ? "This task can't have a place yet." : "Pick a place.";
+      continue;
+    }
+    if (field === "withWhom") {
+      words[field] = code === "too_long" ? "Use 60 characters or fewer." : "Write who has it.";
+    }
+  }
+  return words;
+}
+
 function SiblingLinks({
   title,
   items,
@@ -44,7 +72,7 @@ function SiblingLinks({
 }) {
   return (
     <aside className="task-siblings" aria-label={`${title} tasks`}>
-      <h1>{title}</h1>
+      <h2>{title}</h2>
       <ul>
         {items.map((item) => (
           <li key={item.id}>
@@ -125,7 +153,7 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
     }
     setStatus("not-saved");
     if (answer.code === "invalid" && answer.fields) {
-      setFieldErrors(answer.fields);
+      setFieldErrors(errorWords(answer.fields));
     } else if (answer.code === "place_not_found") {
       setFieldErrors({ placeId: "That place is no longer there." });
     } else {
@@ -151,12 +179,8 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
       setFieldErrors({ placeId: "That place is no longer there." });
       return;
     }
-    if (answer.code === "with_whom") {
-      setFieldErrors({ withWhom: "Write who has it." });
-      return;
-    }
     if (answer.code === "invalid" && answer.fields) {
-      setFieldErrors(answer.fields);
+      setFieldErrors(errorWords(answer.fields));
       return;
     }
     setProblem("Couldn't save. Try again.");
@@ -175,6 +199,14 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
       setNotice(
         answer.data.placeReplaced ? "Its place was gone, so it is in Anywhere." : "Restored",
       );
+      return;
+    }
+    if (answer.code === "not_found") {
+      setProblem("It's gone. Trash keeps things for 30 days.");
+      return;
+    }
+    if (answer.code === "changed") {
+      setProblem("That task changed elsewhere.");
       return;
     }
     setProblem("Couldn't restore it. Try again.");
@@ -210,7 +242,7 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
       <div className="task-fields">
         <div className="field">
           <label className="field-label" htmlFor="task-words">
-            First step
+            {task.state === "with_others" ? "What you're waiting for" : "First step"}
           </label>
           <input
             id="task-words"
@@ -252,12 +284,21 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
           ) : null}
         </div>
 
-        <PlaceButtons
-          places={places.data ?? []}
-          value={placeId}
-          onChange={setPlaceId}
-          error={fieldErrors["placeId"]}
-        />
+        {task.state === "unsorted" || task.state === "with_others" ? null : (
+          <PlaceButtons
+            places={places.data ?? []}
+            value={placeId}
+            onChange={setPlaceId}
+            name="task-place"
+            error={fieldErrors["placeId"]}
+          />
+        )}
+        {task.state === "with_others" && task.withWhom ? (
+          <p className="task-with-whom">
+            With {task.withWhom}
+            {task.handedOverOn ? ` since ${plainDayWords(task.handedOverOn)}` : ""}
+          </p>
+        ) : null}
         {fieldErrors["withWhom"] ? (
           <p className="field-error" role="alert">
             {fieldErrors["withWhom"]}

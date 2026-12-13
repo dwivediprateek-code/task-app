@@ -74,6 +74,10 @@ test("AC-003.8 changing the state, including handing it over", async ({ page }) 
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByLabel("Name").fill("Sam");
   await page.getByRole("button", { name: "Hand it over" }).click();
+  // AC-003.8: the task screen shows who has it, and no place it cannot have.
+  await expect(page.getByText("With Sam", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("What you're waiting for")).toHaveValue("Move my state");
+  await expect(page.getByRole("radio", { name: "Anywhere" })).toHaveCount(0);
   await page.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("heading", { name: "With others" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Move my state" })).toBeVisible();
@@ -85,4 +89,24 @@ test("AC-003.8 a missing task says not found", async ({ page }) => {
   await page.goto(`/tasks/${uuidv7()}`);
   await expect(page.getByRole("heading", { name: "Task not found" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to Ready" })).toBeVisible();
+});
+
+test("AC-003.8 a refused field says so in words, not a code", async ({ page, use }) => {
+  await signUpByHand(page);
+  const { id } = await laterTask(page, "Words not codes");
+  await page.goto(`/tasks/${id}`);
+  await page.route("**/api/tasks/*", (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({
+          status: 422,
+          contentType: "application/json",
+          body: JSON.stringify({ code: "invalid", fields: { placeId: "not_allowed" } }),
+        })
+      : route.fallback(),
+  );
+  await page.getByLabel("First step").fill("Words not codes, changed");
+  await use(page.getByRole("button", { name: "Save changes" }));
+  await expect(page.getByText("This task can't have a place yet.")).toBeVisible();
+  await expect(page.getByText("not_allowed")).toHaveCount(0);
+  await page.unroute("**/api/tasks/*");
 });

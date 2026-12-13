@@ -37,7 +37,7 @@ export function PlacePicker({
       }}
     >
       <h2 id="place-picker-title">{title}</h2>
-      <PlaceButtons places={places} value={null} onChange={onChoose} />
+      <PlaceButtons places={places} value={null} onChange={onChoose} name="place-picker" />
       <div className="place-picker-row">
         <Button type="button" variant="quiet" onClick={onCancel}>
           Cancel
