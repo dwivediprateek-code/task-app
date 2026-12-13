@@ -1,0 +1,23 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Every test runs on all four. The first two are the devices the spec names, the others are N-006.
+export default defineConfig({
+  testDir: "tests/browser",
+  fullyParallel: true,
+  forbidOnly: true,
+  retries: 0,
+  reporter: [["list"]],
+  use: { baseURL: "http://127.0.0.1:4330", trace: "retain-on-failure" },
+  projects: [
+    { name: "phone", use: { ...devices["iPhone 15"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "phone-android", use: { ...devices["Pixel 7"] } },
+    { name: "desktop-firefox", use: { ...devices["Desktop Firefox"] } },
+  ],
+  webServer: {
+    command: "vite build --logLevel warn && node --import tsx tests/browser/server.ts",
+    url: "http://127.0.0.1:4330/api/health",
+    reuseExistingServer: false,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 5000 },
+  },
+});

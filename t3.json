@@ -9,6 +9,18 @@
       "async": false
     },
     {
+      "name": "Dev",
+      "command": "bash scripts/dev.sh",
+      "icon": "play",
+      "previewUrl": "http://127.0.0.1:4310",
+      "stopOnSettle": true
+    },
+    {
+      "name": "Test",
+      "command": "npx vitest run && npx playwright test",
+      "icon": "test"
+    },
+    {
       "name": "Check",
       "command": "bash scripts/check.sh",
       "icon": "lint"

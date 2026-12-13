@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Conventional Commits, a "Spec: NNN" trailer on feature branches, and no ruled-out words.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+fail() { echo "commit-msg: FAIL: $*" >&2; exit 1; }
+
+subject="$(grep -vE '^(#|$)' "$1" | head -n 1 || true)"
+node_modules/.bin/tsx scripts/check-words.ts --text "$1" >/dev/null || fail "the message uses a ruled-out word (D-024)"
+[[ "$subject" =~ ^(Merge|Revert)\  ]] && exit 0
+
+types='feat|fix|docs|chore|refactor|test|perf|build|ci|style|revert'
+[[ "$subject" =~ ^($types)(\([a-z0-9-]+\))?!?:\ .+ ]] \
+  || fail "start with a type, such as 'feat: add places'. Allowed: ${types//|/, }"
+
+branch="$(git symbolic-ref --quiet --short HEAD || true)"
+if [[ "$branch" =~ ^feat/([0-9]{3})- ]]; then
+  number="${BASH_REMATCH[1]}"
+  git interpret-trailers --parse "$1" | grep -qx "Spec: $number" \
+    || fail "end the message with 'Spec: $number' on its own line"
+fi

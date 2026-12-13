@@ -1,8 +1,8 @@
 # 0003 PostgreSQL enforces the privacy rule
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
-- **Decided by:** Recommended by the agent, waiting for the owner
+- **Decided by:** Owner accepted the recommendation (D-050)
 - **Reversibility:** Costly
 
 ## Context

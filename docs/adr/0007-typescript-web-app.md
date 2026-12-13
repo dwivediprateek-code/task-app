@@ -1,8 +1,8 @@
 # 0007 One TypeScript web app and one server
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
-- **Decided by:** Recommended by the agent, waiting for the owner. Web instead of native is D-010
+- **Decided by:** Owner accepted the recommendation (D-050). Web instead of native is D-010
 - **Reversibility:** Costly
 
 ## Context

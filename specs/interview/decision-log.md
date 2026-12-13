@@ -481,3 +481,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** A plain list in the repository would itself be the hint.
 - **Date:** 2026-12-13
 - **Affects:** tooling
+
+## D-050 · Architecture · Costly
+
+- **Question:** Is the foundation plan approved?
+- **Answer:** Yes, all of part A: D-043 to D-049 and ADRs 0003, 0005, 0006 and 0007. Also a private GitHub repository, a database container, a new private preview link, and real use starting at feature 008 without custom places or offline catching.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" to the whole list.
+- **Date:** 2026-12-13
+- **Affects:** every feature
