@@ -91,6 +91,11 @@
   border-radius: 6px;
 }
 
+.task-note-links .field-label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
 .task-with-whom {
   margin: 0;
   font-weight: 700;

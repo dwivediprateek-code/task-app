@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { noteRuns } from "../../../shared/note-links.ts";
 import { taskChanges } from "../../data/changes.ts";
 import type { TaskDetail, TaskState } from "../../data/tasks.ts";
 import { usePlaces } from "../../data/use-places.ts";
@@ -277,8 +278,9 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
               Shorten the note.
             </p>
           ) : null}
-          {note.trim() ? (
+          {noteRuns(note).some((run) => run.kind === "link") ? (
             <div className="task-note-links">
+              <span className="field-label">The note, with its links</span>
               <NoteText note={note} />
             </div>
           ) : null}
