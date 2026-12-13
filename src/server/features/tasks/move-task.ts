@@ -8,14 +8,14 @@ import type { ProductTables, TaskState } from "../../db/tables.ts";
 import { hasPlace } from "../places/index.ts";
 import { lockTask, recordChange } from "./change.ts";
 
-export type QuickMove = "later" | "done" | "trashed";
+export type MoveTarget = "ready" | "with_others" | "later" | "done" | "trashed";
 
 export type MovedTask = {
   id: string;
   state: TaskState;
   words: string;
   placeId: string | null;
-  readySince: null;
+  readySince: Date | null;
   withWhom: string | null;
   handedOverOn: string | null;
   doneAt: Date | null;
@@ -23,7 +23,8 @@ export type MovedTask = {
 };
 
 export type MoveFields = {
-  words?: "too_long";
+  words?: "missing" | "too_long";
+  placeId?: "missing";
   withWhom?: "missing" | "too_long";
   note?: "too_long";
 };
@@ -35,11 +36,12 @@ export type MoveResult =
   | { ok: false; code: "wrong_state" }
   | { ok: false; code: "invalid"; fields: MoveFields };
 
-function viewOf(task: {
+export function movedTaskOf(task: {
   id: string;
   state: TaskState;
   words: string;
   place_id: string | null;
+  ready_since: Date | null;
   with_whom: string | null;
   handed_over_on: string | null;
   done_at: Date | null;
@@ -50,7 +52,7 @@ function viewOf(task: {
     state: task.state,
     words: task.words,
     placeId: task.place_id,
-    readySince: null,
+    readySince: task.ready_since,
     withWhom: task.with_whom,
     handedOverOn: task.handed_over_on,
     doneAt: task.done_at,
@@ -59,8 +61,8 @@ function viewOf(task: {
 }
 
 /**
- * AC-003.2 and AC-003.3: Keep for later, Already done and Delete from a card. The original words
- * and note are copied first, so one Undo covers all four card actions.
+ * AC-003.1 to AC-003.7: every state change from a card, a list or the task screen. A move from
+ * Unsorted is a card action, so it copies the original words and note for one Undo.
  */
 export async function moveTask(
   withAccount: Database["withAccount"],
@@ -76,7 +78,7 @@ export async function moveTask(
   }: {
     id: string;
     changeId: string;
-    to: QuickMove;
+    to: MoveTarget;
     words?: string;
     placeId?: string;
     withWhom?: string;
@@ -87,7 +89,9 @@ export async function moveTask(
   const fields: MoveFields = {};
   const line = words === undefined ? null : oneLine(words);
   if (line !== null && countCharacters(line) > wordsLimit) fields.words = "too_long";
-  const name = to === "done" && withWhom !== undefined ? withWhomName(withWhom) : null;
+  const needsName = to === "with_others" || to === "done";
+  const name = needsName && withWhom !== undefined ? withWhomName(withWhom) : null;
+  if (to === "with_others" && name === null) fields.withWhom = "missing";
   if (name !== null) {
     const problem = checkWithWhom(withWhom ?? "");
     if (problem) fields.withWhom = problem;
@@ -97,63 +101,63 @@ export async function moveTask(
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
     const task = await lockTask(product, id);
     if (!task) return { ok: false, code: "not_found" };
-    if (task.last_change_id === changeId) return { ok: true, task: viewOf(task) };
-    if (task.state !== "unsorted") return { ok: false, code: "wrong_state" };
-
-    const chosenPlace = name === null && placeId ? placeId : null;
-    if (chosenPlace && !(await hasPlace(product, chosenPlace))) {
-      return { ok: false, code: "place_not_found" };
+    if (task.last_change_id === changeId) return { ok: true, task: movedTaskOf(task) };
+    if (task.state === "trashed" || task.state === to) {
+      return { ok: false, code: "wrong_state" };
     }
 
-    const savedWords = line === null || line === "" ? task.words : line;
-    const kept = keepOriginal({ original: task.words, words: savedWords, note: task.note });
-    if (!kept.ok) return { ok: false, code: "invalid", fields: { note: "too_long" } };
+    const fromCard = task.state === "unsorted";
+    const chosenPlace = to === "with_others" || name !== null ? null : (placeId ?? task.place_id);
+    if (to === "ready" && !chosenPlace)
+      return { ok: false, code: "invalid", fields: { placeId: "missing" } };
+    if (chosenPlace && chosenPlace !== task.place_id && !(await hasPlace(product, chosenPlace))) {
+      return { ok: false, code: "place_not_found" };
+    }
 
     if (to === "trashed") {
       await product
         .updateTable("tasks")
         .set({
           state: "trashed",
-          state_before_trash: "unsorted",
+          state_before_trash: task.state,
           trashed_at: now,
-          words_before_sort: task.words,
-          note_before_sort: task.note,
+          words_before_sort: fromCard ? task.words : null,
+          note_before_sort: fromCard ? task.note : null,
           ...recordChange(changeId, now),
         })
         .where("id", "=", id)
         .execute();
       return {
         ok: true,
-        task: {
-          id,
-          state: "trashed",
-          words: task.words,
-          placeId: null,
-          readySince: null,
-          withWhom: null,
-          handedOverOn: null,
-          doneAt: null,
-          trashedAt: now,
-        },
+        task: { ...movedTaskOf(task), state: "trashed", trashedAt: now },
       };
     }
 
-    const done = to === "done";
+    const savedWords = line === null || line === "" ? task.words : line;
+    const note = fromCard
+      ? keepOriginal({ original: task.words, words: savedWords, note: task.note })
+      : { ok: true as const, note: task.note };
+    if (!note.ok) return { ok: false, code: "invalid", fields: { note: "too_long" } };
+
+    const keepName = to === "done" && name === null ? task.with_whom : name;
+    const keepDay = to === "done" && name === null ? task.handed_over_on : name ? today : null;
+    const readySince = to === "ready" ? (task.ready_since ?? now) : null;
+
     await product
       .updateTable("tasks")
       .set({
         state: to,
         words: savedWords,
-        note: kept.note,
-        place_id: chosenPlace,
-        ready_since: null,
-        done_at: done ? now : null,
-        with_whom: done ? name : null,
-        handed_over_on: done && name !== null ? today : null,
-        trashed_at: null,
+        note: note.note,
+        place_id: to === "with_others" ? null : chosenPlace,
+        ready_since: readySince,
+        done_at: to === "done" ? now : null,
+        with_whom: to === "with_others" || to === "done" ? keepName : null,
+        handed_over_on: to === "with_others" || to === "done" ? keepDay : null,
         state_before_trash: null,
-        words_before_sort: task.words,
-        note_before_sort: task.note,
+        trashed_at: null,
+        words_before_sort: fromCard ? task.words : null,
+        note_before_sort: fromCard ? task.note : null,
         ...recordChange(changeId, now),
       })
       .where("id", "=", id)
@@ -165,11 +169,11 @@ export async function moveTask(
         id,
         state: to,
         words: savedWords,
-        placeId: chosenPlace,
-        readySince: null,
-        withWhom: done ? name : null,
-        handedOverOn: done && name !== null ? today : null,
-        doneAt: done ? now : null,
+        placeId: to === "with_others" ? null : chosenPlace,
+        readySince,
+        withWhom: to === "with_others" || to === "done" ? keepName : null,
+        handedOverOn: to === "with_others" || to === "done" ? keepDay : null,
+        doneAt: to === "done" ? now : null,
         trashedAt: null,
       },
     };

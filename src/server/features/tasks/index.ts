@@ -20,9 +20,12 @@ export {
   type MovedTask,
   type MoveFields,
   type MoveResult,
+  type MoveTarget,
+  movedTaskOf,
   moveTask,
-  type QuickMove,
 } from "./move-task.ts";
+export { purgeTrash } from "./purge-trash.ts";
+export { type RestoreResult, restoreTask } from "./restore-task.ts";
 export {
   type SortedReady,
   type SortedWithOthers,

@@ -7,6 +7,8 @@ export type ListState = "with_others" | "later" | "done" | "trashed";
 
 export type ListItem = {
   id: string;
+  /** The change that last touched it, so restore can tell if another device got there first. */
+  lastChangeId: string | null;
   words: string;
   placeId: string | null;
   withWhom: string | null;
@@ -50,6 +52,7 @@ function keptByDate(rows: TaskRow[], state: ListState, now: Date, timeZone: stri
 function itemOf(row: TaskRow, state: ListState, now: Date): ListItem {
   return {
     id: row.id,
+    lastChangeId: row.last_change_id,
     words: row.words,
     placeId: row.place_id,
     withWhom: row.with_whom,

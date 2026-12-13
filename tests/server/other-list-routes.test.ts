@@ -325,11 +325,11 @@ describe("AC-003.2 and AC-003.3 the quick actions and their undo", () => {
     expect(response.json()).toEqual({ code: "changed" });
   });
 
-  test("a move from another state is refused", async () => {
+  test("a move to the same state is refused", async () => {
     const browser = await newAccount("move-wrong@example.com");
     const id = await catchHere(browser, { words: "Later already" });
     await moveHere(browser, id, { to: "later" });
-    const again = await moveHere(browser, id, { to: "done" });
+    const again = await moveHere(browser, id, { to: "later" });
     expect(again.statusCode).toBe(409);
     expect(again.json()).toEqual({ code: "wrong_state" });
   });

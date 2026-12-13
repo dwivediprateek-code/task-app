@@ -87,7 +87,7 @@ All are guarded. An unknown, malformed or another account's task is 404 `not_fou
 | `GET /api/tasks/counts` | | 200 `{ unsorted, withOthers, later, done, trashed }` |
 | `GET /api/tasks/:id` | | 200 task details |
 | `POST /api/tasks/:id/move` | changeId, to, words?, placeId?, withWhom? | 200 task. 404 `place_not_found`. 409 `wrong_state`. 422 fields |
-| `POST /api/tasks/:id/restore` | changeId | 200 task with `placeReplaced`. 404 `not_found` after 30 days, or `place_not_found` if Anywhere is missing |
+| `POST /api/tasks/:id/restore` | changeId, undoes | 200 task with `placeReplaced`. 404 `not_found` after 30 days, or `place_not_found` if Anywhere is missing. 409 `changed` if another change arrived since the trash |
 | `POST /api/tasks/:id/undo-card` | changeId, undoes | 200 loose end. 409 `changed` |
 | `PATCH /api/tasks/:id` | changeId, words?, note?, placeId? | 200 task details. 422 fields. 404 `place_not_found` |
 | `POST /api/tasks/:id/sort` (extended) | changeId, words, placeId?, withWhom? | 200 ready or With others task |
@@ -95,7 +95,7 @@ All are guarded. An unknown, malformed or another account's task is 404 `not_fou
 - `sort` now accepts exactly one of `placeId` or `withWhom`. A name files it With others and ignores a place; a place files it Ready.
 - `undo-card` replaces `undo-sort`; the 002 screen and tests move to it. It restores any card action from `ready`, `later`, `done` or `trashed` when the before-sort copy exists and `last_change_id` is the action.
 - `PATCH` sends only the fields someone changed. It locks, applies those fields, sets a new `last_change_id`, clears the before-sort copy, and returns the task. A repeat with the same change ID changes nothing. Different fields from two devices both survive; the last save wins for the same field.
-- List items are `{ id, words, placeId, withWhom, handedOverOn, doneAt, trashedAt, daysLeft }`, with nulls where they don't apply.
+- List items are `{ id, lastChangeId, words, placeId, withWhom, handedOverOn, doneAt, trashedAt, daysLeft }`, with nulls where they don't apply. Restore sends the `lastChangeId` it saw as `undoes`, so another device's change is refused.
 - Task details add `state` and the same fields to the 002 shape.
 
 ## Lists and times

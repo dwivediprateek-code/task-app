@@ -15,6 +15,7 @@ import {
   listState,
   listUnsorted,
   moveTask,
+  restoreTask,
   sortTask,
   undoCard,
   undoFinish,
@@ -38,7 +39,7 @@ const sortBody = z.object({
 
 const moveBody = z.object({
   changeId: z.string(),
-  to: z.enum(["later", "done", "trashed"]),
+  to: z.enum(["ready", "with_others", "later", "done", "trashed"]),
   words: z.string().optional(),
   placeId: z.string().optional(),
   withWhom: z.string().optional(),
@@ -193,6 +194,36 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
     return result.task;
+  });
+
+  // AC-003.7: putting a trashed task back where it was.
+  server.post("/api/tasks/:id/restore", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+
+    const id = (request.params as { id?: string }).id ?? "";
+    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+
+    const body = undoBody.safeParse(request.body);
+    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+    const fields: Record<string, string> = {};
+    if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
+    if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
+    if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
+
+    const result = await restoreTask(
+      deps.database.withAccount,
+      accountId,
+      { id, changeId: body.data.changeId, undoes: body.data.undoes },
+      deps.now(),
+    );
+    if (!result.ok) {
+      if (result.code === "not_found" || result.code === "place_not_found") {
+        return reply.code(404).send({ code: result.code });
+      }
+      return reply.code(409).send({ code: "changed" });
+    }
+    return result;
   });
 
   // AC-002.9: ticking, and undoing it while the task is still on screen.

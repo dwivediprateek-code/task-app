@@ -7,5 +7,8 @@ export default defineConfig({
     env: { TZ: "Pacific/Kiritimati" },
     testTimeout: 20_000,
     hookTimeout: 30_000,
+    // Each server test file opens its own PostgreSQL databases and pools. Running one file at a
+    // time keeps the shared preview database under its connection limit.
+    fileParallelism: false,
   },
 });
