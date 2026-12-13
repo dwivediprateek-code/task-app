@@ -8,6 +8,13 @@ export { isChangeId, lockTask, recordChange } from "./change.ts";
 export { type FinishResult, finishTask } from "./finish-task.ts";
 export { getTask, type ThoughtDetail } from "./get-task.ts";
 export { listReady, type ReadyTask } from "./list-ready.ts";
+export {
+  type Counts,
+  countStates,
+  type ListItem,
+  type ListState,
+  listState,
+} from "./list-state.ts";
 export { listUnsorted } from "./list-unsorted.ts";
 export {
   type MovedTask,

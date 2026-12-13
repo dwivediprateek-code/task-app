@@ -6,11 +6,13 @@ import type { Database } from "../db/open-database.ts";
 import { accountTimeZone } from "../features/accounts/index.ts";
 import {
   catchThought,
+  countStates,
   finishTask,
   getTask,
   isChangeId,
   isTaskId,
   listReady,
+  listState,
   listUnsorted,
   moveTask,
   sortTask,
@@ -64,7 +66,20 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     const state = (request.query as Record<string, unknown> | undefined)?.["state"];
     if (state === "unsorted") return listUnsorted(deps.database.withAccount, accountId);
     if (state === "ready") return listReady(deps.database.withAccount, accountId);
+    if (state === "with_others" || state === "later" || state === "done" || state === "trashed") {
+      const now = deps.now();
+      const timeZone = await accountTimeZone(deps.database.accounts, accountId);
+      return listState(deps.database.withAccount, accountId, state, now, timeZone);
+    }
     return reply.code(422).send({ code: "invalid", fields: {} });
+  });
+
+  server.get("/api/tasks/counts", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+    const now = deps.now();
+    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
+    return countStates(deps.database.withAccount, accountId, now, timeZone);
   });
 
   server.get("/api/tasks/:id", { preHandler: guard }, async (request, reply) => {
