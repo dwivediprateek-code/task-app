@@ -3,7 +3,7 @@
 | # | Risk | Chance | Harm | What we do | Look again |
 |---|---|---|---|---|---|
 | 1 | **The disk fails and every task is lost** | Low | Severe | Accepted by the owner (D-042). The copy made before each database change is on the same disk, so it doesn't help here | Before anyone else's data, or any time |
-| 2 | **Real use starts too late for the success measure** | Medium | High | Ordered so the weekly reset comes before extras. See the dates in the [roadmap](roadmap.md) | After feature 003 |
+| 2 | **Real use starts too late for the success measure** | Medium | High | Ordered so the weekly reset comes before extras. See the dates in the [roadmap](roadmap.md). After 003 on 13 December, 004 to 008 still fit before 16 January | After feature 005 |
 | 3 | One account sees another's tasks | Low | Severe | Enforced in the database and the code, and tested on every route | Every feature |
 | 4 | We write our own sign-in and get it wrong | Low | High | Small, uses only standard parts, and gets an independent review (ADR 0005) | Feature 007 (001 was reviewed) |
 | 5 | The app upsets your other apps on this computer | Low | High | Own ports, containers, cookies and link, and no settings that act on the whole computer name | Feature 008 (001 was checked) |
