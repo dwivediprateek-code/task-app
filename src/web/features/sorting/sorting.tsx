@@ -242,7 +242,12 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
                 onFocus={(event) => {
                   const field = event.currentTarget;
                   if (field.value === card.original) {
-                    requestAnimationFrame(() => field.setSelectionRange(0, field.value.length));
+                    // AC-002.1: select all, unless typing has already begun this frame.
+                    requestAnimationFrame(() => {
+                      if (field.value === card.original) {
+                        field.setSelectionRange(0, field.value.length);
+                      }
+                    });
                   }
                 }}
                 aria-invalid={snapshot.fields.words ? true : undefined}

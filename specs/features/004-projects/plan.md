@@ -42,7 +42,7 @@ Both made a browser test fail once on 2026-12-13, and both were then reproduced 
 
 Each task is one small commit that leaves the check green. Write the test first.
 
-- [ ] 1. **The lost letter** (AC-002.1). `features/sorting/sorting.tsx`. Browser test: focus the box and change its value in one `evaluate`, wait 100 ms, type on, and nothing is lost.
+- [x] 1. **The lost letter** (AC-002.1). `features/sorting/sorting.tsx`. Browser test: focus the box and change its value in one `evaluate`, wait 100 ms, type on, and nothing is lost.
 - [ ] 2. **The focus that jumps back** (AC-003.8). `ui/use-focus-once.ts`, `ready.tsx`, `list-screen.tsx`, `unsorted.tsx`. Browser test: close a task, focus "Make ready", add a task from elsewhere, refresh, and focus stays.
 - [ ] 3. **The table and columns** (AC-004.13). `migrations/0005_projects.sql` exactly as in the design, `db/tables.ts`. Tests in `account-separation.test.ts` and `database-rules.test.ts`: every constraint, another account's project, and a deleted project only clears the link.
 - [ ] 4. **Shared rules** (AC-004.1, AC-004.5). `src/shared/projects.ts` with rule tests: stuck for each mix of counts and states, order, the one line, limits by code point, the suggested name.

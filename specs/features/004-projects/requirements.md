@@ -1,6 +1,6 @@
 # 004 Projects
 
-Status: Approved
+Status: Implementing
 Implements: R-005 (project), R-006 (project on a task, what's next, stuck project when nothing is ready), R-007, R-008 (projects in Later, Done and Trash), R-011 (G then P), R-002, N-002
 Devices: phone, desktop
 
