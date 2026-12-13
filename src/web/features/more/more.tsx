@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useCounts } from "../../data/use-counts.ts";
 import { Button } from "../../ui/button.tsx";
 import "./more.css";
@@ -13,6 +13,8 @@ const lists = [
 /** AC-003.9: one page for the four other lists, with counts that match them. */
 export function More({ accountId }: { accountId: string }) {
   const counts = useCounts(accountId);
+  const [params] = useSearchParams();
+  const cameFrom = params.get("from");
 
   return (
     <section className="more">
@@ -36,7 +38,11 @@ export function More({ accountId }: { accountId: string }) {
       <ul className="more-list">
         {lists.map((list) => (
           <li key={list.to}>
-            <Link className="more-link" to={list.to}>
+            <Link
+              className="more-link"
+              to={list.to}
+              aria-current={cameFrom === list.to ? "page" : undefined}
+            >
               <span>{list.label}</span>
               <span className="more-count">{counts.data ? counts.data[list.key] : "—"}</span>
             </Link>

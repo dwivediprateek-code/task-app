@@ -48,3 +48,19 @@ test("AC-003.9 a failed count says so, keeps the links and offers Try again", as
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("link", { name: "With others 0" })).toBeVisible();
 });
+
+test("AC-003.9 the list you came from is marked, and Back returns there", async ({ page, use }) => {
+  await signUpByHand(page);
+  await page.goto("/with-others");
+  await use(page.getByRole("link", { name: "More" }));
+  await expect(page.getByRole("link", { name: /^With others/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("link", { name: /^Later/ })).not.toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "With others" })).toBeVisible();
+});
