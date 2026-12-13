@@ -459,3 +459,174 @@ test("AC-004.12 a failed finish keeps the question and Try again finishes once",
   expect(after.state).toBe("finished");
   expect(after.tasks.map((task) => task.state)).toEqual(["done"]);
 });
+
+test("AC-004.9 a project in Later is marked Project, and Make active brings its tasks back", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveProjectByRequest(page, project.id, "active", "later");
+
+  await page.goto("/later");
+  const row = page.locator(`[data-list-task="${project.id}"]`);
+  await expect(row.getByText("Project")).toBeVisible();
+  await use(row.getByRole("button", { name: "Make active" }));
+
+  await expect(row).toHaveCount(0);
+  expect((await getProjectByRequest(page, project.id)).state).toBe("active");
+  await page.goto("/ready");
+  await expect(page.getByText("Order the panels")).toBeVisible();
+});
+
+test("AC-004.8 a finished project is in Done, marked Project, and Reopen makes it active", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveByRequest(page, task.id, "done");
+  await moveProjectByRequest(page, project.id, "active", "finished");
+
+  await page.goto("/done");
+  const row = page.locator(`[data-list-task="${project.id}"]`);
+  await expect(row.getByText("Project")).toBeVisible();
+  await use(row.getByRole("button", { name: "Reopen" }));
+
+  expect((await getProjectByRequest(page, project.id)).state).toBe("active");
+  expect((await getProjectByRequest(page, project.id)).tasks[0]?.state).toBe("done");
+});
+
+test("AC-004.10 a deleted project and its tasks are in Trash, marked, and Restore brings both back", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveProjectByRequest(page, project.id, "active", "trashed", "delete");
+
+  await page.goto("/trash");
+  const projectRow = page.locator(`[data-list-task="${project.id}"]`);
+  const taskRow = page.locator(`[data-list-task="${task.id}"]`);
+  await expect(projectRow.getByText("Project")).toBeVisible();
+  await expect(taskRow.getByText("Deleted with Garden fence")).toBeVisible();
+
+  await use(projectRow.getByRole("button", { name: "Restore" }));
+  await expect(page.getByText("Restored.")).toBeVisible();
+  expect((await getProjectByRequest(page, project.id)).state).toBe("active");
+  expect((await getProjectByRequest(page, project.id)).tasks.map((item) => item.id)).toEqual([
+    task.id,
+  ]);
+});
+
+test("AC-004.10 a task restored alone while its project is in Trash comes back without it and says so", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveProjectByRequest(page, project.id, "active", "trashed", "delete");
+
+  await page.goto("/trash");
+  const taskRow = page.locator(`[data-list-task="${task.id}"]`);
+  await use(taskRow.getByRole("button", { name: "Restore" }));
+
+  await expect(page.getByText("It left Garden fence, which is in Trash.")).toBeVisible();
+  const ready = await listByRequest(page, "ready");
+  expect(ready.find((item) => item.id === task.id)?.projectId).toBeNull();
+});
+
+test("AC-004.9 reopening a Done task whose project is finished brings it back without the project", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveByRequest(page, task.id, "done");
+  await moveProjectByRequest(page, project.id, "active", "finished");
+
+  await page.goto("/done");
+  const taskRow = page.locator(`[data-list-task="${task.id}"]`);
+  await use(taskRow.getByRole("button", { name: "Reopen" }));
+
+  await expect(page.getByText("It left Garden fence, which is finished.")).toBeVisible();
+  const ready = await listByRequest(page, "ready");
+  expect(ready.find((item) => item.id === task.id)?.projectId).toBeNull();
+});
+
+test("AC-004.8 a hidden task says which Later project hides it", async ({ page, use }) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveByRequest(page, task.id, "done");
+  await moveProjectByRequest(page, project.id, "active", "later");
+
+  await page.goto("/done");
+  const taskRow = page.locator(`[data-list-task="${task.id}"]`);
+  await use(taskRow.getByRole("button", { name: "Reopen" }));
+
+  await expect(
+    page.getByText(
+      "It's in Garden fence, which is in Later, so it's hidden until you make that active.",
+    ),
+  ).toBeVisible();
+  expect((await listByRequest(page, "ready")).find((item) => item.id === task.id)).toBeUndefined();
+  const after = await getProjectByRequest(page, project.id);
+  expect(after.tasks.find((item) => item.id === task.id)?.state).toBe("ready");
+});
+
+test("AC-004.10 deleting a Later project asks about its tasks, and Delete them too takes them", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveProjectByRequest(page, project.id, "active", "later");
+
+  await page.goto("/later");
+  const row = page.locator(`[data-list-task="${project.id}"]`);
+  await use(row.getByRole("button", { name: "Delete" }));
+  const dialog = page.getByRole("dialog", { name: "Delete this project?" });
+  await expect(dialog.getByText("It has 1 task, and it isn't done.")).toBeVisible();
+  await use(dialog.getByRole("button", { name: "Delete them too" }));
+
+  await expect(row).toHaveCount(0);
+  expect((await getProjectByRequest(page, project.id)).state).toBe("trashed");
+  const trash = await listByRequest(page, "trashed");
+  expect(trash.find((item) => item.id === task.id)?.trashedWithProject).toBe(true);
+});
+
+test("AC-004.8 and AC-004.10 the counts on More include projects", async ({ page }) => {
+  await signUpByHand(page);
+  const later = await createProjectByRequest(page, "Later project");
+  await moveProjectByRequest(page, later.id, "active", "later");
+  const finished = await createProjectByRequest(page, "Finished project");
+  await moveProjectByRequest(page, finished.id, "active", "finished");
+  const trashed = await createProjectByRequest(page, "Trashed project");
+  await moveProjectByRequest(page, trashed.id, "active", "trashed");
+
+  await page.goto("/more");
+  await expect(page.locator(".more-link").filter({ hasText: "Later" })).toContainText("1");
+  await expect(page.locator(".more-link").filter({ hasText: "Done" })).toContainText("1");
+  await expect(page.locator(".more-link").filter({ hasText: "Trash" })).toContainText("1");
+});

@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { checkProject } from "../../../shared/projects.ts";
+import { checkProject, deleteQuestion, finishQuestion } from "../../../shared/projects.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import type { ProjectState, ProjectTask } from "../../data/projects.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
@@ -24,19 +24,6 @@ function dayWords(day: string | null): string {
     month: "short",
     timeZone: "UTC",
   }).format(new Date(`${day}T00:00:00.000Z`));
-}
-
-/** AC-004.8: finishing asks about the tasks that would otherwise stay unfinished. */
-function finishQuestion(tasks: number): string {
-  return tasks === 1 ? "1 task is still open." : `${tasks} tasks are still open.`;
-}
-
-/** AC-004.10: a delete says how many tasks it would take, and how many of those are done. */
-function deleteQuestion(tasks: number, done: number): string {
-  if (tasks === 1)
-    return done === 1 ? "It has 1 task, and it's done." : "It has 1 task, and it isn't done.";
-  const doneWords = done === 0 ? "none are done" : done === 1 ? "1 is done" : `${done} are done`;
-  return `It has ${tasks} tasks, and ${doneWords}.`;
 }
 
 function TaskWords({ task, from }: { task: ProjectTask; from: string }) {

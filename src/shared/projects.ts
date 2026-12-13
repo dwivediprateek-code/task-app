@@ -86,3 +86,30 @@ export function checkProject({ name, doneWhen }: { name: string; doneWhen: strin
 export function suggestedName(words: string): string {
   return [...oneLine(words)].slice(0, projectNameLimit).join("");
 }
+
+export type ChoiceCounts = { tasks: number; done: number };
+
+/** AC-004.8: finishing asks about the tasks that would otherwise stay unfinished. */
+export function finishQuestion(tasks: number): string {
+  return tasks === 1 ? "1 task is still open." : `${tasks} tasks are still open.`;
+}
+
+/** AC-004.10: a delete says how many tasks it would take, and how many of those are done. */
+export function deleteQuestion(tasks: number, done: number): string {
+  if (tasks === 1)
+    return done === 1 ? "It has 1 task, and it's done." : "It has 1 task, and it isn't done.";
+  const doneWords = done === 0 ? "none are done" : done === 1 ? "1 is done" : `${done} are done`;
+  return `It has ${tasks} tasks, and ${doneWords}.`;
+}
+
+/** AC-004.9: a task in a Later project is hidden from its lists until it is active. */
+export function hiddenInLater(name: string): string {
+  return `It's in ${name}, which is in Later, so it's hidden until you make that active.`;
+}
+
+/** AC-004.8 and AC-004.10: a task that left a project says which one, and why. */
+export function leftProject(name: string, was: "done" | "trashed"): string {
+  return was === "done"
+    ? `It left ${name}, which is finished.`
+    : `It left ${name}, which is in Trash.`;
+}

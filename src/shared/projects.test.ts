@@ -2,8 +2,12 @@ import { describe, expect, test } from "vitest";
 import {
   checkProject,
   compareProjects,
+  deleteQuestion,
   doneWhenLimit,
+  finishQuestion,
+  hiddenInLater,
   isStuck,
+  leftProject,
   projectLine,
   projectNameLimit,
   suggestedName,
@@ -127,5 +131,31 @@ describe("suggestedName", () => {
 
   test("AC-004.4 line breaks become spaces", () => {
     expect(suggestedName("Call the\nplumber")).toBe("Call the plumber");
+  });
+});
+
+describe("questions and messages", () => {
+  test("AC-004.8 finishing counts the tasks still open", () => {
+    expect(finishQuestion(1)).toBe("1 task is still open.");
+    expect(finishQuestion(3)).toBe("3 tasks are still open.");
+  });
+
+  test("AC-004.10 a delete says how many tasks, and how many are done", () => {
+    expect(deleteQuestion(1, 0)).toBe("It has 1 task, and it isn't done.");
+    expect(deleteQuestion(1, 1)).toBe("It has 1 task, and it's done.");
+    expect(deleteQuestion(2, 0)).toBe("It has 2 tasks, and none are done.");
+    expect(deleteQuestion(2, 1)).toBe("It has 2 tasks, and 1 is done.");
+    expect(deleteQuestion(2, 2)).toBe("It has 2 tasks, and 2 are done.");
+  });
+
+  test("AC-004.9 a hidden task says which Later project hides it", () => {
+    expect(hiddenInLater("Garden fence")).toBe(
+      "It's in Garden fence, which is in Later, so it's hidden until you make that active.",
+    );
+  });
+
+  test("AC-004.8 and AC-004.10 a task that left says whether its project is finished or in Trash", () => {
+    expect(leftProject("Garden fence", "done")).toBe("It left Garden fence, which is finished.");
+    expect(leftProject("Garden fence", "trashed")).toBe("It left Garden fence, which is in Trash.");
   });
 });

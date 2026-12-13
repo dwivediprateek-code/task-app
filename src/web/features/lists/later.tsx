@@ -1,9 +1,52 @@
+import { deleteQuestion, hiddenInLater, leftProject } from "../../../shared/projects.ts";
 import { taskChanges } from "../../data/changes.ts";
+import { projectChanges } from "../../data/project-changes.ts";
 import type { ListItem } from "../../data/tasks.ts";
 import { type ListAction, ListScreen } from "./list-screen.tsx";
 
 export function Later({ accountId }: { accountId: string }) {
   function actionsFor(task: ListItem): ListAction[] {
+    if (task.kind === "project") {
+      return [
+        {
+          label: "Make active",
+          async run() {
+            const answer = await projectChanges.move({ id: task.id, from: "later", to: "active" });
+            return answer.ok
+              ? { ok: true, notice: "Made active." }
+              : { ok: false, code: answer.code };
+          },
+        },
+        {
+          label: "Delete",
+          ask: {
+            title: "Delete this project?",
+            question: (counts) => deleteQuestion(counts.tasks, counts.done),
+            answers: [
+              { value: "delete", label: "Delete them too" },
+              { value: "keep", label: "Keep them without a project" },
+            ],
+          },
+          async run(_task, _placeId, chosen) {
+            const answer = await projectChanges.move({
+              id: task.id,
+              from: "later",
+              to: "trashed",
+              ...(chosen === "delete" ? { tasks: "delete" as const } : {}),
+              ...(chosen === "keep" ? { tasks: "keep" as const } : {}),
+            });
+            if (!answer.ok) {
+              return {
+                ok: false,
+                code: answer.code,
+                ...("counts" in answer && answer.counts ? { counts: answer.counts } : {}),
+              };
+            }
+            return { ok: true };
+          },
+        },
+      ];
+    }
     return [
       {
         label: "Make ready",
@@ -11,7 +54,13 @@ export function Later({ accountId }: { accountId: string }) {
         async run(_task, placeId) {
           if (!placeId) return { ok: false, code: "place_not_found" };
           const answer = await taskChanges.move({ id: task.id, to: "ready", placeId });
-          return answer.ok ? { ok: true } : { ok: false, code: answer.code };
+          if (!answer.ok) return { ok: false, code: answer.code };
+          if (answer.data.hiddenIn)
+            return { ok: true, notice: hiddenInLater(answer.data.hiddenIn) };
+          if (answer.data.leftProject) {
+            return { ok: true, notice: leftProject(answer.data.leftProject, "done") };
+          }
+          return { ok: true };
         },
       },
       {
@@ -31,7 +80,9 @@ export function Later({ accountId }: { accountId: string }) {
       title="Later"
       empty="Nothing is kept for later."
       emptyLink={{ to: "/unsorted", label: "Go to Unsorted" }}
-      metaFor={(_task, placeName) => placeName ?? "No place yet"}
+      metaFor={(task, placeName) =>
+        task.kind === "project" ? "Project" : (placeName ?? "No place yet")
+      }
       actionsFor={actionsFor}
     />
   );
