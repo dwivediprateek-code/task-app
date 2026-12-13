@@ -23,7 +23,8 @@ One server program sends the screens and answers their requests. There are no ot
 | `src/shared` | Message shapes, and pure rules such as order, due words, stuck and reset weeks | Nothing else of ours |
 | `src/server/db` | Connections, roles, table types | `shared` |
 | `src/server/features/<area>` | One area each: accounts, tasks, places, projects, resets | `shared`, `server/db` |
-| `src/server/http` | Server start-up, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
+| `src/server/config.ts`, `main.ts` | Reads the settings, starts the server | Anything in `server` |
+| `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
 | `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
 | `src/web/ui` | Buttons, fields, colours | `shared` |
 | `src/web/data` | Requests to the server, unsent thoughts | `shared` |

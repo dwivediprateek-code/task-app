@@ -46,5 +46,6 @@ All are free. Most are MIT or Apache 2.0. idb is ISC, axe is MPL 2.0, the font i
 ## Rules
 
 - Exact versions only, with the lockfile committed.
+- `playwright-core` is pinned to the same version as Playwright, because axe otherwise brings a second one.
 - A new dependency needs the owner's yes, with its upkeep, licence and alternatives.
 - Kysely is still below version 1.0, so read its release notes before every upgrade.

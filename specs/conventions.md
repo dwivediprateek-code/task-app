@@ -83,6 +83,8 @@ log.info({ body: request.body }, "sorting");
 | Server tests | Every route on a real PostgreSQL, including a try from a second account |
 | Browser tests | Each acceptance criterion a person can see, run twice: phone with touch, desktop with keyboard and mouse |
 
+Browser tests import `test` from `tests/browser/app-test.ts`. Its `use(control)` taps on a phone and presses Enter on a desktop, and `expectAccessible()` checks contrast, labels and 44-pixel targets. Every test also fails on a page error or a request to another site.
+
 Name each test after its criterion, and use a fixed clock.
 
 ```ts

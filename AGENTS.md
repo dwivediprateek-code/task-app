@@ -74,6 +74,10 @@ These files appear as the workflow creates them. Read only what the task needs: 
 - `bash scripts/next-step.sh`: what the workflow needs next
 - `bash scripts/preview-link.sh on <port>`: a private link to a local server, for the owner's own devices. Use this script instead of calling `tailscale serve`, which can replace other apps' links
 - `bash scripts/setup-worktree.sh`: install dependencies and create `.env`
+- `bash scripts/dev.sh`: run the preview, with its database and link. See `docs/PREVIEW.md`
+- `bash scripts/project-checks.sh --fast`: the quick checks, as the commit hook runs them
+- `npx vitest run <file>` and `npx playwright test <file>`: one test file. Both need `bash scripts/db.sh up` first
+- `npm run format`: fix formatting
 
 ## Branches and commits
 

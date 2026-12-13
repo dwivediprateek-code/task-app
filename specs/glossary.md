@@ -28,4 +28,4 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 `Task` covers every state, so "loose end" never becomes its own type or table.
 Names ending in `On` are days. Names ending in `At` are moments.
 
-Some words are ruled out by D-024. Part B adds a check for them that stores only scrambled forms, so the list itself gives nothing away.
+Some words are ruled out by D-024. `scripts/check-words.ts` finds them. It stores only scrambled forms, so the list itself gives nothing away.
