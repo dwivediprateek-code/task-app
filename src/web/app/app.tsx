@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { messages } from "../../shared/messages.ts";
-import { useSession } from "../data/session.ts";
+import { forgetPageAccount, useSession } from "../data/session.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
 import { SignUp } from "../features/accounts/sign-up.tsx";
+import { Settings } from "../features/settings/settings.tsx";
 import { Unsorted } from "../features/tasks/unsorted.tsx";
 import { Button } from "../ui/button.tsx";
 import { AppLayout } from "./app-layout.tsx";
 import { OtherAccount } from "./other-account.tsx";
+import { queryClient } from "./query-client.ts";
 import { unsaved } from "./unsaved.ts";
 import "./app.css";
 
@@ -25,6 +27,16 @@ function AuthPage({ children }: { children: ReactNode }) {
 
 export function App() {
   const { state, tryAgain } = useSession();
+
+  /** Everything that belonged to the account goes, so Back can't show its thoughts again. */
+  function signedOut() {
+    unsaved.discard();
+    forgetPageAccount();
+    // Set the session first, so the screen changes at once; then the old account's lists go.
+    queryClient.setQueryData(["session"], null);
+    queryClient.removeQueries({ queryKey: ["tasks"] });
+    queryClient.removeQueries({ queryKey: ["thought"] });
+  }
 
   if (state.kind === "checking") {
     return (
@@ -48,22 +60,16 @@ export function App() {
   if (state.kind === "other-account") return <OtherAccount account={state.account} />;
 
   const signedIn = state.kind === "signed-in";
+  const signIn = (
+    <AuthPage>
+      <SignIn unsaved={unsaved} />
+    </AuthPage>
+  );
 
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/unsorted" replace />} />
-      <Route
-        path="/sign-in"
-        element={
-          signedIn ? (
-            <Navigate to="/unsorted" replace />
-          ) : (
-            <AuthPage>
-              <SignIn />
-            </AuthPage>
-          )
-        }
-      />
+      <Route path="/sign-in" element={signedIn ? <Navigate to="/unsorted" replace /> : signIn} />
       <Route
         path="/sign-up"
         element={
@@ -71,7 +77,7 @@ export function App() {
             <Navigate to="/unsorted" replace />
           ) : (
             <AuthPage>
-              <SignUp />
+              <SignUp unsaved={unsaved} />
             </AuthPage>
           )
         }
@@ -84,9 +90,19 @@ export function App() {
               <Unsorted accountId={state.account.id} unsaved={unsaved} />
             </AppLayout>
           ) : (
-            <AuthPage>
-              <SignIn />
-            </AuthPage>
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Settings account={state.account} unsaved={unsaved} onSignedOut={signedOut} />
+            </AppLayout>
+          ) : (
+            signIn
           )
         }
       />

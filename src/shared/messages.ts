@@ -11,6 +11,7 @@ export const messages = {
   notSaved: "Not saved",
   tryAgain: "Try again",
   unreachable: "Couldn't reach the server. Your details are still here.",
+  stillSignedIn: "You're still signed in. Couldn't reach the server.",
   checking: "Checking your sign-in",
   somethingWrong: "Something went wrong. Try again.",
   tooLongNote: (remove: number) =>

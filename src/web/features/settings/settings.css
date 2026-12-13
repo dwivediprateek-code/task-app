@@ -1,0 +1,56 @@
+.settings {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.settings h1 {
+  margin: 0.5rem 0 0.5rem;
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  letter-spacing: -0.02em;
+}
+
+.settings h2 {
+  margin: 0.5rem 0 0;
+  font-size: 1.1rem;
+}
+
+.settings p {
+  margin: 0;
+}
+
+.settings-email {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sign-out-asking {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 26rem;
+  margin: 0.5rem 0;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.settings-problem {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 2px solid #a3271c;
+  border-radius: 6px;
+}
+
+.settings-problem p {
+  color: #a3271c;
+  font-weight: 700;
+}

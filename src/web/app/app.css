@@ -11,6 +11,12 @@
   border-bottom: 2px solid var(--ink);
 }
 
+.app-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
 .app-menu a {
   display: inline-flex;
   align-items: center;
@@ -64,4 +70,10 @@
   .app-main {
     padding-inline: 2rem;
   }
+}
+
+.app-menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }

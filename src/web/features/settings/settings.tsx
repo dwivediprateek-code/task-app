@@ -1,0 +1,94 @@
+import { useState } from "react";
+import { messages } from "../../../shared/messages.ts";
+import type { Account } from "../../data/session.ts";
+import { signOutHere } from "../../data/session.ts";
+import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
+import { Button } from "../../ui/button.tsx";
+import "./settings.css";
+
+/**
+ * AC-001.2 and AC-001.11: signing out ends this browser's session on the server. With thoughts
+ * still waiting it asks first, and if the server can't be reached it says so and offers Try again.
+ */
+export function Settings({
+  account,
+  unsaved,
+  onSignedOut,
+}: {
+  account: Account;
+  unsaved: UnsavedThoughts;
+  onSignedOut: () => void;
+}) {
+  const queue = useUnsavedThoughts(unsaved);
+  const [asking, setAsking] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setProblem(null);
+    const answer = await signOutHere();
+    setSigningOut(false);
+    if (answer.ok) {
+      onSignedOut();
+      return;
+    }
+    setAsking(false);
+    setProblem(messages.stillSignedIn);
+  }
+
+  return (
+    <section className="settings">
+      <h1>Settings</h1>
+
+      <h2>Account</h2>
+      <p className="settings-email">{account.email}</p>
+
+      {asking ? (
+        <dialog className="sign-out-asking" open aria-labelledby="sign-out-question">
+          <h2 id="sign-out-question">Sign out?</h2>
+          <p>
+            {queue.waiting === 1
+              ? "1 thought is not saved and will be discarded."
+              : `${queue.waiting} thoughts are not saved and will be discarded.`}
+          </p>
+          <div className="settings-row">
+            <Button type="button" onClick={() => setAsking(false)}>
+              Stay signed in
+            </Button>
+            <Button
+              type="button"
+              variant="quiet"
+              disabled={signingOut}
+              onClick={() => void signOut()}
+            >
+              Sign out and discard
+            </Button>
+          </div>
+        </dialog>
+      ) : (
+        <Button
+          type="button"
+          variant="quiet"
+          disabled={signingOut}
+          onClick={() => {
+            if (queue.waiting > 0) setAsking(true);
+            else void signOut();
+          }}
+        >
+          Sign out
+        </Button>
+      )}
+
+      {problem ? (
+        <div className="settings-problem" role="alert">
+          <p>{problem}</p>
+          <Button type="button" onClick={() => void signOut()}>
+            {messages.tryAgain}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

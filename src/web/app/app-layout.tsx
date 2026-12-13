@@ -34,6 +34,9 @@ export function AppLayout({ account, children }: { account: Account; children: R
           <Link to="/unsorted" aria-current={at.pathname === "/unsorted" ? "page" : undefined}>
             Unsorted ({count})
           </Link>
+          <Link to="/settings" aria-current={at.pathname === "/settings" ? "page" : undefined}>
+            Settings
+          </Link>
         </nav>
         <UnsavedStrip unsaved={unsaved} />
       </header>

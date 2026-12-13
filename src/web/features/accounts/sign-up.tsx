@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { isAcceptablePassword, isWellFormedEmail } from "../../../shared/account-details.ts";
 import { messages } from "../../../shared/messages.ts";
 import { signUpHere, useSignedIn } from "../../data/session.ts";
+import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { Button } from "../../ui/button.tsx";
 import { TextField } from "../../ui/field.tsx";
 import { PasswordField } from "./password-field.tsx";
@@ -19,7 +20,7 @@ function timeZoneHere(): string {
 }
 
 /** AC-001.1: a new account, its five places and the first sign-in, all said in one go. */
-export function SignUp() {
+export function SignUp({ unsaved }: { unsaved: UnsavedThoughts }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [problems, setProblems] = useState<Problems>({});
@@ -44,6 +45,8 @@ export function SignUp() {
     setSending(false);
 
     if (answer.ok) {
+      // A new account never inherits thoughts waiting for another one (AC-001.11).
+      unsaved.resumeFor(answer.data.account.id);
       signedIn(answer.data.account);
       return;
     }
