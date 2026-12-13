@@ -9,11 +9,6 @@ export function normalizedEmail(email: string): string {
   return email.trim().normalize("NFKC");
 }
 
-/** ADR 0008: ordinary Unicode lower case, so "ß" and "ss" stay different. */
-export function emailKey(email: string): string {
-  return normalizedEmail(email).toLowerCase();
-}
-
 /** Checked on the NFKC text, because the conversion can create an @ or a space. */
 export function isWellFormedEmail(email: string): boolean {
   const text = normalizedEmail(email);
