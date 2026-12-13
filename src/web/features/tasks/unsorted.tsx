@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useNote } from "../../data/use-note.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
@@ -65,6 +66,12 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
   return (
     <section className="unsorted">
       <h1>Unsorted</h1>
+
+      {saved.length > 0 ? (
+        <Link className="unsorted-start" to="/sort">
+          Start sorting
+        </Link>
+      ) : null}
 
       {list.isPending && nothing ? <p role="status">Loading your thoughts…</p> : null}
 

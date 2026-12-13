@@ -66,3 +66,23 @@ export function undoFinish(id: string, changeId: string, undoes: string) {
     account: accountHeader(),
   });
 }
+
+export function sortTask(input: { id: string; changeId: string; words: string; placeId: string }) {
+  return request(`/api/tasks/${encodeURIComponent(input.id)}/sort`, readyItem, {
+    method: "POST",
+    body: { changeId: input.changeId, words: input.words, placeId: input.placeId },
+    account: accountHeader(),
+  });
+}
+
+export function undoSortTask(input: { id: string; changeId: string; undoes: string }) {
+  return request(
+    `/api/tasks/${encodeURIComponent(input.id)}/undo-sort`,
+    z.object({ id: z.string(), words: z.string() }),
+    {
+      method: "POST",
+      body: { changeId: input.changeId, undoes: input.undoes },
+      account: accountHeader(),
+    },
+  );
+}

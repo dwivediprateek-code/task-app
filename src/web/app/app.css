@@ -83,3 +83,16 @@
   width: 100%;
   max-width: none;
 }
+
+@media (max-width: 719px) {
+  /* AC-002.1: on a phone, sorting fills the screen without the menu or the catching box. */
+  .app-sorting .app-top {
+    display: none;
+  }
+
+  .app-sorting .app-main {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+  }
+}

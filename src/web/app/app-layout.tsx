@@ -1,6 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { Account } from "../data/session.ts";
+import { sorting } from "../data/sorting.ts";
+import { ticking } from "../data/ticking.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { useUnsorted } from "../data/use-unsorted.ts";
@@ -31,6 +33,8 @@ export function AppLayout({
   // Signed in to this page's own account again: send what was waiting (AC-001.12).
   useEffect(() => {
     unsaved.resumeFor(account.id);
+    sorting.resumeFor(account.id);
+    ticking.resumeFor(account.id);
   }, [account.id]);
 
   // A thought the list already holds came from this queue, so it isn't shown twice.
@@ -54,7 +58,7 @@ export function AppLayout({
   const count = saved + queue.waiting;
 
   return (
-    <div className="app">
+    <div className={`app${at.pathname === "/sort" ? " app-sorting" : ""}`}>
       <header className="app-top">
         <ThoughtBox unsaved={unsaved} />
         <nav className="app-menu" aria-label="Main">

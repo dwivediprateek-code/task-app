@@ -1,0 +1,225 @@
+.sorting {
+  display: grid;
+  gap: 1rem;
+}
+
+.sort-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sort-top h1 {
+  margin: 0.5rem 0;
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  letter-spacing: -0.02em;
+}
+
+.sort-card {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+
+.sort-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.sort-original {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sort-left {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.sort-note {
+  justify-self: start;
+}
+
+.sort-words {
+  width: 100%;
+  min-height: var(--touch);
+  padding: 0.6rem 0.65rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  /* At least 16 pixels, so iPhones don't zoom when it is focused. */
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.35;
+  resize: none;
+}
+
+.sort-words[aria-invalid="true"] {
+  border-color: #a3271c;
+}
+
+.sort-places {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sort-place-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.sort-place {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: var(--touch);
+  padding: 0 0.9rem;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sort-place[data-colour="blue"] {
+  background: var(--blue);
+}
+
+.sort-place[data-colour="green"] {
+  background: var(--green);
+}
+
+.sort-place[data-colour="yellow"] {
+  background: var(--yellow);
+}
+
+.sort-place[data-colour="coral"] {
+  background: var(--coral);
+}
+
+.sort-place[data-colour="lilac"] {
+  background: var(--lilac);
+}
+
+.sort-place[data-colour="pink"] {
+  background: var(--pink);
+}
+
+.sort-place[data-colour="aqua"] {
+  background: var(--aqua);
+}
+
+.sort-place[data-colour="sand"] {
+  background: var(--sand);
+}
+
+/* The real radio covers the whole coloured label, so it is 44 pixels and arrows work. */
+.sort-place input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The chosen one is marked by an outline and a tick, never colour alone. */
+.sort-place[data-chosen="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.sort-place-tick {
+  font-weight: 800;
+}
+
+.sort-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}
+
+.sort-problem {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid #a3271c;
+  border-radius: 6px;
+  color: #a3271c;
+  font-weight: 700;
+}
+
+.sort-problem p {
+  margin: 0;
+}
+
+.sort-ending {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+
+.sort-ending p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.sort-ending-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.sort-ready {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 0.5rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.sort-stale {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--yellow);
+  border-radius: 6px;
+  background: var(--yellow);
+  font-weight: 700;
+}
+
+@media (min-width: 720px) {
+  .sort-card {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    align-items: end;
+  }
+
+  .sort-body {
+    grid-column: 1;
+  }
+
+  .sort-actions {
+    grid-column: 2;
+  }
+}

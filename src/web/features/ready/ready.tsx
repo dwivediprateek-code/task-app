@@ -136,10 +136,6 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   tickedIds.current = ticked.tasks.map((entry) => entry.task.id);
   const [announcement, setAnnouncement] = useState("");
 
-  useEffect(() => {
-    ticking.resumeFor(accountId);
-  }, [accountId]);
-
   // AC-002.9: leaving Ready ends the chance to undo; a save in flight carries on.
   useEffect(() => () => ticking.leave(), []);
 
