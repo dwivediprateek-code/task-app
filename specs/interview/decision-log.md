@@ -625,3 +625,30 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "next" to the plan and its risks.
 - **Date:** 2026-12-13
 - **Affects:** feature 002
+
+## D-066 · Experience · Cheap
+
+- **Question:** How should feature 003's lists, task details and Trash behave where the frozen spec leaves the shape open?
+- **Answer:** A More page holds With others, Later, Done and Trash with counts, the same on phone and desktop. A task opens as a full page on a phone and as a panel beside the list on a desktop; a direct address is a page, and another account's task is not found. Done shows the last 90 days by the day it was done in the account's time zone. Trash purges at server start and once a day, in batches. Only http and https addresses in a note are links, and they open in a new tab. No state moves back to Unsorted by hand.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** One More page avoids two different menus, the 720-pixel layout already decides page versus panel, and a daily batch keeps the purge cheap. The owner replied "go" to the whole draft.
+- **Date:** 2026-12-13
+- **Affects:** feature 003, AC-003.4 to AC-003.9
+
+## D-067 · Experience · Cheap
+
+- **Question:** Do the three quick actions on a card sit behind one "More actions" control, or stay visible as a second row?
+- **Answer:** Behind one "More actions" control, so the card stays short and File it stays above the keyboard.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The three are not the quickest path. The owner replied "go" to option A.
+- **Date:** 2026-12-13
+- **Affects:** feature 003, AC-003.2
+
+## D-068 · Scope · Cheap
+
+- **Question:** Is the spec for feature 003 approved?
+- **Answer:** Yes, with D-066 and D-067, and the build may be planned.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" after reading the draft and its one question.
+- **Date:** 2026-12-13
+- **Affects:** feature 003
