@@ -24,6 +24,9 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Weekly reset | `Reset` | `resets` | review |
 | Reset week | `resetWeek` | `week_starts_on` | |
 | Account | `Account` | `accounts` | user, member |
+| Session | `Session` | `sessions` | login, token |
+| Unsent thought | `UnsavedThoughts` | never stored | queue, outbox |
+| Own address | `isOwnAddress` | | origin, allowlist |
 
 `Task` covers every state, so "loose end" never becomes its own type or table.
 Names ending in `On` are days. Names ending in `At` are moments.

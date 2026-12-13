@@ -87,3 +87,27 @@ test("a lost connection is said in words, with a way to try again", async ({ pag
   await expect(page.getByRole("status")).toHaveText("Not connected", { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
+
+test("AC-001.3 someone is still signed in after the browser is closed", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signUpByHand(page);
+  await page.getByLabel("Catch a thought").fill("Still here tomorrow");
+  await page.getByLabel("Catch a thought").press("Enter");
+  await expect(page.getByText("Still here tomorrow")).toBeVisible();
+
+  // Save the browser's cookies, then open a fresh browser with only those.
+  const closedAndReopened = await page.context().storageState();
+  const reopened = await browser.newContext({
+    storageState: closedAndReopened,
+    ignoreHTTPSErrors: true,
+    ...(baseURL ? { baseURL } : {}),
+  });
+  const fresh = await reopened.newPage();
+  await fresh.goto("/unsorted");
+  await expect(fresh.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  await expect(fresh.getByText("Still here tomorrow")).toBeVisible();
+  await reopened.close();
+});

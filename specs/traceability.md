@@ -4,12 +4,12 @@ Every requirement reaches a test, and every test traces back to a requirement. `
 
 | Requirement | Feature | Acceptance criterion | Test | Status |
 |---|---|---|---|---|
-| R-001 Accounts: sign up, in and out, sessions | 001-catch-thoughts | AC-001.1 to AC-001.3, AC-001.11 | | Approved |
+| R-001 Accounts: sign up, in and out, sessions | 001-catch-thoughts | AC-001.1 to AC-001.3, AC-001.11 | `tests/server/accounts.test.ts`, `tests/server/session-routes.test.ts`, `tests/browser/accounts.spec.ts`, `tests/browser/settings.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated |
 | R-001 Accounts: password change, pause, reset link | 007-account-safety | AC-007.1 to AC-007.4 | | Draft |
-| R-002 Accounts are private | 001-catch-thoughts, then every feature | AC-001.4, AC-001.12 | | Draft |
-| R-003 Catch a thought, connected | 001-catch-thoughts | AC-001.5 to AC-001.7, AC-001.11 | | Approved |
+| R-002 Accounts are private | 001-catch-thoughts, then every feature | AC-001.4, AC-001.12 | `tests/server/account-separation.test.ts`, `tests/server/every-route.test.ts`, `tests/server/task-routes.test.ts`, `tests/browser/other-account.spec.ts` | Validated for 001 |
+| R-003 Catch a thought, connected | 001-catch-thoughts | AC-001.5 to AC-001.7, AC-001.11 | `src/shared/split-thought.test.ts`, `src/web/data/unsaved-thoughts.test.ts`, `tests/browser/thoughts.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated |
 | R-003 Catch a thought, offline | 010-offline-and-home-screen | AC-010.1 to AC-010.3 | | Draft |
-| R-004 Places: the five defaults | 001-catch-thoughts | AC-001.1 | | Approved |
+| R-004 Places: the five defaults | 001-catch-thoughts | AC-001.1 | `src/shared/default-places.test.ts`, `tests/server/accounts.test.ts` | Validated |
 | R-004 Places: changing them | 009-places-and-settings | AC-009.1 to AC-009.3 | | Draft |
 | R-005 Sort: first step, place, skip, undo | 002-sort-into-ready | AC-002.1 to AC-002.5 | | Draft |
 | R-005 Sort: someone else, later, done, delete | 003-other-lists | AC-003.1 to AC-003.3 | | Draft |
@@ -26,14 +26,14 @@ Every requirement reaches a test, and every test traces back to a requirement. `
 | R-009 Dates: changing the time zone | 009-places-and-settings | AC-009.4 | | Draft |
 | R-010 Weekly reset | 006-weekly-reset | AC-006.1 to AC-006.10 | | Draft |
 | R-010 Weekly reset: changing reset day | 009-places-and-settings | AC-009.5 | | Draft |
-| R-011 Both devices, shortcuts, staying up to date | 001-catch-thoughts, then every feature | AC-001.8, AC-001.9 | | Draft |
+| R-011 Both devices, shortcuts, staying up to date | 001-catch-thoughts, then every feature | AC-001.8, AC-001.9 | `tests/browser/keeping-up.spec.ts`, `tests/browser/shortcuts.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated for 001 |
 | R-011 Offline reading, Home Screen | 010-offline-and-home-screen | AC-010.4, AC-010.5 | | Draft |
-| N-001 Speed | 001-catch-thoughts, 002-sort-into-ready | AC-001.5, AC-002.9 | | Draft |
-| N-002 Access | Every feature with a screen | Accessibility check in every browser test | | Draft |
-| N-003 Connection | 001-catch-thoughts, 008-everyday-running | AC-001.10, AC-008.1 | | Draft |
+| N-001 Speed | 001-catch-thoughts, 002-sort-into-ready | AC-001.5, AC-002.9 | `tests/browser/whole-journey.spec.ts` (2,000 thoughts) | Validated for 001 |
+| N-002 Access | Every feature with a screen | Accessibility check in every browser test | `tests/browser/app-test.ts` used by every browser test | Validated for 001 |
+| N-003 Connection | 001-catch-thoughts, 008-everyday-running | AC-001.10, AC-008.1 | `src/server/http/own-address.test.ts`, `tests/server/session-routes.test.ts`, `tests/server/build-server.test.ts`, `tests/server/main.test.ts` | Validated for 001 |
 | N-004 Running | 008-everyday-running | AC-008.2 | | Draft |
 | N-005 Movable | 008-everyday-running | AC-008.5 | | Draft |
-| N-006 Browsers | Every feature with a screen | Browser tests, and the owner's own phone | | Draft |
+| N-006 Browsers | Every feature with a screen | Browser tests, and the owner's own phone | `playwright.config.ts` (four projects) | Validated for 001 |
 | N-007 Changes keep data | 008-everyday-running | AC-008.3, AC-008.4 | | Draft |
 | Success measure in Settings | 006-weekly-reset | AC-006.10 | | Draft |
 | Remove an account, by command ([permissions](product/permissions.md)) | 007-account-safety | AC-007.5 | | Draft |

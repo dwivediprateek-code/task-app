@@ -4,16 +4,16 @@ Built one at a time, in this order. Each ends with something the owner tries on 
 
 ## Phase 1: up to real use
 
-| Feature | When it's done you can |
-|---|---|
-| 001-catch-thoughts | Create a private account, empty your head into one box, and see it on your other device |
-| 002-sort-into-ready | Sort each thought into a first step at a place, then tick it off |
-| 003-other-lists | Hand a task to someone, keep it for later, finish it or delete it, and open any task |
-| 004-projects | Group tasks, and see which projects are stuck |
-| 005-dates | Set a due date, or put a task away until a day |
-| 006-weekly-reset | Do the five-step reset and see how many weeks you've finished |
-| 007-account-safety | Change your password, or get back in if you forget it |
-| 008-everyday-running | Use the real app, which starts with the computer |
+| Feature | When it's done you can | Status |
+|---|---|---|
+| 001-catch-thoughts | Create a private account, empty your head into one box, and see it on your other device | Validated |
+| 002-sort-into-ready | Sort each thought into a first step at a place, then tick it off | |
+| 003-other-lists | Hand a task to someone, keep it for later, finish it or delete it, and open any task | |
+| 004-projects | Group tasks, and see which projects are stuck | |
+| 005-dates | Set a due date, or put a task away until a day | |
+| 006-weekly-reset | Do the five-step reset and see how many weeks you've finished | |
+| 007-account-safety | Change your password, or get back in if you forget it | |
+| 008-everyday-running | Use the real app, which starts with the computer | |
 
 **Real use starts here,** in an empty live copy. Anything typed into the preview before this is pretend and isn't carried over.
 
