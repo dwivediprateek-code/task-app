@@ -33,21 +33,21 @@ Four new tables, no existing data. The SQL and its undo are in the [design](desi
 
 Each task is one small commit that leaves the check green. Write the test first.
 
-- [ ] 1. **Tables and the one door to them** (AC-001.4). `migrations/0002_accounts_and_tasks.sql`, `src/server/db/tables.ts`, `open-database.ts`, `connect.ts`, `main.ts`. Add a rule to `.dependency-cruiser.cjs`: only `server/db`, the migrate command and tests import `connect.ts`. Add a check to `tests/server/database-rules.ts`: the accounts role can't read a table the product role uses. Tests: `tests/server/account-separation.test.ts`, and a new broken case in `database-rules.test.ts`.
-- [ ] 2. **Own addresses, and browser tests over HTTPS** (AC-001.10). `src/server/config.ts`, `.env.example`, `scripts/dev.sh`, `src/server/http/own-address.ts`, `playwright.config.ts`, `tests/browser/server.ts`. The test server makes a throwaway certificate with `openssl` in the temporary folder. Set `ignoreHTTPSErrors` for the pages and the web server.
-- [ ] 3. **Shared rules** (AC-001.1, AC-001.6). `src/shared/text.ts` (count code points), `split-thought.ts`, `account-details.ts`, `default-places.ts`, `messages.ts`. Default places and colours come from R-004 and `screens.md`. `splitThought` uses `Intl.Segmenter`. fast-check proves no word is lost and every limit holds.
-- [ ] 4. **Emails, passwords and sessions** (AC-001.1 to AC-001.3). `src/server/features/accounts/`, `features/places/`. Tests: `tests/server/accounts.test.ts` with a fixed clock.
-- [ ] 5. **Safe errors and logs** (the rule on logs). `src/server/http/errors-and-logs.ts`. Test: collect every log line during a wrong body and a database failure that names an email, and look for anything private.
-- [ ] 6. **Sign-up, sign-in, sign-out requests and the guard** (AC-001.1 to AC-001.3, AC-001.10, AC-001.12). `src/server/http/session-routes.ts`, `signed-in.ts`, `build-server.ts`, `main.ts` (clean-up). Extend the log test to sign-up, a used email and a wrong password.
-- [ ] 7. **Thought requests** (AC-001.4, AC-001.5, AC-001.7). `src/server/features/tasks/`, `http/task-routes.ts`. Test: `tests/server/every-route.test.ts` collects routes with Fastify's `onRoute` and fails for any `/api` route that has neither a second-account try nor a place on a short public list. Extend the log test to words and notes.
-- [ ] 8. **Sign-up and sign-in screens** (AC-001.1, AC-001.2). `src/web/data/request.ts`, `session.ts`, `src/web/features/accounts/`, `src/web/app/`, `src/web/ui/`. Replaces the placeholder and `tests/browser/foundation.spec.ts`. Keep its "lost connection" test, against the new screen. Let `tsconfig.web.json` check the types of web tests (tested: it works).
-- [ ] 9. **The queue of unsent thoughts** (AC-001.7, AC-001.11). `src/web/data/unsaved-thoughts.ts` and its test beside it. No screen yet.
-- [ ] 10. **The box and Unsorted** (AC-001.5 to AC-001.7). `src/web/features/tasks/`, and the menu with its count.
-- [ ] 11. **Settings, sign-out and ended sessions** (AC-001.2, AC-001.11). `src/web/features/settings/`.
-- [ ] 12. **Account changed in another tab** (AC-001.12, and Back in AC-001.2). `src/web/app/other-account.tsx`.
-- [ ] 13. **Keeping up with the other device** (AC-001.8). The query settings in `src/web/app/main.tsx`, and the "may be out of date" line in `src/web/features/tasks/`.
-- [ ] 14. **Shortcuts and their switch** (AC-001.9). `src/web/app/shortcuts.ts`, the shortcut list as a dialog and in Settings.
-- [ ] 15. **Everything together** (AC-001.5, AC-001.9). `tests/browser/whole-journey.spec.ts` by touch, keyboard and mouse, with 2,000 thoughts. Update `CHANGELOG.md`.
+- [x] 1. **Tables and the one door to them** (AC-001.4). `migrations/0002_accounts_and_tasks.sql`, `src/server/db/tables.ts`, `open-database.ts`, `connect.ts`, `main.ts`. Add a rule to `.dependency-cruiser.cjs`: only `server/db`, the migrate command and tests import `connect.ts`. Add a check to `tests/server/database-rules.ts`: the accounts role can't read a table the product role uses. Tests: `tests/server/account-separation.test.ts`, and a new broken case in `database-rules.test.ts`.
+- [x] 2. **Own addresses, and browser tests over HTTPS** (AC-001.10). `src/server/config.ts`, `.env.example`, `scripts/dev.sh`, `src/server/http/own-address.ts`, `playwright.config.ts`, `tests/browser/server.ts`. The test server makes a throwaway certificate with `openssl` in the temporary folder. Set `ignoreHTTPSErrors` for the pages and the web server.
+- [x] 3. **Shared rules** (AC-001.1, AC-001.6). `src/shared/text.ts` (count code points), `split-thought.ts`, `account-details.ts`, `default-places.ts`, `messages.ts`. Default places and colours come from R-004 and `screens.md`. `splitThought` uses `Intl.Segmenter`. fast-check proves no word is lost and every limit holds.
+- [x] 4. **Emails, passwords and sessions** (AC-001.1 to AC-001.3). `src/server/features/accounts/`, `features/places/`. Tests: `tests/server/accounts.test.ts` with a fixed clock.
+- [x] 5. **Safe errors and logs** (the rule on logs). `src/server/http/errors-and-logs.ts`. Test: collect every log line during a wrong body and a database failure that names an email, and look for anything private.
+- [x] 6. **Sign-up, sign-in, sign-out requests and the guard** (AC-001.1 to AC-001.3, AC-001.10, AC-001.12). `src/server/http/session-routes.ts`, `signed-in.ts`, `build-server.ts`, `main.ts` (clean-up). Extend the log test to sign-up, a used email and a wrong password.
+- [x] 7. **Thought requests** (AC-001.4, AC-001.5, AC-001.7). `src/server/features/tasks/`, `http/task-routes.ts`. Test: `tests/server/every-route.test.ts` collects routes with Fastify's `onRoute` and fails for any `/api` route that has neither a second-account try nor a place on a short public list. Extend the log test to words and notes.
+- [x] 8. **Sign-up and sign-in screens** (AC-001.1, AC-001.2). `src/web/data/request.ts`, `session.ts`, `src/web/features/accounts/`, `src/web/app/`, `src/web/ui/`. Replaces the placeholder and `tests/browser/foundation.spec.ts`. Keep its "lost connection" test, against the new screen. Let `tsconfig.web.json` check the types of web tests (tested: it works).
+- [x] 9. **The queue of unsent thoughts** (AC-001.7, AC-001.11). `src/web/data/unsaved-thoughts.ts` and its test beside it. No screen yet.
+- [x] 10. **The box and Unsorted** (AC-001.5 to AC-001.7). `src/web/features/tasks/`, and the menu with its count.
+- [x] 11. **Settings, sign-out and ended sessions** (AC-001.2, AC-001.11). `src/web/features/settings/`.
+- [x] 12. **Account changed in another tab** (AC-001.12, and Back in AC-001.2). `src/web/app/other-account.tsx`.
+- [x] 13. **Keeping up with the other device** (AC-001.8). The query settings in `src/web/app/main.tsx`, and the "may be out of date" line in `src/web/features/tasks/`.
+- [x] 14. **Shortcuts and their switch** (AC-001.9). `src/web/app/shortcuts.ts`, the shortcut list as a dialog and in Settings.
+- [x] 15. **Everything together** (AC-001.5, AC-001.9). `tests/browser/whole-journey.spec.ts` by touch, keyboard and mouse, with 2,000 thoughts. Update `CHANGELOG.md`.
 
 ## Test strategy
 

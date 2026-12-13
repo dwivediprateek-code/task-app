@@ -1,0 +1,22 @@
+.shortcut-dialog {
+  width: min(100% - 2rem, 30rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.shortcut-dialog::backdrop {
+  background: rgb(27 41 56 / 55%);
+}
+
+.shortcut-dialog h2 {
+  margin: 0 0 1rem;
+  font-size: 1.4rem;
+}
+
+.shortcut-dialog > button {
+  margin-top: 1.25rem;
+}

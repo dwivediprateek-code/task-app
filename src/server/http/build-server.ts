@@ -1,22 +1,73 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { Writable } from "node:stream";
+import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import fastifyStatic from "@fastify/static";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, LogController, type RouteOptions } from "fastify";
 import type { Health } from "../../shared/health.ts";
+import type { Config } from "../config.ts";
+import type { Database } from "../db/open-database.ts";
+import { defaultPasswordCost, hashPassword } from "../features/accounts/index.ts";
+import { registerErrorsAndLogs } from "./errors-and-logs.ts";
+import { isOwnAddress } from "./own-address.ts";
+import { registerSessionRoutes } from "./session-routes.ts";
+import { registerTaskRoutes } from "./task-routes.ts";
 
 const screens = join(import.meta.dirname, "../../../dist/web");
 
 type Options = {
-  databaseIsUp: () => Promise<boolean>;
+  database: Database;
+  config: Config;
+  /** Only tests give the next three: a fixed clock, a fast hash and a throwaway certificate. */
+  now?: () => Date;
+  passwordCost?: number;
+  https?: { key: Buffer; cert: Buffer };
   log?: boolean;
+  /** Only tests give this: where their log lines go. */
+  logStream?: Writable;
+  /** Only the every-route test gives this: it needs to see each route as it is added. */
+  onRoute?: (route: RouteOptions) => void;
 };
 
 export async function buildServer({
-  databaseIsUp,
+  database,
+  config,
+  now = () => new Date(),
+  passwordCost = defaultPasswordCost,
+  https,
   log = false,
+  logStream,
+  onRoute,
 }: Options): Promise<FastifyInstance> {
-  const server = Fastify({ logger: log });
+  const server = Fastify({
+    logger: log ? (logStream ? { level: "info", stream: logStream } : true) : false,
+    // R-002: Fastify's own request lines can hold more than the log rule allows.
+    logController: new LogController({ disableRequestLogging: true }),
+    ...(https ? { https } : {}),
+  });
+
+  server.decorateRequest("accountId", null);
+  if (onRoute) server.addHook("onRoute", onRoute);
+  registerErrorsAndLogs(server);
+
+  // AC-001.10: a change is accepted only from this copy's own address, on every route.
+  server.addHook("onRequest", async (request, reply) => {
+    if (!isOwnAddress(config.APP_ORIGINS, request.method, request.headers.origin)) {
+      return reply.code(403).send({ code: "wrong_address" });
+    }
+  });
+
+  // Every answer that can hold a person's data is fresh from the server, and a screen is never stale.
+  server.addHook("onSend", async (request, reply) => {
+    if (request.url.startsWith("/api")) {
+      reply.header("cache-control", "no-store");
+      return;
+    }
+    if (String(reply.getHeader("content-type") ?? "").startsWith("text/html")) {
+      reply.header("cache-control", "no-cache");
+    }
+  });
 
   await server.register(helmet, {
     contentSecurityPolicy: {
@@ -32,16 +83,37 @@ export async function buildServer({
     // Acts on the whole computer name, so it would force the owner's other apps to HTTPS.
     strictTransportSecurity: false,
   });
+  await server.register(cookie);
 
   server.get("/api/health", async (_request, reply): Promise<Health> => {
-    const up = await databaseIsUp();
+    const up = await database.isUp();
     if (!up) reply.code(503);
     return { database: up ? "connected" : "unreachable" };
   });
 
+  const unknownEmailHash = await hashPassword("nobody signed up with this", passwordCost);
+  registerSessionRoutes(server, {
+    database,
+    config,
+    now,
+    passwordCost,
+    unknownEmailHash,
+  });
+  registerTaskRoutes(server, { database, config, now });
+
   // While developing, Vite serves the screens and this folder may not exist.
   if (existsSync(screens)) {
     await server.register(fastifyStatic, { root: screens });
+    // Every address in this app shows a screen; the browser router picks which one (AC-001.2).
+    server.setNotFoundHandler((request, reply) => {
+      if (request.url.startsWith("/api")) return reply.code(404).send({ code: "not_found" });
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return reply.code(404).send({ code: "not_found" });
+      }
+      return reply.header("cache-control", "no-cache").sendFile("index.html");
+    });
+  } else {
+    server.setNotFoundHandler((_request, reply) => reply.code(404).send({ code: "not_found" }));
   }
 
   return server;

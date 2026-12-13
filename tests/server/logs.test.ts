@@ -1,0 +1,132 @@
+import { Writable } from "node:stream";
+import { uuidv7 } from "uuidv7";
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
+import { buildServer } from "../../src/server/http/build-server.ts";
+import { createTestDatabase, type TestDatabase } from "../test-database.ts";
+
+const origin = "https://taskapp.test";
+const privateEmail = "secret.person@example.com";
+const privatePassword = "hunter2-is-not-real";
+const privateWords = "buy a surprise present";
+const privateNote = "a note that nobody may write to the log";
+const privateCookie = "a-cookie-value-nobody-may-see";
+
+let real: TestDatabase;
+let database: Database;
+
+beforeAll(async () => {
+  real = await createTestDatabase();
+  database = openDatabase(real.config);
+});
+afterAll(async () => {
+  await database.close();
+  await real.drop();
+});
+
+class Collector extends Writable {
+  lines: string[] = [];
+  override _write(chunk: Buffer, _encoding: BufferEncoding, done: (error?: Error | null) => void) {
+    this.lines.push(chunk.toString());
+    done();
+  }
+}
+
+function expectNothingPrivate(log: string): void {
+  for (const secret of [privateEmail, privatePassword, privateWords, privateNote, privateCookie]) {
+    expect(log).not.toContain(secret);
+  }
+}
+
+test("logs hold no words, emails, passwords or cookies, and never a database detail", async () => {
+  const log = new Collector();
+  const server = await buildServer({
+    database,
+    config: { ...real.config, APP_ORIGINS: [origin] },
+    now: () => new Date("2026-12-13T09:00:00Z"),
+    passwordCost: 4,
+    log: true,
+    logStream: log,
+  });
+
+  // A database failure whose detail would usually name the email that was taken.
+  server.post("/api/explode", async () => {
+    throw Object.assign(new Error(`duplicate key: ${privateEmail}`), {
+      name: "error",
+      code: "23505",
+      constraint: "accounts_email_key",
+      detail: `Key (email_key)=(${privateEmail}) already exists.`,
+    });
+  });
+
+  const signUp = (email: string, password: string) =>
+    server.inject({
+      method: "POST",
+      url: "/api/accounts",
+      headers: { origin },
+      payload: { email, password, timeZone: "UTC" },
+    });
+
+  const created = await signUp(privateEmail, privatePassword);
+  expect(created.statusCode).toBe(201);
+  const cookie = created.cookies[0]?.value ?? privateCookie;
+  const accountId = created.json().account.id as string;
+
+  const caught = await server.inject({
+    method: "POST",
+    url: "/api/tasks",
+    headers: {
+      origin,
+      cookie: `__Host-taskapp-preview=${cookie}`,
+      "taskapp-account": accountId,
+    },
+    payload: { id: uuidv7(), words: privateWords, note: privateNote },
+  });
+  expect(caught.statusCode).toBe(201);
+
+  const used = await signUp(privateEmail.toUpperCase(), privatePassword);
+  expect(used.statusCode).toBe(409);
+
+  const wrong = await server.inject({
+    method: "POST",
+    url: "/api/session",
+    headers: { origin, cookie: `__Host-taskapp-preview=${cookie}` },
+    payload: { email: privateEmail, password: "not the password" },
+  });
+  expect(wrong.statusCode).toBe(401);
+
+  // A wrong body: the body parser names the field, never the values.
+  const wrongBody = await server.inject({
+    method: "POST",
+    url: "/api/accounts",
+    headers: { origin },
+    payload: { email: privateEmail },
+  });
+  expect(wrongBody.statusCode).toBe(422);
+
+  const failure = await server.inject({
+    method: "POST",
+    url: "/api/explode",
+    headers: { origin },
+  });
+  expect(failure.statusCode).toBe(500);
+  expect(failure.json()).toEqual({ code: "server_error" });
+
+  const written = log.lines.join("");
+  expectNothingPrivate(written);
+  expect(written).not.toContain(cookie);
+  // Enough to follow what happened, and nothing more.
+  expect(written).toContain('"route":"/api/accounts"');
+  expect(written).toContain('"status":201');
+  expect(written).toContain('"status":409');
+  expect(written).toContain('"status":422');
+  expect(written).toContain('"route":"/api/session"');
+  expect(written).toContain('"status":401');
+  expect(written).toContain('"route":"/api/tasks"');
+  expect(written).toContain('"status":201');
+  expect(written).toContain('"route":"/api/explode"');
+  expect(written).toContain('"code":"23505"');
+  expect(written).toContain('"constraint":"accounts_email_key"');
+
+  await server.close();
+});

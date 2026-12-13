@@ -3,9 +3,33 @@ import { z } from "zod";
 
 const port = z.coerce.number().int().min(1).max(65535);
 
+/** An address a browser sends in `Origin`: no path, no trailing slash, no `www.` surprise. */
+function isOrigin(value: string): boolean {
+  try {
+    return new URL(value).origin === value;
+  } catch {
+    return false;
+  }
+}
+
 const configSchema = z.object({
   APP_COPY: z.enum(["preview", "live"]),
   APP_PORT: port,
+  // Its own link and the local address. Matched exactly, port included (AC-001.10).
+  APP_ORIGINS: z
+    .string()
+    .default("http://127.0.0.1:4310")
+    .transform((text) =>
+      text
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean),
+    )
+    .refine((list) => list.length > 0, "must name at least one address")
+    .refine(
+      (list) => list.every(isOrigin),
+      "each address must be an origin such as http://127.0.0.1:4310",
+    ),
   DB_HOST: z.string().min(1),
   DB_PORT: port,
   DB_NAME: z.string().min(1),

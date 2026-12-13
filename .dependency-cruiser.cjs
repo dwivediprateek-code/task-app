@@ -14,6 +14,7 @@ module.exports = {
     rule("screens-not-app", { path: "^src/web/features" }, { path: "^src/web/app" }, "app puts screens together, not the other way round."),
     rule("screens-stay-apart", { path: "^src/web/features/([^/]+)" }, { path: "^src/web/features/", pathNot: "^src/web/features/$1/" }, "One area's screens don't reach into another's."),
     rule("db-is-basic", { path: "^src/server/db" }, { path: "^src/server/(http|features|commands)" }, "db knows nothing above it."),
+    rule("connect-kept-in-db", { path: "^src", pathNot: ["^src/server/db", "^src/server/commands"] }, { path: "^src/server/db/connect\\.ts$" }, "Only db and the migrate command open connections."),
     rule("features-below-http", { path: "^src/server/features" }, { path: "^src/server/(http|commands)" }, "Features don't know how they're called."),
     rule("areas-use-the-front-door", { path: "^src/server/features/([^/]+)" }, { path: "^src/server/features/", pathNot: ["^src/server/features/$1/", "^src/server/features/[^/]+/index\\.ts$"] }, "Use another area through its index.ts."),
     rule("pg-only-in-db", { path: "^src", pathNot: "^src/server/db" }, { path: "node_modules/pg/" }, "Only db opens connections."),

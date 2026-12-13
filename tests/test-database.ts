@@ -17,6 +17,24 @@ export type TestDatabase = {
   drop: () => Promise<void>;
 };
 
+/**
+ * Closing a pool's sockets can take a moment to reach the server, especially when several test
+ * files run at once. Dropping without `force` needs no permission to end another role's session.
+ */
+async function dropDatabase(admin: Kysely<Tables>, name: string): Promise<void> {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      await sql`drop database if exists ${sql.id(name)}`.execute(admin);
+      return;
+    } catch (error) {
+      // 55006: someone is still connected. Give their closing socket a moment.
+      if ((error as { code?: string }).code !== "55006") throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  throw new Error(`could not drop ${name}: it is still in use`);
+}
+
 /** A fresh, migrated database that nothing else uses. */
 export async function createTestDatabase(
   name = `test_${randomBytes(6).toString("hex")}`,
@@ -25,7 +43,7 @@ export async function createTestDatabase(
   const real = readConfig();
   const config: Config = { ...real, DB_NAME: name };
   const admin = connect(real, "owner");
-  await sql`drop database if exists ${sql.id(name)} with (force)`.execute(admin);
+  await dropDatabase(admin, name);
   await sql`create database ${sql.id(name)}`.execute(admin);
 
   const open: Kysely<Tables>[] = [];
@@ -41,7 +59,7 @@ export async function createTestDatabase(
     as,
     async drop() {
       await Promise.all(open.map((connection) => connection.destroy()));
-      await sql`drop database if exists ${sql.id(name)} with (force)`.execute(admin);
+      await dropDatabase(admin, name);
       await admin.destroy();
     },
   };

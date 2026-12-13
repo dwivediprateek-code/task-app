@@ -1,0 +1,141 @@
+import { type ReactNode, useEffect } from "react";
+import { Navigate, Route, Routes } from "react-router";
+import { messages } from "../../shared/messages.ts";
+import { queryClient } from "../data/query-client.ts";
+import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
+import { unsaved } from "../data/unsaved.ts";
+import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
+import { SignIn } from "../features/accounts/sign-in.tsx";
+import { SignUp } from "../features/accounts/sign-up.tsx";
+import { Settings } from "../features/settings/settings.tsx";
+import { Unsorted } from "../features/tasks/unsorted.tsx";
+import { Button } from "../ui/button.tsx";
+import { AppLayout } from "./app-layout.tsx";
+import { OtherAccount } from "./other-account.tsx";
+import "./app.css";
+
+function Waiting({ children }: { children: ReactNode }) {
+  return (
+    <main className="waiting">
+      <div className="waiting-body">{children}</div>
+    </main>
+  );
+}
+
+function AuthPage({ children }: { children: ReactNode }) {
+  return <main className="auth">{children}</main>;
+}
+
+export function App() {
+  const { state, tryAgain } = useSession();
+  const becomeAccount = useSignedIn();
+  const queue = useUnsavedThoughts(unsaved);
+
+  // AC-001.12: hide the first account at once, and save nothing while the browser is on another.
+  useEffect(() => {
+    if (state.kind === "other-account") unsaved.pause();
+  }, [state.kind]);
+
+  // A page restored from the browser's memory checks again rather than trusting what it shows.
+  useEffect(() => {
+    const recheck = () => void queryClient.invalidateQueries();
+    window.addEventListener("pageshow", recheck);
+    return () => window.removeEventListener("pageshow", recheck);
+  }, []);
+
+  /** Everything that belonged to the account goes, so Back can't show its thoughts again. */
+  function signedOut() {
+    unsaved.discard();
+    forgetPageAccount();
+    // Set the session first, so the screen changes at once; then the old account's lists go.
+    queryClient.setQueryData(["session"], null);
+    queryClient.removeQueries({ queryKey: ["tasks"] });
+    queryClient.removeQueries({ queryKey: ["thought"] });
+  }
+
+  if (state.kind === "checking") {
+    return (
+      <Waiting>
+        <p role="status">{messages.checking}</p>
+      </Waiting>
+    );
+  }
+
+  if (state.kind === "unreachable") {
+    return (
+      <Waiting>
+        <p role="status">Not connected</p>
+        <Button type="button" onClick={tryAgain}>
+          {messages.tryAgain}
+        </Button>
+      </Waiting>
+    );
+  }
+
+  if (state.kind === "other-account") {
+    return (
+      <OtherAccount
+        waiting={queue.waiting}
+        onContinue={() => {
+          // Continue opens the account the browser now has, and drops the first account's queue.
+          unsaved.discard();
+          queryClient.removeQueries({ queryKey: ["tasks"] });
+          queryClient.removeQueries({ queryKey: ["thought"] });
+          becomeAccount(state.account);
+          void queryClient.invalidateQueries({ queryKey: ["session"] });
+        }}
+      />
+    );
+  }
+
+  const signedIn = state.kind === "signed-in";
+  const signIn = (
+    <AuthPage>
+      <SignIn unsaved={unsaved} />
+    </AuthPage>
+  );
+
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/unsorted" replace />} />
+      <Route path="/sign-in" element={signedIn ? <Navigate to="/unsorted" replace /> : signIn} />
+      <Route
+        path="/sign-up"
+        element={
+          signedIn ? (
+            <Navigate to="/unsorted" replace />
+          ) : (
+            <AuthPage>
+              <SignUp unsaved={unsaved} />
+            </AuthPage>
+          )
+        }
+      />
+      <Route
+        path="/unsorted"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Unsorted accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Settings account={state.account} unsaved={unsaved} onSignedOut={signedOut} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route path="*" element={<Navigate to="/unsorted" replace />} />
+    </Routes>
+  );
+}

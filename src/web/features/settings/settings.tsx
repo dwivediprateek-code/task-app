@@ -1,0 +1,110 @@
+import { useState } from "react";
+import { messages } from "../../../shared/messages.ts";
+import { setShortcutsEnabled, shortcutsEnabled } from "../../../shared/shortcuts.ts";
+import type { Account } from "../../data/session.ts";
+import { signOutHere } from "../../data/session.ts";
+import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
+import { Button } from "../../ui/button.tsx";
+import { ShortcutList } from "../../ui/shortcut-list.tsx";
+import { ShortcutSwitch } from "../../ui/shortcut-switch.tsx";
+import "./settings.css";
+
+/**
+ * AC-001.2 and AC-001.11: signing out ends this browser's session on the server. With thoughts
+ * still waiting it asks first, and if the server can't be reached it says so and offers Try again.
+ */
+export function Settings({
+  account,
+  unsaved,
+  onSignedOut,
+}: {
+  account: Account;
+  unsaved: UnsavedThoughts;
+  onSignedOut: () => void;
+}) {
+  const queue = useUnsavedThoughts(unsaved);
+  const [asking, setAsking] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [shortcutsOn, setShortcutsOn] = useState(() => shortcutsEnabled());
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setProblem(null);
+    const answer = await signOutHere();
+    setSigningOut(false);
+    if (answer.ok || (answer.status === 401 && answer.code === "signed_out")) {
+      onSignedOut();
+      return;
+    }
+    setAsking(false);
+    // The browser changed account underneath this page; the screen is about to say so (AC-001.12).
+    if (answer.status === 409 && answer.code === "other_account") return;
+    setProblem(messages.stillSignedIn);
+  }
+
+  return (
+    <section className="settings">
+      <h1>Settings</h1>
+
+      <h2>Account</h2>
+      <p className="settings-email">{account.email}</p>
+
+      <h2>Keyboard shortcuts</h2>
+      <ShortcutSwitch
+        enabled={shortcutsOn}
+        onChange={(on) => {
+          setShortcutsEnabled(on);
+          setShortcutsOn(on);
+        }}
+      />
+      <ShortcutList />
+
+      {asking ? (
+        <dialog className="sign-out-asking" open aria-labelledby="sign-out-question">
+          <h2 id="sign-out-question">Sign out?</h2>
+          <p>
+            {queue.waiting === 1
+              ? "1 thought is not saved and will be discarded."
+              : `${queue.waiting} thoughts are not saved and will be discarded.`}
+          </p>
+          <div className="settings-row">
+            <Button type="button" onClick={() => setAsking(false)}>
+              Stay signed in
+            </Button>
+            <Button
+              type="button"
+              variant="quiet"
+              disabled={signingOut}
+              onClick={() => void signOut()}
+            >
+              Sign out and discard
+            </Button>
+          </div>
+        </dialog>
+      ) : (
+        <Button
+          type="button"
+          variant="quiet"
+          disabled={signingOut}
+          onClick={() => {
+            if (queue.waiting > 0) setAsking(true);
+            else void signOut();
+          }}
+        >
+          Sign out
+        </Button>
+      )}
+
+      {problem ? (
+        <div className="settings-problem" role="alert">
+          <p>{problem}</p>
+          <Button type="button" onClick={() => void signOut()}>
+            {messages.tryAgain}
+          </Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}

@@ -1,23 +1,32 @@
-import { sql } from "kysely";
 import { readConfig } from "./config.ts";
-import { connect } from "./db/connect.ts";
+import { openDatabase } from "./db/open-database.ts";
+import { deleteExpiredSessions } from "./features/accounts/index.ts";
 import { buildServer } from "./http/build-server.ts";
 
 const config = readConfig();
-const product = connect(config, "product");
+const database = openDatabase(config);
 
-const server = await buildServer({
-  log: true,
-  databaseIsUp: () =>
-    sql`select 1`.execute(product).then(
-      () => true,
-      () => false,
-    ),
-});
+const server = await buildServer({ database, config, log: true });
+
+// AC-001.3: old sessions are tidied at start and every hour. A database outage at boot
+// must not stop the server: /api/health is how the owner sees that it is unreachable.
+try {
+  await deleteExpiredSessions(database.accounts, new Date());
+} catch {
+  // The next hourly pass tries again.
+}
+const cleanUp = setInterval(
+  () => {
+    deleteExpiredSessions(database.accounts, new Date()).catch(() => undefined);
+  },
+  60 * 60 * 1000,
+);
+cleanUp.unref();
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    void server.close().then(() => product.destroy());
+    clearInterval(cleanUp);
+    void server.close().then(() => database.close());
   });
 }
 
