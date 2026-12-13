@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
 import { createTestDatabase, type TestDatabase } from "../test-database.ts";
 
@@ -10,6 +10,8 @@ let accountA: string;
 let accountB: string;
 let taskA: string;
 let taskB: string;
+let placeA: string;
+let placeB: string;
 
 beforeAll(async () => {
   real = await createTestDatabase();
@@ -18,6 +20,8 @@ beforeAll(async () => {
   accountB = randomUUID();
   taskA = randomUUID();
   taskB = randomUUID();
+  placeA = randomUUID();
+  placeB = randomUUID();
 
   const owner = real.as("owner");
   const now = new Date("2026-12-13T09:00:00Z");
@@ -39,6 +43,31 @@ beforeAll(async () => {
         email_key: "b@example.com",
         password_hash: "scrypt$17$8$1$c$d",
         time_zone: "UTC",
+        created_at: now,
+        updated_at: now,
+      },
+    ])
+    .execute();
+  await owner
+    .insertInto("places")
+    .values([
+      {
+        id: placeA,
+        account_id: accountA,
+        name: "Computer",
+        colour: "blue",
+        position: 0,
+        is_anywhere: false,
+        created_at: now,
+        updated_at: now,
+      },
+      {
+        id: placeB,
+        account_id: accountB,
+        name: "Computer",
+        colour: "blue",
+        position: 0,
+        is_anywhere: false,
         created_at: now,
         updated_at: now,
       },
@@ -131,4 +160,129 @@ test("AC-001.4 the accounts role can't read thoughts", async () => {
   await expect(sql`select * from tasks`.execute(real.as("accounts"))).rejects.toThrow(
     /permission denied/,
   );
+});
+
+describe("AC-002.12 the database keeps filed and ticked tasks apart too", () => {
+  test("filing at another account's place changes nothing", async () => {
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("tasks")
+          .set({ state: "ready", place_id: placeB, ready_since: new Date() })
+          .where("id", "=", taskA)
+          .execute(),
+      ),
+    ).rejects.toThrow(/foreign key|violates foreign key/i);
+
+    const task = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["state", "place_id"])
+      .where("id", "=", taskA)
+      .executeTakeFirstOrThrow();
+    expect(task).toEqual({ state: "unsorted", place_id: null });
+  });
+
+  test("changing another account's task does nothing", async () => {
+    const changed = await database.withAccount(accountA, (product) =>
+      product
+        .updateTable("tasks")
+        .set({ words: "changed by the wrong account" })
+        .where("id", "=", taskB)
+        .executeTakeFirst(),
+    );
+    expect(Number(changed.numUpdatedRows)).toBe(0);
+
+    const task = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select("words")
+      .where("id", "=", taskB)
+      .executeTakeFirstOrThrow();
+    expect(task.words).toBe("B's thought");
+  });
+
+  test("the account and caught moment can't be rewritten", async () => {
+    for (const column of ["account_id", "created_at"] as const) {
+      const value = column === "account_id" ? accountB : new Date();
+      await expect(
+        real
+          .as("product")
+          .updateTable("tasks")
+          .set({ [column]: value } as never)
+          .where("id", "=", taskA)
+          .execute(),
+      ).rejects.toThrow(/permission denied/);
+    }
+  });
+
+  test("a Ready task without a place is refused", async () => {
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .updateTable("tasks")
+          .set({ state: "ready", ready_since: new Date() })
+          .where("id", "=", taskA)
+          .execute(),
+      ),
+    ).rejects.toThrow(/ready_has_place/);
+  });
+
+  test("deleting an account with filed tasks works", async () => {
+    const owner = real.as("owner");
+    const accountId = randomUUID();
+    const now = new Date("2026-12-13T10:00:00Z");
+    await owner
+      .insertInto("accounts")
+      .values({
+        id: accountId,
+        email: "gone@example.com",
+        email_key: "gone@example.com",
+        password_hash: "scrypt$17$8$1$a$b",
+        time_zone: "UTC",
+        created_at: now,
+        updated_at: now,
+      })
+      .execute();
+    const placeId = randomUUID();
+    await owner
+      .insertInto("places")
+      .values({
+        id: placeId,
+        account_id: accountId,
+        name: "Home",
+        colour: "coral",
+        position: 0,
+        is_anywhere: false,
+        created_at: now,
+        updated_at: now,
+      })
+      .execute();
+    await owner
+      .insertInto("tasks")
+      .values({
+        id: randomUUID(),
+        account_id: accountId,
+        words: "A filed task",
+        note: "",
+        state: "ready",
+        place_id: placeId,
+        ready_since: now,
+        done_at: null,
+        last_change_id: randomUUID(),
+        words_before_sort: "A filed task",
+        note_before_sort: "",
+        created_at: now,
+        updated_at: now,
+      })
+      .execute();
+
+    await owner.deleteFrom("accounts").where("id", "=", accountId).execute();
+    const left = await owner
+      .selectFrom("tasks")
+      .select("id")
+      .where("account_id", "=", accountId)
+      .execute();
+    expect(left).toEqual([]);
+  });
 });
