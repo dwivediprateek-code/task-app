@@ -3,9 +3,12 @@ import type { Database } from "../../db/open-database.ts";
 import { takeTurn } from "../../db/take-turn.ts";
 import { findProject, type ProjectView, projectViewOf } from "../projects/index.ts";
 import {
+  countProjectTasksForTrash,
   countUnfinishedProjectTasks,
   finishProjectTasks,
+  keepProjectTasksOut,
   releaseProjectTasks,
+  trashProjectTasks,
 } from "../tasks/index.ts";
 
 export type MoveProjectFields = { to?: "invalid"; tasks?: "invalid" };
@@ -45,7 +48,8 @@ export async function moveProject(
   const finishing = from === "active" && to === "finished";
   const reopening = to === "active" && (from === "later" || from === "finished");
   const toLater = from === "active" && to === "later";
-  if (!finishing && !reopening && !toLater) {
+  const trashing = to === "trashed" && from !== "trashed";
+  if (!finishing && !reopening && !toLater && !trashing) {
     return { ok: false, code: "invalid", fields: { to: "invalid" } };
   }
 
@@ -74,12 +78,27 @@ export async function moveProject(
       }
     }
 
+    if (trashing) {
+      const counts = await countProjectTasksForTrash(product, id);
+      if (counts.tasks > 0) {
+        if (tasks === undefined) return { ok: false, code: "choose", counts };
+        if (tasks === "delete") {
+          await trashProjectTasks(product, id, changeId, now);
+        } else if (tasks === "keep") {
+          await keepProjectTasksOut(product, id, changeId, now);
+        } else {
+          return { ok: false, code: "invalid", fields: { tasks: "invalid" } };
+        }
+      }
+    }
+
     const saved = await product
       .updateTable("projects")
       .set({
         state: to,
         ...(finishing ? { finished_at: now } : {}),
         ...(reopening ? { finished_at: null } : {}),
+        ...(trashing ? { state_before_trash: from, trashed_at: now } : {}),
         last_change_id: changeId,
         updated_at: now,
       })

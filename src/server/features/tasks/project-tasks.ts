@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { compareReady } from "../../../shared/ready.ts";
 import type { ProductTables, TaskRow } from "../../db/tables.ts";
 
@@ -183,4 +183,157 @@ export async function releaseProjectTasks(
     .where("project_id", "=", projectId)
     .where("state", "in", [...unfinishedStates])
     .execute();
+}
+
+/** AC-004.10: how many tasks a delete would take, and how many of those are done. */
+export async function countProjectTasksForTrash(
+  product: Kysely<ProductTables>,
+  projectId: string,
+): Promise<{ tasks: number; done: number }> {
+  const rows = await product
+    .selectFrom("tasks")
+    .select("state")
+    .where("project_id", "=", projectId)
+    .where("state", "!=", "trashed")
+    .execute();
+  return {
+    tasks: rows.length,
+    done: rows.filter((row) => row.state === "done").length,
+  };
+}
+
+/** AC-004.10 "Delete them too": they go to Trash and remember where they were. */
+export async function trashProjectTasks(
+  product: Kysely<ProductTables>,
+  projectId: string,
+  changeId: string,
+  now: Date,
+): Promise<void> {
+  await product
+    .updateTable("tasks")
+    .set({
+      state: "trashed",
+      state_before_trash: sql`state`,
+      trashed_at: now,
+      trashed_with_project: true,
+      words_before_sort: null,
+      note_before_sort: null,
+      last_change_id: changeId,
+      updated_at: now,
+    })
+    .where("project_id", "=", projectId)
+    .where("state", "!=", "trashed")
+    .execute();
+}
+
+/** AC-004.10 "Keep them": they stay as they are, without a project. */
+export async function keepProjectTasksOut(
+  product: Kysely<ProductTables>,
+  projectId: string,
+  changeId: string,
+  now: Date,
+): Promise<void> {
+  await product
+    .updateTable("tasks")
+    .set({
+      project_id: null,
+      words_before_sort: null,
+      note_before_sort: null,
+      last_change_id: changeId,
+      updated_at: now,
+    })
+    .where("project_id", "=", projectId)
+    .where("state", "!=", "trashed")
+    .execute();
+}
+
+/**
+ * AC-004.10: the tasks deleted with the project come back to where they were, and forget the flag.
+ * A Ready one whose place is gone goes anywhere; the answer says how many did.
+ */
+export async function restoreProjectTasks(
+  product: Kysely<ProductTables>,
+  projectId: string,
+  changeId: string,
+  now: Date,
+): Promise<number> {
+  const flagged = await product
+    .selectFrom("tasks")
+    .select(["id", "state_before_trash", "place_id"])
+    .where("project_id", "=", projectId)
+    .where("trashed_with_project", "=", true)
+    .execute();
+  if (flagged.length === 0) return 0;
+
+  const readyPlaceIds = flagged.flatMap((task) =>
+    task.state_before_trash === "ready" && task.place_id ? [task.place_id] : [],
+  );
+  const places = readyPlaceIds.length
+    ? await product.selectFrom("places").select("id").where("id", "in", readyPlaceIds).execute()
+    : [];
+  const known = new Set(places.map((place) => place.id));
+  const lostPlace = flagged.filter(
+    (task) =>
+      task.state_before_trash === "ready" && (task.place_id === null || !known.has(task.place_id)),
+  );
+
+  if (lostPlace.length > 0) {
+    const anywhere = await product
+      .selectFrom("places")
+      .select("id")
+      .where("is_anywhere", "=", true)
+      .orderBy("position", "asc")
+      .limit(1)
+      .executeTakeFirst();
+    if (anywhere) {
+      await product
+        .updateTable("tasks")
+        .set({ place_id: anywhere.id, updated_at: now })
+        .where(
+          "id",
+          "in",
+          lostPlace.map((task) => task.id),
+        )
+        .execute();
+    }
+  }
+
+  await product
+    .updateTable("tasks")
+    .set({
+      state: sql`coalesce(state_before_trash, 'trashed')`,
+      state_before_trash: null,
+      trashed_at: null,
+      trashed_with_project: false,
+      ready_since: sql`case when state_before_trash = 'ready' then coalesce(ready_since, ${now}) else null end`,
+      done_at: sql`case when state_before_trash = 'done' then coalesce(done_at, ${now}) else null end`,
+      words_before_sort: null,
+      note_before_sort: null,
+      last_change_id: changeId,
+      updated_at: now,
+    })
+    .where("project_id", "=", projectId)
+    .where("trashed_with_project", "=", true)
+    .execute();
+
+  return lostPlace.length;
+}
+
+/** AC-004.10: the trashed projects the purge may delete for good, oldest first. */
+export async function purgeProjects(product: Kysely<ProductTables>, cutoff: Date): Promise<number> {
+  const gone = await product
+    .deleteFrom("projects")
+    .where(
+      "id",
+      "in",
+      product
+        .selectFrom("projects")
+        .select("id")
+        .where("state", "=", "trashed")
+        .where("trashed_at", "<=", cutoff)
+        .orderBy("trashed_at", "asc")
+        .limit(500),
+    )
+    .executeTakeFirst();
+  return Number(gone.numDeletedRows);
 }

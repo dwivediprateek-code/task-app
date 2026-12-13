@@ -2,13 +2,15 @@ import type { Kysely } from "kysely";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables } from "../../db/tables.ts";
 import { takeTurn } from "../../db/take-turn.ts";
+import { purgeProjects } from "./project-tasks.ts";
 
 const day = 24 * 60 * 60 * 1000;
 const batch = 500;
 
 /**
- * AC-003.7: after 30 days a trashed task is deleted for good. The accounts role names the
- * accounts, then each account's own filtered delete runs through withAccount (R-002).
+ * AC-003.7 and AC-004.10: after 30 days a trashed task is deleted for good, then a trashed
+ * project. The accounts role names the accounts, then each account's own filtered delete runs
+ * through withAccount (R-002). Deleting a project only clears its tasks' link.
  */
 export async function purgeTrash(database: Database, now: Date): Promise<number> {
   const cutoff = new Date(now.getTime() - 30 * day);
@@ -40,6 +42,14 @@ export async function purgeTrash(database: Database, now: Date): Promise<number>
       const count = Number(gone.numDeletedRows);
       deleted += count;
       if (count < batch) break;
+    }
+
+    for (;;) {
+      const purged = await database.withAccount(account.id, async (product) => {
+        await takeTurn(product);
+        return purgeProjects(product, cutoff);
+      });
+      if (purged < batch) break;
     }
   }
   return deleted;

@@ -86,6 +86,8 @@ export async function restoreTask(
         state_before_trash: null,
         trashed_at: null,
         project_id: settle.projectId,
+        // AC-004.10: a task restored on its own no longer belongs to a project in Trash.
+        trashed_with_project: false,
         words_before_sort: null,
         note_before_sort: null,
         ...recordChange(changeId, now),

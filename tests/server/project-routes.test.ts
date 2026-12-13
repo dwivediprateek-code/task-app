@@ -1,6 +1,7 @@
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
+import { purgeTrash } from "../../src/server/features/tasks/index.ts";
 import { buildServer } from "../../src/server/http/build-server.ts";
 import { createTestDatabase, type TestDatabase } from "../test-database.ts";
 
@@ -10,7 +11,7 @@ const cookieName = "__Host-taskapp-preview";
 let real: TestDatabase;
 let database: Database;
 let server: Awaited<ReturnType<typeof buildServer>>;
-const clock = new Date("2026-12-13T09:00:00Z");
+let clock = new Date("2026-12-13T09:00:00Z");
 
 beforeAll(async () => {
   real = await createTestDatabase();
@@ -706,8 +707,11 @@ describe("AC-004.9 moving a project to Later and back", () => {
     const hidden = await listsOn(browser);
     expect(hidden.ready).toEqual([]);
     expect(hidden.withOthers).toEqual([]);
-    expect(hidden.later).toEqual([]);
-    expect(hidden.counts).toMatchObject({ withOthers: 0, later: 0, done: 1 });
+    // The project itself is in Later; only its tasks are hidden.
+    expect(hidden.later).toEqual([
+      expect.objectContaining({ kind: "project", id, words: "Move house" }),
+    ]);
+    expect(hidden.counts).toMatchObject({ withOthers: 0, later: 1, done: 1 });
     // It leaves the Projects list, which shows active ones.
     expect((await listHere(browser)).json()).toEqual([]);
     // Inside it, its tasks never moved.
@@ -808,7 +812,8 @@ describe("AC-004.8 finishing and reopening a project", () => {
     expect(tasks.map((task) => task.state)).toEqual(["done", "done", "done", "done"]);
     const ids = tasks.map((task) => task.id);
     expect(ids.sort()).toEqual([doneId, laterId, otherReadyId, readyId].sort());
-    expect((await listsOn(browser)).counts.done).toBe(4);
+    // Four tasks, and the finished project itself.
+    expect((await listsOn(browser)).counts.done).toBe(5);
 
     // Reopen makes it active; the tasks marked done stay done.
     const reopened = await moveProjectHere(browser, id, { from: "finished", to: "active" });
@@ -838,7 +843,7 @@ describe("AC-004.8 finishing and reopening a project", () => {
     expect((await projectHere(browser, id)).json().tasks).toEqual([]);
 
     const counts = (await listsOn(browser)).counts;
-    expect(counts).toMatchObject({ later: 1, done: 0 });
+    expect(counts).toMatchObject({ later: 1, done: 1 });
     const later = (await listsOn(browser)).later as { id: string; projectId: string | null }[];
     expect(later.map((task) => [task.id, task.projectId])).toEqual([[laterId, null]]);
     const ready = (await listsOn(browser)).ready as { id: string; projectId: string | null }[];
@@ -873,7 +878,7 @@ describe("AC-004.8 finishing and reopening a project", () => {
     });
     expect(finished.statusCode).toBe(200);
     expect((await listsOn(browser)).ready).toEqual([]);
-    expect((await listsOn(browser)).counts.done).toBe(2);
+    expect((await listsOn(browser)).counts.done).toBe(3);
   });
 
   test("reopening or restoring an unfinished task brings it back without the project", async () => {
@@ -944,5 +949,254 @@ describe("AC-004.8 finishing and reopening a project", () => {
     expect(
       (await projectHere(browser, id)).json().tasks.map((task: { id: string }) => task.id),
     ).toEqual([taskId]);
+  });
+});
+
+function restoreProjectHere(browser: Browser, id: string, changeId = uuidv7()) {
+  return server.inject({
+    method: "POST",
+    url: `/api/projects/${id}/restore`,
+    headers: headersOf(browser),
+    payload: { changeId },
+  });
+}
+
+async function restoreTaskHere(browser: Browser, id: string) {
+  const task = await real
+    .as("owner")
+    .selectFrom("tasks")
+    .select("last_change_id")
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+  return server.inject({
+    method: "POST",
+    url: `/api/tasks/${id}/restore`,
+    headers: headersOf(browser),
+    payload: { changeId: uuidv7(), undoes: task.last_change_id },
+  });
+}
+
+describe("AC-004.10 deleting and restoring a project", () => {
+  test("deleting asks with the counts, and Delete them too lists the project before its tasks", async () => {
+    const browser = await newAccount("project-delete@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const readyId = await insertTask(browser, { words: "Ready", state: "ready", projectId: id });
+    const laterId = await insertTask(browser, { words: "Kept", state: "later", projectId: id });
+    const doneId = await insertTask(browser, { words: "Done", state: "done", projectId: id });
+    const trashedEarlier = await insertTask(browser, {
+      words: "Trashed earlier",
+      state: "trashed",
+      projectId: id,
+      trashedAt: new Date("2026-12-12T09:00:00Z"),
+    });
+
+    const question = await moveProjectHere(browser, id, { from: "active", to: "trashed" });
+    expect(question.statusCode).toBe(409);
+    expect(question.json()).toEqual({ code: "choose", counts: { tasks: 3, done: 1 } });
+
+    const deleted = await moveProjectHere(browser, id, {
+      from: "active",
+      to: "trashed",
+      tasks: "delete",
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toMatchObject({ id, state: "trashed" });
+
+    const trash = (await listsOn(browser)).counts;
+    expect(trash.trashed).toBe(5);
+    const rows = (
+      await server.inject({
+        method: "GET",
+        url: "/api/tasks?state=trashed",
+        headers: headersOf(browser),
+      })
+    ).json() as {
+      kind: string;
+      id: string;
+      trashedWithProject: boolean;
+      projectId: string | null;
+    }[];
+    expect(rows.map((row) => row.kind)).toEqual(["project", "task", "task", "task", "task"]);
+    const flagged = rows.filter((row) => row.id !== id && row.id !== trashedEarlier);
+    expect(flagged.map((row) => row.id).sort()).toEqual([readyId, laterId, doneId].sort());
+    expect(flagged.every((row) => row.trashedWithProject)).toBe(true);
+    expect(rows.find((row) => row.id === trashedEarlier)?.trashedWithProject).toBe(false);
+  });
+
+  test("restoring brings back only the tasks deleted with it, as they were", async () => {
+    const browser = await newAccount("project-restore@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const readyId = await insertTask(browser, {
+      words: "Ready",
+      state: "ready",
+      projectId: id,
+      readySince: new Date("2026-12-13T08:00:00Z"),
+    });
+    const laterId = await insertTask(browser, { words: "Kept", state: "later", projectId: id });
+    const doneId = await insertTask(browser, { words: "Done", state: "done", projectId: id });
+    const trashedEarlier = await insertTask(browser, {
+      words: "Trashed earlier",
+      state: "trashed",
+      projectId: id,
+      trashedAt: new Date("2026-12-12T09:00:00Z"),
+    });
+    await moveProjectHere(browser, id, { from: "active", to: "trashed", tasks: "delete" });
+
+    const restored = await restoreProjectHere(browser, id);
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json()).toEqual({
+      project: expect.objectContaining({ id, state: "active" }),
+      placesReplaced: 0,
+    });
+
+    const body = (await projectHere(browser, id)).json() as {
+      tasks: { id: string; state: string }[];
+    };
+    expect(body.tasks.map((task) => [task.id, task.state])).toEqual([
+      [readyId, "ready"],
+      [laterId, "later"],
+      [doneId, "done"],
+    ]);
+    // The task trashed before the project stays in Trash.
+    const stillTrashed = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["state", "trashed_with_project"])
+      .where("id", "=", trashedEarlier)
+      .executeTakeFirstOrThrow();
+    expect(stillTrashed).toEqual({ state: "trashed", trashed_with_project: false });
+  });
+
+  test("a task restored alone first doesn't come back with the project", async () => {
+    const browser = await newAccount("project-restore-alone@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const aloneId = await insertTask(browser, {
+      words: "Restored alone",
+      state: "ready",
+      projectId: id,
+    });
+    const otherId = await insertTask(browser, {
+      words: "Stays with it",
+      state: "ready",
+      projectId: id,
+    });
+    await moveProjectHere(browser, id, { from: "active", to: "trashed", tasks: "delete" });
+
+    const alone = await restoreTaskHere(browser, aloneId);
+    expect(alone.statusCode).toBe(200);
+    expect(alone.json()).toMatchObject({ leftProject: "Move house", hiddenIn: null });
+    expect(alone.json().task.projectId).toBeNull();
+
+    await restoreProjectHere(browser, id);
+    const tasks = (await projectHere(browser, id)).json().tasks as { id: string }[];
+    expect(tasks.map((task) => task.id)).toEqual([otherId]);
+    const aloneNow = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["state", "project_id"])
+      .where("id", "=", aloneId)
+      .executeTakeFirstOrThrow();
+    expect(aloneNow).toEqual({ state: "ready", project_id: null });
+  });
+
+  test("keeping them leaves them without a project, and Trash holds only the project", async () => {
+    const browser = await newAccount("project-delete-keep@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const readyId = await insertTask(browser, { words: "Ready", state: "ready", projectId: id });
+
+    const deleted = await moveProjectHere(browser, id, {
+      from: "active",
+      to: "trashed",
+      tasks: "keep",
+    });
+    expect(deleted.statusCode).toBe(200);
+
+    const task = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["state", "project_id", "trashed_with_project"])
+      .where("id", "=", readyId)
+      .executeTakeFirstOrThrow();
+    expect(task).toEqual({ state: "ready", project_id: null, trashed_with_project: false });
+    expect((await listsOn(browser)).counts.trashed).toBe(1);
+  });
+
+  test("after 30 days it is not found, and the purge takes it and no other task", async () => {
+    const browser = await newAccount("project-purge@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const withIt = await insertTask(browser, {
+      words: "Deleted with it",
+      state: "ready",
+      projectId: id,
+    });
+    const active = await insertTask(browser, { words: "Still moving", state: "ready" });
+    const recentTrash = await insertTask(browser, {
+      words: "Trashed just now",
+      state: "trashed",
+      // A day before the purge, so it must stay.
+      trashedAt: new Date(clock.getTime() + 30 * 24 * 60 * 60 * 1000),
+    });
+    const oldTrash = await insertTask(browser, {
+      words: "Trashed long ago",
+      state: "trashed",
+      trashedAt: new Date(clock.getTime() - 40 * 24 * 60 * 60 * 1000),
+    });
+
+    const deletedAt = new Date("2026-12-13T09:00:00Z");
+    clock = deletedAt;
+    await moveProjectHere(browser, id, { from: "active", to: "trashed", tasks: "delete" });
+
+    const tooLate = new Date(deletedAt.getTime() + 31 * 24 * 60 * 60 * 1000);
+    clock = tooLate;
+    // The session ended with the clock jump, so sign in again before asking.
+    const signIn = await server.inject({
+      method: "POST",
+      url: "/api/session",
+      headers: { origin },
+      payload: { email: "project-purge@example.com", password: "correct horse" },
+    });
+    const token = signIn.cookies.find(({ name }) => name === cookieName)?.value;
+    if (!token) throw new Error("sign-in sent no cookie");
+    const later = { token, accountId: browser.accountId };
+    const expired = await restoreProjectHere(later, id);
+    expect(expired.statusCode).toBe(404);
+    expect(expired.json()).toEqual({ code: "not_found" });
+
+    await purgeTrash(database, tooLate);
+
+    const left = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select("id")
+      .where("id", "in", [withIt, active, recentTrash, oldTrash])
+      .execute();
+    expect(left.map((row) => row.id).sort()).toEqual([active, recentTrash].sort());
+    const projectLeft = await real
+      .as("owner")
+      .selectFrom("projects")
+      .select("id")
+      .where("id", "=", id)
+      .execute();
+    expect(projectLeft).toEqual([]);
+    clock = new Date("2026-12-13T09:00:00Z");
+  });
+
+  test("another account can't read, restore or delete it", async () => {
+    const owner = await newAccount("project-trash-owner@example.com");
+    const other = await newAccount("project-trash-other@example.com");
+    const { id } = await aProject(owner, "Move house");
+    await moveProjectHere(owner, id, { from: "active", to: "trashed" });
+
+    expect((await projectHere(other, id)).statusCode).toBe(404);
+    const restored = await restoreProjectHere(other, id);
+    expect(restored.statusCode).toBe(404);
+    const stillTrashed = await real
+      .as("owner")
+      .selectFrom("projects")
+      .select("state")
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(stillTrashed.state).toBe("trashed");
+    expect((await listHere(other)).json()).toEqual([]);
   });
 });

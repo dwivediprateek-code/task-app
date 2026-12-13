@@ -2,7 +2,12 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/open-database.ts";
-import { getProject, listProjects, moveProject } from "../features/project-changes/index.ts";
+import {
+  getProject,
+  listProjects,
+  moveProject,
+  restoreProject,
+} from "../features/project-changes/index.ts";
 import { createProject, editProject, isProjectId } from "../features/projects/index.ts";
 import { addStep, isChangeId } from "../features/tasks/index.ts";
 import { requiresSignIn } from "./signed-in.ts";
@@ -15,6 +20,8 @@ const createBody = z.object({
   name: z.string(),
   doneWhen: z.string().optional(),
 });
+
+const changeBody = z.object({ changeId: z.string() });
 
 const moveBody = z.object({
   changeId: z.string(),
@@ -127,6 +134,33 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
     return result.project;
+  });
+
+  // AC-004.10: a project in Trash comes back with the tasks deleted along with it.
+  server.post("/api/projects/:id/restore", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+
+    const id = (request.params as { id?: string }).id ?? "";
+    if (!isProjectId(id)) return reply.code(404).send({ code: "not_found" });
+
+    const body = changeBody.safeParse(request.body);
+    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+    if (!isChangeId(body.data.changeId)) {
+      return reply.code(422).send({ code: "invalid", fields: { changeId: "invalid" } });
+    }
+
+    const result = await restoreProject(
+      deps.database.withAccount,
+      accountId,
+      { id, changeId: body.data.changeId },
+      deps.now(),
+    );
+    if (!result.ok) {
+      if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
+      return reply.code(409).send({ code: "changed" });
+    }
+    return { project: result.project, placesReplaced: result.placesReplaced };
   });
 
   // AC-004.2: a step becomes a Ready task in the project, all or nothing.
