@@ -535,3 +535,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** Each had one reading that fitted R-001 and R-002. Newest first uses the server's time, so a device with a wrong clock can't upset the list. Each ID also holds the device's time, so this can change later. The plan must say how the two database roles save an account and its places together without widening what either can read.
 - **Date:** 2026-12-13
 - **Affects:** R-001 to R-003, AC-001.1 to AC-001.12
+
+## D-056 · Business rules · Cheap
+
+- **Question:** How are the gaps from the second independent review of feature 001 settled?
+- **Answer:** 11 findings from GLM-5.3-Flash, none blocking, all settled in the spec. The main ones: emails are matched in ordinary lower case, worked out in one place, older time zone names are accepted, and the two-account warning comes before any other redirect. The sign-in cookie always needs HTTPS, even in tests.
+- **Decided by:** Agent default, awaiting the owner's approval of feature 001
+- **Why:** The cookie point was tested on 2026-12-13. Over plain HTTP on 127.0.0.1, Chromium 159 and Firefox 159 kept a `__Host-` cookie and WebKit 27.2 dropped it. Over HTTPS all three kept it. Weakening the cookie for tests would mean testing something we don't ship. No third round, because the remaining points were one-line clarifications.
+- **Date:** 2026-12-13
+- **Affects:** R-001, AC-001.1, AC-001.3, AC-001.6, AC-001.10 to AC-001.12
