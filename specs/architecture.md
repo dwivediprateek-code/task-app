@@ -88,6 +88,7 @@ Tests use throwaway databases named `test_…` and refuse to run against any oth
 - A new record carries an ID made on the device, so sending it twice creates one.
 - An edit sends only the fields that changed.
 - A change of state is one request with everything that goes with it, saved together or not at all.
+- A change of state also carries its own ID. A repeat isn't done twice, and undo is refused if something else has changed the task since.
 
 ## Moving it later (N-005)
 

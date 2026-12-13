@@ -17,7 +17,7 @@ RESET ||--o{ RESET_ANSWER : records
 | Account | email, email in lower case (unique), password hash, time zone, reset day, reset line dismissed on |
 | Place | name, colour, position, is Anywhere |
 | Project | name, done when, state, state before trash, trashed at, finished at, last looked at |
-| Task | words, note, state, place, project, with whom, handed over on, due on, bring back on, ready since, done at, state before trash, trashed at, last looked at |
+| Task | words, note, state, place, project, with whom, handed over on, due on, bring back on, ready since, done at, state before trash, trashed at, last looked at, last change, words and note before sorting |
 | Reset | started at, current step, result of each step (clear or skipped), finished at, counted or not, first day of its reset week |
 | Reset answer | step, item, answer, at |
 | Session | token hash, last used at, expires at |
@@ -25,6 +25,8 @@ RESET ||--o{ RESET_ANSWER : records
 ## Rules
 
 - IDs are UUIDv7. Tasks get theirs on the device. A repeat with the same ID and account returns the first result. An ID that belongs to another account is refused without saying why.
+- Each change of a task's state carries an ID made on the device. A repeat isn't done twice, and undo works only if that change is still the latest (D-064).
+- The words and note from before sorting are kept only until the task next changes, so undo can restore them exactly.
 - Links between records must stay within one account, enforced by the database.
 - Moments are stored in UTC. Due, bring back and handed over are plain dates.
 - Stuck is worked out when shown, never stored.

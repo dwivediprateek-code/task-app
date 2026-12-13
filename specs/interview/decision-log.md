@@ -607,3 +607,21 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" to the whole list.
 - **Date:** 2026-12-13
 - **Affects:** feature 002, R-005, R-006
+
+## D-064 · Architecture · Cheap
+
+- **Question:** How is feature 002 built?
+- **Answer:** As in its `plan.md` and `design.md`. The main choices: each change of a task's state carries an ID made on the device, the words and note from before sorting are kept until the task next changes, a card waits for the server before the next one shows, and the half-filled card lives outside the screen.
+- **Decided by:** Agent default, awaiting the owner's agreement to the plan
+- **Why:** One ID settles both "was this already done?" and "has it changed since?". The database change, asking before Back, and selecting on tap were each tried on this computer on 2026-12-13. No new packages, and no one-way doors.
+- **Date:** 2026-12-13
+- **Affects:** feature 002, data model, architecture, every later change to a task
+
+## D-065 · Architecture · Cheap
+
+- **Question:** Is the plan for feature 002 agreed?
+- **Answer:** Yes, as in D-064, and the build may start.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "next" to the plan and its risks.
+- **Date:** 2026-12-13
+- **Affects:** feature 002

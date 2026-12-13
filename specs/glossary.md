@@ -19,6 +19,10 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Handed over on | `handedOverOn` | `handed_over_on` | |
 | Due | `dueOn` | `due_on` | deadline |
 | Bring back on | `bringBackOn` | `bring_back_on` | defer, snooze, start date |
+| Ready since | `readySince` | `ready_since` | |
+| Change ID | `changeId` | `last_change_id` | version, revision |
+| Tick, done | `finishTask()` | `done_at` | complete, check |
+| Skip | `skip()` | never stored | snooze, defer |
 | Catch | `catchThought()` | | capture, collect, quick add |
 | Sort, File it | `sortTask()` | | process, triage |
 | Weekly reset | `Reset` | `resets` | review |
