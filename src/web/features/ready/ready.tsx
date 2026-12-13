@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { groupByPlace } from "../../../shared/ready.ts";
+import { compareReady, groupByPlace } from "../../../shared/ready.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
+import { ticking, useTicked } from "../../data/ticking.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { usePlaces } from "../../data/use-places.ts";
@@ -39,24 +40,84 @@ function rememberPlace(accountId: string, placeId: string): void {
   }
 }
 
-function Tasks({ tasks }: { tasks: ReadyItem[] }) {
+function Tasks({
+  tasks,
+  focusMemory,
+  announce,
+}: {
+  tasks: ReadyItem[];
+  focusMemory: RefObject<{ taskId: string; ids: string[] } | null>;
+  announce: (text: string) => void;
+}) {
+  const ticked = useTicked();
+  const done = new Map(ticked.tasks.map((entry) => [entry.task.id, entry]));
+  const ids = tasks.map((task) => task.id);
+
   return (
     <ul className="ready-tasks">
-      {tasks.map((task) => (
-        <li className="ready-task" key={task.id}>
-          <label className="ready-task-label">
-            <input
-              className="ready-tick"
-              type="checkbox"
-              checked={false}
-              disabled
-              readOnly
-              aria-label={`Tick ${task.words}`}
-            />
-            <span className="ready-words">{task.words}</span>
-          </label>
-        </li>
-      ))}
+      {tasks.map((task) => {
+        const entry = done.get(task.id);
+        return (
+          <li
+            className={`ready-task${entry ? " ready-task-done" : ""}`}
+            key={task.id}
+            data-ready-task={task.id}
+          >
+            <label className="ready-task-label">
+              <input
+                className="ready-tick"
+                type="checkbox"
+                checked={entry !== undefined}
+                onChange={() => {
+                  if (entry) {
+                    announce("Undone");
+                    void ticking.undo(task.id);
+                  } else {
+                    announce("Done");
+                    void ticking.tick(task);
+                  }
+                }}
+                onFocus={() => {
+                  focusMemory.current = { taskId: task.id, ids };
+                }}
+                aria-label={`${entry ? "Undo" : "Tick"} ${task.words}`}
+              />
+              <span className="ready-words">{task.words}</span>
+            </label>
+            {entry ? (
+              <div className="ready-tick-state">
+                {entry.status === "not-saved" ? (
+                  <>
+                    <span className="ready-not-saved" role="alert">
+                      Not saved
+                    </span>
+                    <Button
+                      type="button"
+                      variant="quiet"
+                      onClick={() => void ticking.retry(task.id)}
+                    >
+                      Try again
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="quiet"
+                    className="ready-undo"
+                    onFocus={() => ticking.hold(task.id, "focus", true)}
+                    onBlur={() => ticking.hold(task.id, "focus", false)}
+                    onPointerEnter={() => ticking.hold(task.id, "pointer", true)}
+                    onPointerLeave={() => ticking.hold(task.id, "pointer", false)}
+                    onClick={() => void ticking.undo(task.id)}
+                  >
+                    Undo
+                  </Button>
+                )}
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -66,10 +127,61 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const places = usePlaces(accountId);
   const unsorted = useUnsorted(accountId);
   const queue = useUnsavedThoughts(unsaved);
+  const ticked = useTicked();
   const wide = useMedia("(min-width: 720px)");
   const [openPlace, setOpenPlace] = useState(() => rememberedPlace(accountId));
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusMemory = useRef<{ taskId: string; ids: string[] } | null>(null);
+  const tickedIds = useRef<string[]>([]);
+  tickedIds.current = ticked.tasks.map((entry) => entry.task.id);
+  const [announcement, setAnnouncement] = useState("");
 
-  const groups = ready.data && places.data ? groupByPlace(places.data, ready.data) : [];
+  useEffect(() => {
+    ticking.resumeFor(accountId);
+  }, [accountId]);
+
+  // AC-002.9: leaving Ready ends the chance to undo; a save in flight carries on.
+  useEffect(() => () => ticking.leave(), []);
+
+  // A fresh list settles anything it no longer holds, and anything it now holds.
+  useEffect(() => {
+    if (!ready.data) return;
+    const ids = new Set(ready.data.map((task) => task.id));
+    ticking.dropGone([...ids, ...tickedIds.current]);
+  }, [ready.data]);
+
+  // AC-002.9: when the task focus is on goes, focus moves to the next one, never the top.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a tick leaving is the trigger; the effect reads the DOM.
+  useEffect(() => {
+    const memory = focusMemory.current;
+    if (!memory) return;
+    const stillShown = document.querySelector(`[data-ready-task="${memory.taskId}"]`);
+    if (stillShown) return;
+    const active = document.activeElement;
+    const lostFocus = active === document.body || active === null;
+    const remaining = memory.ids.filter((id) =>
+      document.querySelector(`[data-ready-task="${id}"]`),
+    );
+    const index = memory.ids.indexOf(memory.taskId);
+    const nextId = remaining[index] ?? remaining[index - 1];
+    const next = nextId
+      ? document.querySelector<HTMLInputElement>(`[data-ready-task="${nextId}"] .ready-tick`)
+      : null;
+    focusMemory.current = null;
+    if (next && lostFocus) next.focus();
+    else if (!next && lostFocus) heading.current?.focus();
+    else if (!lostFocus) return;
+  }, [ticked.tasks]);
+
+  const done = new Set(ticked.tasks.map((entry) => entry.task.id));
+  const saved = ready.data ?? [];
+  const shown = [...saved];
+  for (const entry of ticked.tasks) {
+    if (!shown.some((task) => task.id === entry.task.id)) shown.push(entry.task);
+  }
+  shown.sort(compareReady);
+
+  const groups = ready.data && places.data ? groupByPlace(places.data, shown) : [];
   const shownOpen = groups.some((group) => group.place.id === openPlace)
     ? openPlace
     : (groups[0]?.place.id ?? null);
@@ -88,7 +200,12 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
 
   return (
     <section className="ready">
-      <h1>Ready</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        Ready
+      </h1>
+      <p className="visually-hidden" role="status" aria-live="polite">
+        {announcement}
+      </p>
 
       {loading && !ready.data ? <p role="status">Loading what's ready…</p> : null}
 
@@ -138,9 +255,11 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
                   aria-hidden="true"
                 />
                 <span>{group.place.name}</span>
-                <span className="ready-count">{group.tasks.length}</span>
+                <span className="ready-count">
+                  {group.tasks.filter((task) => !done.has(task.id)).length}
+                </span>
               </h2>
-              <Tasks tasks={group.tasks} />
+              <Tasks tasks={group.tasks} focusMemory={focusMemory} announce={setAnnouncement} />
             </section>
           ))}
         </section>
@@ -166,10 +285,14 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
                       aria-hidden="true"
                     />
                     <span>{group.place.name}</span>
-                    <span className="ready-count">{group.tasks.length}</span>
+                    <span className="ready-count">
+                      {group.tasks.filter((task) => !done.has(task.id)).length}
+                    </span>
                   </button>
                 </h2>
-                {isOpen ? <Tasks tasks={group.tasks} /> : null}
+                {isOpen ? (
+                  <Tasks tasks={group.tasks} focusMemory={focusMemory} announce={setAnnouncement} />
+                ) : null}
               </section>
             );
           })}

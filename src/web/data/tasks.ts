@@ -50,3 +50,19 @@ export function listReady(signal?: AbortSignal) {
     ...(signal ? { signal } : {}),
   });
 }
+
+export function finishTask(id: string, changeId: string) {
+  return request(`/api/tasks/${encodeURIComponent(id)}/done`, z.object({ id: z.string() }), {
+    method: "POST",
+    body: { changeId },
+    account: accountHeader(),
+  });
+}
+
+export function undoFinish(id: string, changeId: string, undoes: string) {
+  return request(`/api/tasks/${encodeURIComponent(id)}/undo-done`, readyItem, {
+    method: "POST",
+    body: { changeId, undoes },
+    account: accountHeader(),
+  });
+}

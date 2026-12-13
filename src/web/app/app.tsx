@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router";
 import { messages } from "../../shared/messages.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
+import { ticking } from "../data/ticking.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
@@ -47,6 +48,7 @@ export function App() {
   /** Everything that belonged to the account goes, so Back can't show its thoughts again. */
   function signedOut() {
     unsaved.discard();
+    ticking.discard();
     forgetPageAccount();
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
@@ -79,6 +81,7 @@ export function App() {
         onContinue={() => {
           // Continue opens the account the browser now has, and drops the first account's queue.
           unsaved.discard();
+          ticking.discard();
           forgetAccountLists();
           becomeAccount(state.account);
           void queryClient.invalidateQueries({ queryKey: ["session"] });

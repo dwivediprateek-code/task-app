@@ -29,6 +29,8 @@ export type TickList = {
   leave: () => void;
   /** A fresh list without the task means its save worked, so it goes without a second thought. */
   dropGone: (ids: readonly string[]) => void;
+  /** Another account, or signing out: nothing from this account may stay on screen. */
+  clear: () => void;
 };
 
 type Internal = {
@@ -254,6 +256,12 @@ export function createTickList({
         if (!present.has(entry.task.id)) clearTimer(entry.task.id);
       }
       entries = kept;
+      notify();
+    },
+    clear() {
+      for (const entry of entries) clearTimer(entry.task.id);
+      if (entries.length === 0) return;
+      entries = [];
       notify();
     },
   };

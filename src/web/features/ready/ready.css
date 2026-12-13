@@ -176,3 +176,24 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.ready-task-done .ready-words {
+  text-decoration: line-through;
+}
+
+.ready-tick-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0 0 0.5rem calc(var(--touch) + 0.5rem);
+}
+
+.ready-not-saved {
+  color: #a3271c;
+  font-weight: 700;
+}
+
+.ready-undo {
+  min-height: var(--touch);
+}
