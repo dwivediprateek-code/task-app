@@ -89,7 +89,7 @@ Name each test after its criterion, and use a fixed clock.
 
 ```ts
 // Good
-test("AC-002.3 ticking the last task can be undone for 5 seconds", ...);
+test("AC-002.9 ticking the last task can be undone for 5 seconds", ...);
 // Bad
 test("works", ...);
 ```

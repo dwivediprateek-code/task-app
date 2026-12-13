@@ -89,7 +89,7 @@ The product never names or hints at the method that inspired it (D-024).
 - **Requirement:** a person sorts loose ends one at a time, oldest first, by filling in one card and pressing "File it".
 - **Why:** D-039
 - **The card:**
-  - **First step** ("What you're waiting for" when someone else has it): starts with the original words, selected and ready to replace. Required, 1 to 500 characters.
+  - **First step** ("What you're waiting for" when someone else has it): starts with the original words, selected and ready to replace. On a phone they're selected when tapped, so the keyboard doesn't cover the places (D-060). Required, 1 to 500 characters.
   - **Who:** Me (chosen to start with) or Someone else. Someone else swaps Place for a name, required, 1 to 60 characters.
   - **Place:** the person's places as coloured buttons. Required for Me. Nothing is chosen to start with.
   - **Project:** None (to start with), an existing active project, or a new one, whose name starts as the first 120 characters of the original words.
@@ -101,10 +101,11 @@ The product never names or hints at the method that inspired it (D-024).
   - "Keep for later" keeps whatever is filled in except a name. "Already done" keeps everything filled in. "Delete" ignores the card and puts the original in Trash. If the first step was emptied, the first two use the original words.
   - Switching between Me and Someone else keeps what was typed on both sides until a button is pressed. Only the chosen side is saved. If that drops a "Bring back on" date, the card says so before filing.
   - Nothing is saved until a button is pressed, then everything on the card is saved together. A new project is created only then, so a card that isn't filed leaves no empty project.
-  - If the words were changed, the original words are kept in the note.
+  - If the words were changed, the original words are kept at the start of the note. If that would pass the note's limit in R-008, nothing is saved and the card offers the original words back (D-060).
+  - If the loose end has a note, the card shows it behind "Note", to read only (D-060).
   - "Skip" leaves it in Unsorted and shows the next. Skipped ones return when sorting is next opened, still oldest first.
   - Leaving or skipping a changed card asks first: keep editing or discard.
-  - After each one, "Undo" is offered on that device until the next one is finished or sorting is closed. If the task has since changed elsewhere, undo says so and does nothing. It works for all four buttons, and puts the loose end back exactly as it was: original words, original note, no project or dates, and out of Trash if it was deleted. A project created by that card is removed for good if nothing else is in it.
+  - After each one, "Undo" is offered on that device until the next one is finished or sorting is closed. If the task has since changed elsewhere, undo says so and does nothing. It works for all four buttons, and puts the loose end back exactly as it was: original words, original note, no project or dates, and out of Trash if it was deleted. A project created by that card is removed for good if nothing else is in it. The card opens again as it was filled in (D-060).
   - Ends with "All sorted" and a link to Ready, or with the number skipped. Opening sorting with nothing to sort shows "All sorted" too. Inside a weekly reset this ending is replaced by step 1's own (R-010).
   - Desktop: Tab moves through the fields, 1 to 8 chooses a place when not typing, and Ctrl or Cmd with Enter files it.
 - **Edge cases:** if it was already sorted on another device, say so and move on. Sorting needs a connection. If saving fails, the card stays filled in.
@@ -118,7 +119,7 @@ The product never names or hints at the method that inspired it (D-024).
   - Order within a place: overdue, due today, due later by date, then no due date. Ties go to whichever became Ready first.
   - Places with nothing ready are hidden. Places keep the person's order.
   - Desktop: side-by-side columns, scrolling sideways past five. Phone: stacked bands with counts. One is open at a time, starting with the last one opened on that device. If the device has forgotten, or that place is hidden, the first opens.
-  - Ticking marks it done. It stays visible, struck through, for 5 seconds with "Undo", then goes. After that it can be reopened from Done, as Ready. It asks for a place if it has none, and any name is dropped.
+  - Ticking marks it done. It stays visible, struck through, for 5 seconds with "Undo", then goes. The 5 seconds wait while the keyboard focus or mouse pointer is on "Undo" (D-061). After that it can be reopened from Done, as Ready. It asks for a place if it has none, and any name is dropped.
   - If that leaves its project stuck, the app asks "What's next for (project)?" with a box and the places, which add a Ready task to the project. It also offers "Project finished", which follows the finishing rule in R-007, and "Not now".
 - **Edge cases:** nothing ready shows a message and the most useful next move: sort loose ends if any, otherwise a stuck project, otherwise add a thought.
 

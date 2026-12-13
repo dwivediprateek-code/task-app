@@ -571,3 +571,39 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "next" to the plan and its risks.
 - **Date:** 2026-12-13
 - **Affects:** feature 001
+
+## D-060 · Journeys · Cheap
+
+- **Question:** Which details of the sorting card were left open?
+- **Answer:** On a phone the keyboard stays closed until the first step is tapped. The card shows an existing note, to read only. Changed words go at the start of the note, and if the note has no room, nothing is saved and the card offers the original words back. After "Undo" the card opens again as it was filled in. A save that got no answer can be tried again without being called "sorted elsewhere".
+- **Decided by:** Agent default, awaiting the owner's approval of feature 002. These add detail to the frozen R-005
+- **Why:** An open phone keyboard would cover the places, and the quickest path is one tap on a place. The usual reason to undo is a wrong place, so retyping the first step would punish a small slip. Refusing a full note follows D-052: text is never cut.
+- **Date:** 2026-12-13
+- **Affects:** R-005, AC-002.1 to AC-002.6, AC-002.13
+
+## D-061 · Accessibility · Cheap
+
+- **Question:** "Undo" after a tick lasts 5 seconds (R-006), but N-002 promises WCAG 2.2 AA, which asks for more time where there's a time limit. Which gives?
+- **Answer:** Neither. The task counts as done at once, and the 5 seconds wait while the keyboard focus or mouse pointer is on "Undo". From 003 a task can also be reopened from Done at any time.
+- **Decided by:** Agent default, awaiting the owner's approval of feature 002. This adds detail to the frozen R-006
+- **Why:** Someone using a keyboard needs time to reach the button. Saving at once means closing the app never loses a tick.
+- **Date:** 2026-12-13
+- **Affects:** R-006, AC-002.9
+
+## D-062 · Scope · Cheap
+
+- **Question:** What can't be done between 002 and 003, and does this spec need an independent review?
+- **Answer:** A ticked task can't be brought back after its 5 seconds, a filed task's note can't be read, and a mistaken thought can't be deleted. No spec review. The independent code review in `sdd-validate` still happens.
+- **Decided by:** Agent default, awaiting the owner's approval of feature 002
+- **Why:** Only pretend tasks exist until 008, and a temporary Done list would be thrown away. The feature doesn't change sign-in rules, and the database change only adds, so none of the triggers for a review apply.
+- **Date:** 2026-12-13
+- **Affects:** feature 002
+
+## D-063 · Scope · Cheap
+
+- **Question:** Is the spec for feature 002 approved?
+- **Answer:** Yes, with D-060 to D-062, including the details they add to the frozen R-005 and R-006.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" to the whole list.
+- **Date:** 2026-12-13
+- **Affects:** feature 002, R-005, R-006
