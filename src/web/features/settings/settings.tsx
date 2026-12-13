@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { messages } from "../../../shared/messages.ts";
+import { setShortcutsEnabled, shortcutsEnabled } from "../../../shared/shortcuts.ts";
 import type { Account } from "../../data/session.ts";
 import { signOutHere } from "../../data/session.ts";
 import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { Button } from "../../ui/button.tsx";
+import { ShortcutList } from "../../ui/shortcut-list.tsx";
+import { ShortcutSwitch } from "../../ui/shortcut-switch.tsx";
 import "./settings.css";
 
 /**
@@ -23,6 +26,7 @@ export function Settings({
   const [asking, setAsking] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [shortcutsOn, setShortcutsOn] = useState(() => shortcutsEnabled());
 
   async function signOut() {
     if (signingOut) return;
@@ -46,6 +50,16 @@ export function Settings({
 
       <h2>Account</h2>
       <p className="settings-email">{account.email}</p>
+
+      <h2>Keyboard shortcuts</h2>
+      <ShortcutSwitch
+        enabled={shortcutsOn}
+        onChange={(on) => {
+          setShortcutsEnabled(on);
+          setShortcutsOn(on);
+        }}
+      />
+      <ShortcutList />
 
       {asking ? (
         <dialog className="sign-out-asking" open aria-labelledby="sign-out-question">

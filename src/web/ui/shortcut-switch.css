@@ -1,0 +1,43 @@
+.shortcut-switch {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.shortcut-switch input {
+  appearance: none;
+  flex: none;
+  width: 72px;
+  height: 44px;
+  margin: 0;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  position: relative;
+  cursor: pointer;
+}
+
+.shortcut-switch input::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ink);
+  transform: translateY(-50%);
+  transition: left 120ms ease-in-out;
+}
+
+.shortcut-switch input:checked {
+  background: var(--ink);
+}
+
+.shortcut-switch input:checked::after {
+  left: 32px;
+  background: var(--paper);
+}

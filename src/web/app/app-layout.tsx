@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { Account } from "../data/session.ts";
 import { unsaved } from "../data/unsaved.ts";
@@ -6,12 +6,18 @@ import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { ThoughtBox } from "../features/tasks/thought-box.tsx";
 import { UnsavedStrip } from "../features/tasks/unsaved-strip.tsx";
 import { useUnsorted } from "../features/tasks/use-unsorted.ts";
+import { ShortcutDialog } from "./shortcut-dialog.tsx";
+import { useShortcutKeys } from "./shortcuts.ts";
 
 /** The box, the menu and the Not saved strip are on every signed-in screen (R-003). */
 export function AppLayout({ account, children }: { account: Account; children: ReactNode }) {
   const at = useLocation();
   const queue = useUnsavedThoughts(unsaved);
   const list = useUnsorted(account.id);
+  const [helpOpen, setHelpOpen] = useState(false);
+
+  const showHelp = useCallback(() => setHelpOpen(true), []);
+  useShortcutKeys({ onHelp: showHelp });
 
   // Signed in to this page's own account again: send what was waiting (AC-001.12).
   useEffect(() => {
@@ -42,6 +48,7 @@ export function AppLayout({ account, children }: { account: Account; children: R
         <UnsavedStrip unsaved={unsaved} />
       </header>
       <main className="app-main">{children}</main>
+      <ShortcutDialog open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   );
 }
