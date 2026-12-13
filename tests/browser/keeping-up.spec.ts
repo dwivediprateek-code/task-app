@@ -22,7 +22,7 @@ test("AC-001.8 a thought from the other device appears within 60 seconds", async
   await catchOn(other, "From the other device");
   await other.close();
 
-  await page.clock.fastForward(60_000);
+  await page.clock.runFor(60_000);
 
   await expect(page.getByText("From the other device")).toBeVisible();
   await expect(box).toHaveValue("Half typed, not sent");
@@ -35,13 +35,13 @@ test("AC-001.8 a failed check keeps the list and says it may be out of date", as
   await catchOn(page, "Already loaded");
 
   await page.route("**/api/tasks?state=unsorted", (route) => route.abort());
-  await page.clock.fastForward(60_000);
+  await page.clock.runFor(60_000);
 
   await expect(page.getByText("This list may be out of date.")).toBeVisible();
   await expect(page.getByText("Already loaded")).toBeVisible();
 
   await page.unroute("**/api/tasks?state=unsorted");
-  await page.clock.fastForward(60_000);
+  await page.clock.runFor(60_000);
   await expect(page.getByText("This list may be out of date.")).toHaveCount(0);
 });
 
