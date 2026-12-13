@@ -28,7 +28,7 @@
 .list-words {
   display: inline-flex;
   align-items: center;
-  min-height: var(--touch);
+  min-height: calc(var(--touch) + 2px);
   color: var(--ink);
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -48,6 +48,7 @@
 .list-edit {
   display: inline-flex;
   align-items: center;
+  min-height: calc(var(--touch) + 2px);
   text-decoration: none;
 }
 
