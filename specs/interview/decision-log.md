@@ -562,3 +562,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** The database rules, password cost, time zone check and address check were each tried on this computer on 2026-12-13. No new packages.
 - **Date:** 2026-12-13
 - **Affects:** feature 001, architecture
+
+## D-059 · Architecture · Costly
+
+- **Question:** Is the plan for feature 001 agreed?
+- **Answer:** Yes, as in D-058, and the build may start.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "next" to the plan and its risks.
+- **Date:** 2026-12-13
+- **Affects:** feature 001

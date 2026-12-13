@@ -1,6 +1,6 @@
 # 001 Catch thoughts: plan
 
-Status: Draft
+Status: Agreed
 
 `Status:` is Draft or Agreed. Only the owner agrees a plan, and scripts/spec-gate.sh reads that line.
 
