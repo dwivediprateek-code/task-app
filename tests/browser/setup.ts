@@ -176,6 +176,27 @@ export async function moveByRequest(
   );
 }
 
+/** Edits a task through the request, so a test can act like another device. */
+export async function editTaskByRequest(
+  page: Page,
+  id: string,
+  fields: { words?: string; note?: string; placeId?: string | null; projectId?: string | null },
+): Promise<void> {
+  const accountId = await accountIdOn(page);
+  const changeId = uuidv7();
+  await page.evaluate(
+    async ({ id, fields, changeId, accountId }) => {
+      const answer = await fetch(`/api/tasks/${id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify({ changeId, ...fields }),
+      });
+      if (!answer.ok) throw new Error(`editing answered ${answer.status}`);
+    },
+    { id, fields, changeId, accountId },
+  );
+}
+
 export type TestProjectDetail = TestProject & {
   tasks: Array<{
     id: string;

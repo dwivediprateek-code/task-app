@@ -61,10 +61,12 @@ export function TickRow({
           onFocus={onFocus}
           aria-label={`${done ? "Undo" : "Tick"} ${task.words}`}
         />
-        <Link className="ready-words" to={to} state={linkState}>
-          {task.words}
-        </Link>
-        {under}
+        <div className="ready-row-text">
+          <Link className="ready-words" to={to} state={linkState}>
+            {task.words}
+          </Link>
+          {under}
+        </div>
       </label>
       {entry ? (
         <div className="ready-tick-state">

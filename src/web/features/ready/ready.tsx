@@ -71,6 +71,11 @@ function Tasks({
             task={task}
             done={shownDone}
             entry={entry}
+            under={
+              task.projectName ? (
+                <span className="ready-project">{task.projectName}</span>
+              ) : undefined
+            }
             onFocus={() => {
               focusMemory.current = { taskId: task.id, ids };
             }}

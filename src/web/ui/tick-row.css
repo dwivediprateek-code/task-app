@@ -29,6 +29,16 @@
   overflow-wrap: anywhere;
 }
 
+.ready-row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ready-project {
+  font-size: 0.9rem;
+}
+
 .ready-task-done .ready-words {
   text-decoration: line-through;
 }

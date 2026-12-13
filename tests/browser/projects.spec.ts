@@ -2,6 +2,8 @@ import { expect, test } from "./app-test.ts";
 import {
   addStepByRequest,
   createProjectByRequest,
+  editTaskByRequest,
+  fileByRequest,
   getProjectByRequest,
   listByRequest,
   moveByRequest,
@@ -629,4 +631,114 @@ test("AC-004.8 and AC-004.10 the counts on More include projects", async ({ page
   await expect(page.locator(".more-link").filter({ hasText: "Later" })).toContainText("1");
   await expect(page.locator(".more-link").filter({ hasText: "Done" })).toContainText("1");
   await expect(page.locator(".more-link").filter({ hasText: "Trash" })).toContainText("1");
+});
+
+test("AC-004.11 a task's project is shown, and can be changed to another or None", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const first = await createProjectByRequest(page, "Garden fence");
+  const second = await createProjectByRequest(page, "Japan trip");
+  const task = await addStepByRequest(page, first.id, "Order the panels", computer.id);
+
+  await page.goto(`/tasks/${task.id}`);
+  const select = page.getByLabel("Project");
+  await expect(select).toHaveValue(first.id);
+  await select.selectOption(second.id);
+  await use(page.getByRole("button", { name: "Save changes" }));
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  expect((await getProjectByRequest(page, second.id)).tasks.map((item) => item.id)).toEqual([
+    task.id,
+  ]);
+
+  await select.selectOption("");
+  await use(page.getByRole("button", { name: "Save changes" }));
+  const ready = await listByRequest(page, "ready");
+  expect(ready.find((item) => item.id === task.id)?.projectId).toBeNull();
+});
+
+test("AC-004.11 a project in Later is still listed on its task", async ({ page }) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  await moveProjectByRequest(page, project.id, "active", "later");
+
+  await page.goto(`/tasks/${task.id}`);
+  const select = page.getByLabel("Project");
+  await expect(select).toHaveValue(project.id);
+  await expect(select.locator("option").filter({ hasText: "Garden fence" })).toHaveCount(1);
+});
+
+test("AC-004.12 a project no longer active is refused, and the task keeps its old project", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const task = await fileByRequest(page, {
+    original: "Call the plumber",
+    placeId: computer.id,
+  });
+  const target = await createProjectByRequest(page, "Garden fence");
+
+  await page.goto(`/tasks/${task.id}`);
+  const select = page.getByLabel("Project");
+  await moveProjectByRequest(page, target.id, "active", "later");
+  await select.selectOption(target.id);
+  await use(page.getByRole("button", { name: "Save changes" }));
+
+  await expect(page.getByText("That project isn't active any more.")).toBeVisible();
+  await expect(select).toHaveValue("");
+  const ready = await listByRequest(page, "ready");
+  expect(ready.find((item) => item.id === task.id)?.projectId).toBeNull();
+});
+
+test("AC-004.11 a project set on another device survives saving the words here", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const task = await fileByRequest(page, {
+    original: "Call the plumber",
+    placeId: computer.id,
+  });
+
+  await page.goto(`/tasks/${task.id}`);
+  await editTaskByRequest(page, task.id, { projectId: project.id });
+  await page.getByLabel("First step").fill("Call the plumber today");
+  await use(page.getByRole("button", { name: "Save changes" }));
+
+  const ready = await listByRequest(page, "ready");
+  const saved = ready.find((item) => item.id === task.id);
+  expect(saved?.words).toBe("Call the plumber today");
+  expect(saved?.projectId).toBe(project.id);
+});
+
+test("AC-004.2 Ready shows a task's project under its words", async ({ page }) => {
+  await signUpByHand(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Garden fence");
+  const inProject = await addStepByRequest(page, project.id, "Order the panels", computer.id);
+  const loose = await fileByRequest(page, {
+    original: "Call the plumber",
+    placeId: computer.id,
+  });
+
+  await page.goto("/ready");
+  await expect(
+    page.locator(`[data-ready-task="${inProject.id}"]`).getByText("Garden fence"),
+  ).toBeVisible();
+  await expect(
+    page.locator(`[data-ready-task="${loose.id}"]`).getByText("Garden fence"),
+  ).toHaveCount(0);
 });
