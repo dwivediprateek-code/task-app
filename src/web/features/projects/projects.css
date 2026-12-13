@@ -1,0 +1,141 @@
+.projects {
+  width: min(100%, 64rem);
+  margin: 0 auto;
+}
+
+.projects h1 {
+  margin: 0.5rem 0 1rem;
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  letter-spacing: -0.02em;
+}
+
+.projects-items {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.projects-item {
+  border-bottom: 1px solid #d8dde3;
+}
+
+.project-link {
+  display: grid;
+  gap: 0.25rem;
+  min-height: var(--touch);
+  padding: 0.6rem 0.25rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.project-link[aria-current="page"] {
+  background: var(--yellow);
+}
+
+.project-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.project-line {
+  font-size: 0.9rem;
+}
+
+.project-line-stuck {
+  color: #a3271c;
+  font-weight: 700;
+}
+
+.project-form {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.project-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.projects-stale {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--yellow);
+  border-radius: 6px;
+  background: var(--yellow);
+  font-weight: 700;
+}
+
+.projects-problem {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border: 2px solid #a3271c;
+  border-radius: 6px;
+}
+
+.projects-problem p {
+  margin: 0;
+}
+
+.project-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: 700;
+}
+
+.project-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.project-head h1 {
+  margin: 0;
+}
+
+.project-done-when {
+  margin: 0.5rem 0 1rem;
+}
+
+@media (min-width: 720px) {
+  .projects-split {
+    display: grid;
+    grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+  }
+
+  .project-page {
+    padding-left: 2rem;
+    border-left: 1px solid #d8dde3;
+  }
+
+  .projects-choose p {
+    margin-top: 0;
+  }
+
+  .project-back {
+    display: none;
+  }
+}
+
+@media (max-width: 719px) {
+  .projects-split[data-showing] {
+    display: block;
+  }
+
+  .projects[data-showing="project"] .projects-list {
+    display: none;
+  }
+
+  .projects[data-showing="list"] .project-page {
+    display: none;
+  }
+}

@@ -69,6 +69,12 @@ export function AppLayout({
             Unsorted ({count})
           </Link>
           <Link
+            to="/projects"
+            aria-current={at.pathname.startsWith("/projects") ? "page" : undefined}
+          >
+            Projects
+          </Link>
+          <Link
             to={
               ["/with-others", "/later", "/done", "/trash", "/settings"].includes(at.pathname)
                 ? `/more?from=${encodeURIComponent(at.pathname)}`

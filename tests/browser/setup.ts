@@ -54,6 +54,61 @@ export async function placesOn(page: Page): Promise<TestPlace[]> {
   ) as Promise<TestPlace[]>;
 }
 
+export type TestProject = {
+  id: string;
+  name: string;
+  doneWhen: string;
+  state: string;
+  lastChangeId: string;
+};
+
+/** Makes a project through the requests, so list tests start with one. */
+export async function createProjectByRequest(
+  page: Page,
+  name: string,
+  doneWhen = "",
+): Promise<TestProject> {
+  const accountId = await accountIdOn(page);
+  const id = uuidv7();
+  const changeId = uuidv7();
+  return page.evaluate(
+    async ({ id, changeId, name, doneWhen, accountId }) => {
+      const answer = await fetch("/api/projects", {
+        method: "POST",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify({ id, changeId, name, doneWhen }),
+      });
+      if (!answer.ok) throw new Error(`creating a project answered ${answer.status}`);
+      return answer.json();
+    },
+    { id, changeId, name, doneWhen, accountId },
+  ) as Promise<TestProject>;
+}
+
+/** Adds a step to a project through the requests, making a Ready task. */
+export async function addStepByRequest(
+  page: Page,
+  projectId: string,
+  words: string,
+  placeId: string,
+): Promise<TestReadyTask> {
+  const accountId = await accountIdOn(page);
+  const id = uuidv7();
+  const changeId = uuidv7();
+  return page.evaluate(
+    async ({ projectId, id, changeId, words, placeId, accountId }) => {
+      const answer = await fetch(`/api/projects/${projectId}/steps`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify({ id, changeId, words, placeId }),
+      });
+      if (!answer.ok) throw new Error(`adding a step answered ${answer.status}`);
+      return answer.json();
+    },
+    { projectId, id, changeId, words, placeId, accountId },
+  ) as Promise<TestReadyTask>;
+}
+
 /** Files a thought through the requests, so a Ready test doesn't have to sort by hand. */
 export async function catchByRequest(page: Page, words: string, note = ""): Promise<string> {
   const accountId = await accountIdOn(page);

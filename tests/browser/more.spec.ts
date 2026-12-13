@@ -17,14 +17,14 @@ test("AC-003.9 More shows the four lists with counts, and marks itself", async (
   await expectAccessible();
 });
 
-test("Settings lives in More, so the menu keeps Ready, Unsorted and More", async ({
+test("Settings lives in More, so the menu keeps Ready, Unsorted, Projects and More", async ({
   page,
   use,
   expectAccessible,
 }) => {
   await signUpByHand(page);
   const menu = page.getByRole("navigation", { name: "Main" });
-  await expect(menu.getByRole("link")).toHaveCount(3);
+  await expect(menu.getByRole("link")).toHaveCount(4);
   await expect(menu.getByRole("link", { name: "Settings" })).toHaveCount(0);
 
   await use(menu.getByRole("link", { name: "More" }));

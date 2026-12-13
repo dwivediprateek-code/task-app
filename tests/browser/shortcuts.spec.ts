@@ -13,6 +13,10 @@ test("AC-001.9 N catches, G then U goes to Unsorted, and ? lists the shortcuts",
   await page.keyboard.press("u");
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
 
+  await page.keyboard.press("g");
+  await page.keyboard.press("p");
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+
   await openSettings(page);
   await page.keyboard.press("?");
   const dialog = page.getByRole("dialog");
@@ -21,6 +25,7 @@ test("AC-001.9 N catches, G then U goes to Unsorted, and ? lists the shortcuts",
   await expect(dialog.getByText("Sort loose ends")).toBeVisible();
   await expect(dialog.getByText("Go to Ready")).toBeVisible();
   await expect(dialog.getByText("Go to Unsorted")).toBeVisible();
+  await expect(dialog.getByText("Go to Projects")).toBeVisible();
   await expect(dialog.getByText("File the card")).toBeVisible();
   await expect(dialog.getByText("Choose a place on a card")).toBeVisible();
   await expect(dialog.getByText("Show this list")).toBeVisible();
