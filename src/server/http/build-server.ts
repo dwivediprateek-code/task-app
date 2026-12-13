@@ -1,15 +1,19 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { Writable } from "node:stream";
 import helmet from "@fastify/helmet";
 import fastifyStatic from "@fastify/static";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, LogController } from "fastify";
 import type { Health } from "../../shared/health.ts";
+import { registerErrorsAndLogs } from "./errors-and-logs.ts";
 
 const screens = join(import.meta.dirname, "../../../dist/web");
 
 type Options = {
   databaseIsUp: () => Promise<boolean>;
   log?: boolean;
+  /** Only tests give this: where their log lines go. */
+  logStream?: Writable;
   /** Only tests give this: they need HTTPS because the sign-in cookie always asks for it. */
   https?: { key: Buffer; cert: Buffer };
 };
@@ -17,9 +21,17 @@ type Options = {
 export async function buildServer({
   databaseIsUp,
   log = false,
+  logStream,
   https,
 }: Options): Promise<FastifyInstance> {
-  const server = Fastify({ logger: log, ...(https ? { https } : {}) });
+  const server = Fastify({
+    logger: log ? (logStream ? { level: "info", stream: logStream } : true) : false,
+    // R-002: Fastify's own request lines can hold more than the log rule allows.
+    logController: new LogController({ disableRequestLogging: true }),
+    ...(https ? { https } : {}),
+  });
+
+  registerErrorsAndLogs(server);
 
   await server.register(helmet, {
     contentSecurityPolicy: {
