@@ -2,6 +2,7 @@
  * The tables as Kysely sees them. Columns arrive with the feature that uses them.
  * Sign-in uses `AccountsTables`; product work uses `ProductTables`.
  */
+import type { ProjectState } from "../../shared/projects.ts";
 
 export type AccountRow = {
   id: string;
@@ -34,8 +35,6 @@ export type PlaceRow = {
 };
 
 export type TaskState = "unsorted" | "ready" | "with_others" | "later" | "done" | "trashed";
-
-export type ProjectState = "active" | "later" | "finished" | "trashed";
 
 export type ProjectRow = {
   id: string;

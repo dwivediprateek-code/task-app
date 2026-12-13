@@ -1,0 +1,131 @@
+import { describe, expect, test } from "vitest";
+import {
+  checkProject,
+  compareProjects,
+  doneWhenLimit,
+  isStuck,
+  projectLine,
+  projectNameLimit,
+  suggestedName,
+} from "./projects.ts";
+
+const active = { state: "active" as const, ready: 0, withOthers: 0, comingBack: 0 };
+
+describe("isStuck", () => {
+  test("AC-004.5 an active project with nothing moving it is stuck", () => {
+    expect(isStuck(active)).toBe(true);
+  });
+
+  test("AC-004.5 any Ready, With others or coming back task stops it being stuck", () => {
+    expect(isStuck({ ...active, ready: 1 })).toBe(false);
+    expect(isStuck({ ...active, withOthers: 1 })).toBe(false);
+    expect(isStuck({ ...active, comingBack: 1 })).toBe(false);
+  });
+
+  test("AC-004.5 a project in Later, Done or Trash is never stuck", () => {
+    for (const state of ["later", "finished", "trashed"] as const) {
+      expect(isStuck({ ...active, state })).toBe(false);
+    }
+  });
+
+  test("AC-004.5 a project with no tasks, or only Later and Done ones, is stuck", () => {
+    // Later and Done tasks aren't counted at all, so the counts stay 0.
+    expect(isStuck(active)).toBe(true);
+  });
+});
+
+describe("projectLine", () => {
+  test("AC-004.5 stuck says so in words", () => {
+    expect(projectLine(active)).toBe("Stuck: no next step");
+  });
+
+  test("AC-004.5 Ready tasks come before With others, and count in words", () => {
+    expect(projectLine({ ...active, ready: 1, withOthers: 1 })).toBe("1 ready");
+    expect(projectLine({ ...active, ready: 2, withOthers: 1 })).toBe("2 ready");
+    expect(projectLine({ ...active, withOthers: 1 })).toBe("1 with others");
+    expect(projectLine({ ...active, withOthers: 3 })).toBe("3 with others");
+  });
+
+  test("AC-004.5 a project waiting for a date has no line until 005", () => {
+    expect(projectLine({ ...active, comingBack: 2 })).toBe("");
+  });
+});
+
+describe("compareProjects", () => {
+  test("AC-004.1 stuck ones come first", () => {
+    const stuck = { id: "b", name: "Zebra", stuck: true };
+    const moving = { id: "a", name: "Apple", stuck: false };
+    expect([moving, stuck].sort(compareProjects)).toEqual([stuck, moving]);
+  });
+
+  test("AC-004.1 then by name ignoring case, then by ID", () => {
+    const rows = [
+      { id: "3", name: "banana", stuck: false },
+      { id: "2", name: "Apple", stuck: false },
+      { id: "1", name: "apple", stuck: false },
+    ];
+    expect(rows.sort(compareProjects).map((row) => row.id)).toEqual(["1", "2", "3"]);
+  });
+
+  test("AC-004.1 two projects may share a name", () => {
+    const rows = [
+      { id: "b", name: "Same", stuck: false },
+      { id: "a", name: "Same", stuck: false },
+    ];
+    expect(rows.sort(compareProjects).map((row) => row.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("checkProject", () => {
+  test("AC-004.1 the name and Done when are trimmed and kept on one line", () => {
+    const check = checkProject({ name: "  Move\n house  ", doneWhen: " Every room\n is done " });
+    expect(check.name).toBe("Move house");
+    expect(check.doneWhen).toBe("Every room is done");
+    expect(check.fields).toEqual({});
+  });
+
+  test("AC-004.1 the name is required", () => {
+    expect(checkProject({ name: "   ", doneWhen: "" }).fields).toEqual({ name: "missing" });
+  });
+
+  test("AC-004.1 both limits count characters, not bytes", () => {
+    expect(checkProject({ name: "n".repeat(projectNameLimit), doneWhen: "" }).fields).toEqual({});
+    expect(checkProject({ name: "n".repeat(projectNameLimit + 1), doneWhen: "" }).fields).toEqual({
+      name: "too_long",
+    });
+    expect(checkProject({ name: "😀".repeat(projectNameLimit + 1), doneWhen: "" }).fields).toEqual({
+      name: "too_long",
+    });
+    expect(
+      checkProject({ name: "Move house", doneWhen: "d".repeat(doneWhenLimit) }).fields,
+    ).toEqual({});
+    expect(
+      checkProject({ name: "Move house", doneWhen: "😀".repeat(doneWhenLimit + 1) }).fields,
+    ).toEqual({ doneWhen: "too_long" });
+  });
+
+  test("AC-004.1 it says how many characters to remove", () => {
+    const check = checkProject({
+      name: "n".repeat(projectNameLimit + 2),
+      doneWhen: "d".repeat(doneWhenLimit + 3),
+    });
+    expect(check.removeName).toBe(2);
+    expect(check.removeDoneWhen).toBe(3);
+    expect(checkProject({ name: "Move house", doneWhen: "" }).removeName).toBe(0);
+  });
+});
+
+describe("suggestedName", () => {
+  test("AC-004.4 it takes the first 120 characters of the original words", () => {
+    expect(suggestedName("Call the plumber")).toBe("Call the plumber");
+    expect(suggestedName("a".repeat(150))).toBe("a".repeat(projectNameLimit));
+  });
+
+  test("AC-004.4 it counts code points, so an emoji is never cut in half", () => {
+    expect(suggestedName("😀".repeat(projectNameLimit + 5))).toBe("😀".repeat(projectNameLimit));
+  });
+
+  test("AC-004.4 line breaks become spaces", () => {
+    expect(suggestedName("Call the\nplumber")).toBe("Call the plumber");
+  });
+});
