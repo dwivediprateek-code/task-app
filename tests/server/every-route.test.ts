@@ -20,6 +20,7 @@ const triedFromSecondAccount = [
   "GET /api/tasks",
   "GET /api/tasks/:id",
   "GET /api/tasks/counts",
+  "PATCH /api/tasks/:id",
   "POST /api/tasks",
   "POST /api/tasks/:id/done",
   "POST /api/tasks/:id/move",

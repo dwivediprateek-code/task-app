@@ -145,6 +145,19 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   });
   expect(handed.statusCode).toBe(200);
 
+  // An edit logs the route and record, never the words, note or place.
+  const edited = await server.inject({
+    method: "PATCH",
+    url: `/api/tasks/${handedId}`,
+    headers: {
+      origin,
+      cookie: `__Host-taskapp-preview=${cookie}`,
+      "taskapp-account": accountId,
+    },
+    payload: { changeId: uuidv7(), words: privateWords, note: privateNote },
+  });
+  expect(edited.statusCode).toBe(200);
+
   const used = await signUp(privateEmail.toUpperCase(), privatePassword);
   expect(used.statusCode).toBe(409);
 
@@ -186,6 +199,8 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   expect(written).toContain('"route":"/api/tasks"');
   expect(written).toContain('"status":201');
   expect(written).toContain('"route":"/api/tasks/:id/sort"');
+  expect(written).toContain('"route":"/api/tasks/:id"');
+  expect(written).toContain('"status":200');
   expect(written).toContain('"route":"/api/explode"');
   expect(written).toContain('"code":"23505"');
   expect(written).toContain('"constraint":"accounts_email_key"');

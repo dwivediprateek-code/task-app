@@ -134,7 +134,19 @@ describe("AC-001.5 catching a thought", () => {
       headers: headersOf(browser),
     });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ id, words: "Has a note", note: "the long part" });
+    expect(response.json()).toEqual({
+      id,
+      words: "Has a note",
+      note: "the long part",
+      state: "unsorted",
+      placeId: null,
+      withWhom: null,
+      handedOverOn: null,
+      readySince: null,
+      doneAt: null,
+      trashedAt: null,
+      lastChangeId: null,
+    });
   });
 
   test("a missing or malformed ID in the address is not found", async () => {

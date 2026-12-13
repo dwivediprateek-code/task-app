@@ -7,6 +7,7 @@ import { accountTimeZone } from "../features/accounts/index.ts";
 import {
   catchThought,
   countStates,
+  editTask,
   finishTask,
   getTask,
   isChangeId,
@@ -52,6 +53,13 @@ const undoBody = z.object({
 
 const changeBody = z.object({ changeId: z.string() });
 
+const editBody = z.object({
+  changeId: z.string(),
+  words: z.string().optional(),
+  note: z.string().optional(),
+  placeId: z.string().nullable().optional(),
+});
+
 function accountOf(request: FastifyRequest): string | null {
   return request.accountId;
 }
@@ -91,6 +99,41 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     const task = await getTask(deps.database.withAccount, accountId, id);
     if (!task) return reply.code(404).send({ code: "not_found" });
     return task;
+  });
+
+  // AC-003.8: only the fields someone changed, so two devices don't overwrite each other.
+  server.patch("/api/tasks/:id", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+
+    const id = (request.params as { id?: string }).id ?? "";
+    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+
+    const body = editBody.safeParse(request.body);
+    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+    if (!isChangeId(body.data.changeId)) {
+      return reply.code(422).send({ code: "invalid", fields: { changeId: "invalid" } });
+    }
+
+    const result = await editTask(
+      deps.database.withAccount,
+      accountId,
+      {
+        id,
+        changeId: body.data.changeId,
+        ...(body.data.words === undefined ? {} : { words: body.data.words }),
+        ...(body.data.note === undefined ? {} : { note: body.data.note }),
+        ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
+      },
+      deps.now(),
+    );
+    if (!result.ok) {
+      if (result.code === "not_found" || result.code === "place_not_found") {
+        return reply.code(404).send({ code: result.code });
+      }
+      return reply.code(422).send({ code: "invalid", fields: result.fields });
+    }
+    return result.task;
   });
 
   server.post("/api/tasks", { preHandler: guard }, async (request, reply) => {
