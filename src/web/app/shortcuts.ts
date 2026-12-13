@@ -55,6 +55,11 @@ export function useShortcutKeys({ onHelp }: { onHelp: () => void }): void {
         void navigate("/ready");
         return;
       }
+      if (key === "l" && afterG) {
+        event.preventDefault();
+        void navigate("/later");
+        return;
+      }
       if (event.key === "?") {
         event.preventDefault();
         onHelp();

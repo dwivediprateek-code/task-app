@@ -7,6 +7,7 @@ export const shortcuts = [
   { keys: ["S"], description: "Sort loose ends" },
   { keys: ["G", "R"], description: "Go to Ready" },
   { keys: ["G", "U"], description: "Go to Unsorted" },
+  { keys: ["G", "L"], description: "Go to Later" },
   { keys: ["Ctrl", "Enter"], description: "File the card" },
   { keys: ["1", "–", "8"], description: "Choose a place on a card" },
   { keys: ["?"], description: "Show this list" },
