@@ -9,43 +9,6 @@
   letter-spacing: -0.02em;
 }
 
-.projects-items {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
-}
-
-.projects-item {
-  border-bottom: 1px solid #d8dde3;
-}
-
-.project-link {
-  display: grid;
-  gap: 0.25rem;
-  min-height: var(--touch);
-  padding: 0.6rem 0.25rem;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.project-link[aria-current="page"] {
-  background: var(--yellow);
-}
-
-.project-name {
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.project-line {
-  font-size: 0.9rem;
-}
-
-.project-line-stuck {
-  color: #a3271c;
-  font-weight: 700;
-}
-
 .project-form {
   display: grid;
   gap: 1rem;

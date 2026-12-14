@@ -36,7 +36,7 @@ test("AC-004.6 a step added to the question joins the project", async ({
   page,
   use,
   expectAccessible,
-}, testInfo) => {
+}) => {
   await signUpByHand(page);
   const { project, step, place } = await projectWithStep(page, "Garden fence", "Order the panels");
   // No fake clock here: the accessibility check needs the browser's own timers.
@@ -50,8 +50,7 @@ test("AC-004.6 a step added to the question joins the project", async ({
   await expect(page.getByRole("radio", { name: place.name })).toBeVisible();
   await expect(page.getByRole("button", { name: "Project finished" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Not now" })).toBeVisible();
-  // Firefox's content process segfaults inside axe on this state, so it is checked where it can be.
-  if (!testInfo.project.name.includes("firefox")) await expectAccessible();
+  await expectAccessible();
 
   await expect(page.locator(".whats-next")).toHaveAttribute("data-armed", "true");
   await page.getByLabel("Step").fill("Order the paint");

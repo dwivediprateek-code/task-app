@@ -8,6 +8,7 @@ import {
   hiddenInLater,
   isStuck,
   leftProject,
+  orderProjects,
   projectLine,
   projectNameLimit,
   suggestedName,
@@ -77,6 +78,33 @@ describe("compareProjects", () => {
       { id: "a", name: "Same", stuck: false },
     ];
     expect(rows.sort(compareProjects).map((row) => row.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("orderProjects", () => {
+  test("AC-004.7 the stuck one comes first, even when it is last by name", () => {
+    const rows = [
+      { id: "a", name: "Apple", ready: 2, withOthers: 0 },
+      { id: "z", name: "Zebra", ready: 0, withOthers: 0 },
+    ];
+    expect(orderProjects(rows).map((row) => row.id)).toEqual(["z", "a"]);
+  });
+
+  test("AC-004.7 it leaves the caller's list alone", () => {
+    const rows = [
+      { id: "a", name: "Apple", ready: 0, withOthers: 0 },
+      { id: "b", name: "Banana", ready: 1, withOthers: 0 },
+    ];
+    orderProjects(rows);
+    expect(rows.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+
+  test("AC-004.7 a project with work with others isn't stuck, so it sorts by name", () => {
+    const rows = [
+      { id: "a", name: "Zebra", ready: 0, withOthers: 1 },
+      { id: "b", name: "Apple", ready: 0, withOthers: 0 },
+    ];
+    expect(orderProjects(rows).map((row) => row.id)).toEqual(["b", "a"]);
   });
 });
 

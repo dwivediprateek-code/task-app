@@ -1,26 +1,17 @@
 import { type FormEvent, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { uuidv7 } from "uuidv7";
-import { checkProject, compareProjects, isStuck, projectLine } from "../../../shared/projects.ts";
+import { checkProject, orderProjects } from "../../../shared/projects.ts";
 import { projectChanges } from "../../data/project-changes.ts";
-import type { ProjectSummary } from "../../data/projects.ts";
 import { useProjects } from "../../data/use-projects.ts";
 import { Button } from "../../ui/button.tsx";
+import { ProjectRow } from "../../ui/project-row.tsx";
 import {
   focusFirstProblem,
   ProjectFields,
   type ProjectProblems,
   problemsFor,
 } from "./project-fields.tsx";
-
-function ordered(projects: ProjectSummary[]): ProjectSummary[] {
-  return [...projects].sort((a, b) =>
-    compareProjects(
-      { id: a.id, name: a.name, stuck: isStuck({ state: "active", ...a, comingBack: 0 }) },
-      { id: b.id, name: b.name, stuck: isStuck({ state: "active", ...b, comingBack: 0 }) },
-    ),
-  );
-}
 
 /** AC-004.1 and AC-004.5: the active projects, with a way to add another. */
 export function ProjectsList({
@@ -105,23 +96,9 @@ export function ProjectsList({
 
       {projects.data && projects.data.length > 0 ? (
         <ul className="projects-items">
-          {ordered(projects.data).map((project) => {
-            const stuck = isStuck({ state: "active", ...project, comingBack: 0 });
-            return (
-              <li className="projects-item" data-project={project.id} key={project.id}>
-                <Link
-                  className="project-link"
-                  to={`/projects/${project.id}`}
-                  aria-current={selectedId === project.id ? "page" : undefined}
-                >
-                  <span className="project-name">{project.name}</span>
-                  <span className={`project-line${stuck ? " project-line-stuck" : ""}`}>
-                    {projectLine({ state: "active", ...project, comingBack: 0 })}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
+          {orderProjects(projects.data).map((project) => (
+            <ProjectRow key={project.id} project={project} current={selectedId === project.id} />
+          ))}
         </ul>
       ) : null}
 

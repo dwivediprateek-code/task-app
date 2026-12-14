@@ -50,6 +50,18 @@ export function compareProjects(a: ProjectOrder, b: ProjectOrder): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
+/** AC-004.7: the Projects list on Ready orders its rows the way the Projects screen does. */
+export function orderProjects<
+  Project extends { id: string; name: string; ready: number; withOthers: number },
+>(projects: readonly Project[]): Project[] {
+  return [...projects].sort((a, b) =>
+    compareProjects(
+      { id: a.id, name: a.name, stuck: isStuck({ state: "active", ...a, comingBack: 0 }) },
+      { id: b.id, name: b.name, stuck: isStuck({ state: "active", ...b, comingBack: 0 }) },
+    ),
+  );
+}
+
 export type ProjectFields = { name?: "missing" | "too_long"; doneWhen?: "too_long" };
 
 export type ProjectCheck = {

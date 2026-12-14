@@ -148,3 +148,13 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* AC-004.7: the projects that need a next step, under the empty Ready words. */
+.ready-projects h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.ready-projects .projects-items {
+  margin-bottom: 1rem;
+}

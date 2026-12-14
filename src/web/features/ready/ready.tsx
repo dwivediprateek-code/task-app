@@ -1,15 +1,18 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { orderProjects } from "../../../shared/projects.ts";
 import { compareReady, groupByPlace } from "../../../shared/ready.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { usePlaces } from "../../data/use-places.ts";
+import { useProjects } from "../../data/use-projects.ts";
 import { useReady } from "../../data/use-ready.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
 import { whatsNext } from "../../data/whats-next.ts";
 import { Button } from "../../ui/button.tsx";
+import { ProjectRow } from "../../ui/project-row.tsx";
 import { TickRow } from "../../ui/tick-row.tsx";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { useMedia } from "../../ui/use-media.ts";
@@ -103,6 +106,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const ready = useReady(accountId);
   const places = usePlaces(accountId);
   const unsorted = useUnsorted(accountId);
+  const projects = useProjects(accountId);
   const queue = useUnsavedThoughts(unsaved);
   const ticked = useTicked();
   const wide = useMedia("(min-width: 720px)");
@@ -185,6 +189,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const loose = savedLoose + queue.waiting;
   const loading = ready.isPending || places.isPending;
   const nothing = groups.length === 0;
+  const active = projects.data ?? [];
 
   return (
     <section className="ready">
@@ -213,22 +218,37 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
       ) : null}
 
       {ready.data && places.data && nothing ? (
-        <div className="ready-empty">
-          <p>Nothing is ready</p>
-          {loose > 0 ? (
-            // AC-002.10: sorting is the most useful next move when there are loose ends.
-            <Link className="ready-start" to="/sort">
-              Start sorting
-            </Link>
-          ) : (
-            <>
-              <p>Add whatever is on your mind</p>
-              <Link className="ready-start" to="/unsorted">
-                Catch a thought
+        <>
+          <div className="ready-empty">
+            <p>Nothing is ready</p>
+            {loose > 0 ? (
+              // AC-002.10: sorting is the most useful next move when there are loose ends.
+              <Link className="ready-start" to="/sort">
+                Start sorting
               </Link>
-            </>
-          )}
-        </div>
+            ) : (
+              <>
+                <p>Add whatever is on your mind</p>
+                <Link className="ready-start" to="/unsorted">
+                  Catch a thought
+                </Link>
+              </>
+            )}
+          </div>
+          {active.length > 0 ? (
+            // AC-004.7: with nothing ready, the projects that need a next step lead the way.
+            // A label rather than aria-labelledby: Firefox's screen-reader tree crashes on the
+            // IDREF when this section appears with nothing else on the page.
+            <section className="ready-projects" aria-label="Projects">
+              <h2>Projects</h2>
+              <ul className="projects-items">
+                {orderProjects(active).map((project) => (
+                  <ProjectRow key={project.id} project={project} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
       ) : null}
 
       {groups.length > 0 && wide ? (

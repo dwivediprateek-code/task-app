@@ -218,11 +218,12 @@ export function WhatsNext({
         <section
           ref={box}
           className="whats-next"
-          aria-labelledby="whats-next-title"
+          aria-label={`What's next for ${project.name}?`}
           hidden={blocked}
           data-armed={armed ? "true" : "false"}
         >
-          <h2 id="whats-next-title">{`What's next for ${project.name}?`}</h2>
+          {/* A label rather than aria-labelledby: Firefox's screen-reader tree crashes on the IDREF. */}
+          <h2>{`What's next for ${project.name}?`}</h2>
           <StepForm
             words={words}
             placeId={placeId}
