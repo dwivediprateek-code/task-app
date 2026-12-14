@@ -706,3 +706,39 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "next" to the approach and its risks. There are no one-way doors.
 - **Date:** 2026-12-13
 - **Affects:** feature 004, plan and design
+
+## D-075 · Business rules · Cheap
+
+- **Question:** A Later task with a due date comes back as a loose end, and the frozen rule removes its dates. What happens to the due date?
+- **Answer:** The line added to its note names the due date as well as the project.
+- **Decided by:** Owner accepted the recommendation. This adds detail to the frozen R-009 and data model
+- **Why:** Losing a deadline without a word would break trust in the list. The other choice is to let loose ends keep a due date and have the card start with it. That saves retyping, but changes the frozen rule that nothing in Unsorted has dates. Choose it if Later things often have deadlines. Things and OmniFocus keep the deadline as a separate date when a start date arrives (checked in their help pages on 2026-12-14), but neither sends the task back to be sorted.
+- **Date:** 2026-12-14
+- **Affects:** feature 005, R-009, data model, AC-005.4
+
+## D-076 · Business rules · Cheap
+
+- **Question:** How should dates behave where the frozen spec leaves it open?
+- **Answer:** On a phone, a closed place in Ready says what is overdue or due today. "Coming back" lists both Ready and Later tasks, and Later ones stay in Later too. "Make ready" and "Reopen" mean now, so they drop a bring-back date that is still ahead and say so. A task due today can't be put away past today, but an overdue one can. A Later task inside a Later project waits until the project is active, then goes to Unsorted. The line about what a returning task lost goes first in its note, and is left out if the note is full. A bring-back date stops showing once its day has come. Years run from 2000 to 2099. Date fields are the browser's own.
+- **Decided by:** Owner accepted the recommendation. These add detail to the frozen R-005 to R-009
+- **Why:** One place is open at a time on a phone, so something overdue in a closed one would go unseen. A task someone just made ready shouldn't vanish. R-007 already hides everything in a Later project. Text is never cut (D-052), and a return can't stop to ask. The browser's own fields work by touch and keyboard, and need no new package.
+- **Date:** 2026-12-14
+- **Affects:** feature 005, R-005 to R-009, AC-005.1 to AC-005.10
+
+## D-077 · Scope · Cheap
+
+- **Question:** Does the spec for feature 005 need an independent review?
+- **Answer:** No. The independent code review in `sdd-validate` still happens, and looks hardest at AC-005.4, the one change the app makes by itself.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** It doesn't touch sign-in, payments or new personal data, and the database change only adds. Only pretend tasks exist until 008.
+- **Date:** 2026-12-14
+- **Affects:** feature 005
+
+## D-078 · Scope · Cheap
+
+- **Question:** Is the spec for feature 005 approved?
+- **Answer:** Yes, with D-075 to D-077, including the details they add to the frozen R-005 to R-009.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" to the draft, its choices and its one question.
+- **Date:** 2026-12-14
+- **Affects:** feature 005, R-005 to R-009

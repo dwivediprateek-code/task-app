@@ -14,15 +14,17 @@ Every requirement reaches a test, and every test traces back to a requirement. `
 | R-005 Sort: first step, place, skip, undo | 002-sort-into-ready | AC-002.1 to AC-002.6 | `src/shared/sort-card.test.ts`, `src/web/data/sort-session.test.ts`, `tests/server/sort-routes.test.ts`, `tests/browser/sorting.spec.ts`, `tests/browser/sorting-leaving.spec.ts`, `tests/browser/sorting-trouble.spec.ts` | Validated |
 | R-005 Sort: someone else, later, done, delete | 003-other-lists | AC-003.1 to AC-003.3 | `src/web/data/sort-session.test.ts`, `tests/server/other-list-routes.test.ts`, `tests/browser/sorting-other.spec.ts` | Validated |
 | R-005 Sort: project | 004-projects | AC-004.4 | `src/shared/projects.test.ts`, `src/web/data/sort-session.test.ts`, `tests/server/sort-routes.test.ts`, `tests/server/project-routes.test.ts`, `tests/browser/projects.spec.ts` | Validated |
-| R-005 Sort: dates | 005-dates | AC-005.2 | | Draft |
+| R-005 Sort: dates | 005-dates | AC-005.2 | | Approved |
 | R-006 Ready | 002-sort-into-ready | AC-002.7 to AC-002.11 | `src/shared/ready.test.ts`, `src/web/data/tick-list.test.ts`, `tests/server/sort-routes.test.ts`, `tests/browser/ready.spec.ts`, `tests/browser/ready-ticks.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated |
 | R-006 Ready: reopen from Done | 003-other-lists | AC-003.6 | `tests/server/move-between-lists.test.ts`, `tests/browser/done.spec.ts`, `tests/browser/task-page.spec.ts` | Validated |
 | R-006 Ready: project on a task, "What's next for…?", stuck project when nothing is ready | 004-projects | AC-004.2, AC-004.6, AC-004.7 | `src/web/data/whats-next.test.ts`, `src/web/data/tick-list.test.ts`, `tests/browser/whats-next.spec.ts`, `tests/browser/ready-empty.spec.ts`, `tests/browser/projects.spec.ts` | Validated |
-| R-006 Ready: due order and words | 005-dates | AC-005.1 | | Draft |
+| R-006 Ready: due order and words | 005-dates | AC-005.1 | | Approved |
+| R-007 Projects: coming back tasks, and dates inside a Later project | 005-dates | AC-005.9, AC-005.10 | | Approved |
 | R-007 Projects | 004-projects | AC-004.1 to AC-004.3, AC-004.5, AC-004.8 to AC-004.12 | `src/shared/projects.test.ts`, `tests/server/project-routes.test.ts`, `tests/server/take-turn.test.ts`, `tests/browser/projects.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated |
 | R-008 With others, Later, Done, Trash | 003-other-lists | AC-003.4 to AC-003.8 | `tests/server/list-routes.test.ts`, `tests/server/move-between-lists.test.ts`, `tests/browser/with-others.spec.ts`, `tests/browser/later.spec.ts`, `tests/browser/done.spec.ts`, `tests/browser/trash.spec.ts`, `tests/browser/task-page.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated |
 | R-008 Lists: projects in Later, Done and Trash, and a task's project | 004-projects | AC-004.8 to AC-004.11 | `tests/server/project-routes.test.ts`, `tests/browser/projects.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated |
-| R-009 Dates | 005-dates | AC-005.1 to AC-005.6 | | Draft |
+| R-008 Lists: dates in With others, Later, Done, Trash and on a task | 005-dates | AC-005.5, AC-005.6, AC-005.8 | | Approved |
+| R-009 Dates | 005-dates | AC-005.1 to AC-005.12 | | Approved |
 | R-009 Dates: changing the time zone | 009-places-and-settings | AC-009.4 | | Draft |
 | R-010 Weekly reset | 006-weekly-reset | AC-006.1 to AC-006.10 | | Draft |
 | R-010 Weekly reset: changing reset day | 009-places-and-settings | AC-009.5 | | Draft |

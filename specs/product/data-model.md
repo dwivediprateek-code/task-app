@@ -42,4 +42,4 @@ RESET ||--o{ RESET_ANSWER : records
 | done | done at | |
 | trashed | state before trash, trashed at | |
 
-Any state can move to any other, except that nothing returns to unsorted by hand. Only three things do that: "bring back on" for a Later task, undoing a sort, and restoring a loose end from Trash. Moving to a state drops fields it can't have, except that trash and done keep everything, so they can be restored. A Later task that comes back to unsorted loses its place, project and dates, and the note gains a line naming the project. Undoing a sort adds no such line.
+Any state can move to any other, except that nothing returns to unsorted by hand. Only three things do that: "bring back on" for a Later task, undoing a sort, and restoring a loose end from Trash. Moving to a state drops fields it can't have, except that trash and done keep everything, so they can be restored. A Later task that comes back to unsorted loses its place, project and dates, and the note gains a first line naming the due date and project it had, if there's room (D-075). Undoing a sort adds no such line.

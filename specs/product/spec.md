@@ -117,7 +117,7 @@ The product never names or hints at the method that inspired it (D-024).
 - **Rules and limits:**
   - Each task shows its words, then its project, then its due state if it has one.
   - Order within a place: overdue, due today, due later by date, then no due date. Ties go to whichever became Ready first.
-  - Places with nothing ready are hidden. Places keep the person's order.
+  - Places with nothing ready are hidden. Places keep the person's order. On a phone, a closed place says what in it is overdue or due today (D-076).
   - Desktop: side-by-side columns, scrolling sideways past five. Phone: stacked bands with counts. One is open at a time, starting with the last one opened on that device. If the device has forgotten, or that place is hidden, the first opens.
   - Ticking marks it done. It stays visible, struck through, for 5 seconds with "Undo", then goes. The 5 seconds wait while the keyboard focus or mouse pointer is on "Undo" (D-061). After that it can be reopened from Done, as Ready. It asks for a place if it has none, and any name is dropped.
   - If that leaves its project stuck, the app asks "What's next for (project)?" with a box and the places, which add a Ready task to the project. It also offers "Project finished", which follows the finishing rule in R-007, and "Not now". It asks only if Ready is still open when the 5 seconds end (D-070).
@@ -156,9 +156,11 @@ The product never names or hints at the method that inspired it (D-024).
   - Dates are days without a time, in the account's time zone. The zone is set from the browser at sign-up and can be changed in Settings.
   - **Due** never hides a task. It shows "due today", "due Friday" or "overdue since 4 Dec".
   - **Bring back on** hides a Ready task until that day starts, then it appears in Ready.
-  - It also works for Later: on that day the task becomes a loose end again, to be sorted afresh. With others tasks can't have one.
-  - Bring back must be in the future, and no later than the due date, if that is still ahead. Moving a due date to before the bring back date removes the bring back date and says so.
-  - Hidden tasks are listed under "Coming back", by date, where they can be opened and edited.
+  - It also works for Later: on that day the task becomes a loose end again, to be sorted afresh. Its note says the due date and project it had (D-075). With others tasks can't have one.
+  - A Later task inside a Later project waits until that project is active (D-076).
+  - "Make ready" and "Reopen" drop a bring back date that is still ahead, and say so (D-076).
+  - Bring back must be in the future, and no later than the due date, if that is today or still ahead. Moving a due date to before the bring back date removes the bring back date and says so.
+  - Hidden tasks are listed under "Coming back", by date, where they can be opened and edited. Later tasks with a date are listed there too, and stay in Later (D-076).
 - **Edge cases:** if the computer was off on the day, the task appears as soon as it's back on. There are no repeating tasks in version 1.
 
 ### R-010 Weekly reset
