@@ -49,7 +49,7 @@ Each task is one small commit that leaves the check green. Write the test first.
 - [x] 14. **Step 1** (AC-006.3, AC-006.12). `sorting.tsx` and its prop, `sort-session.ts`, `app.tsx`. Browser tests: clears by itself, skipped ones, changed card asks on each way out, unsaved thought, the last card's line, "File it" in reach on a phone. All of 002, 003 and 005's sorting tests pass unchanged.
 - [x] 15. **Step 2** (AC-006.4). Browser tests: each group, Done closed, a task opened and changed, nothing to show.
 - [x] 16. **Step 3** (AC-006.5, AC-006.12). `ui/step-form.tsx`, `project-page.tsx` for `from`. Browser tests: each answer, missing fields, finishing with Later tasks, left for the end, Open and back.
-- [ ] 17. **Steps 4 and 5** (AC-006.6, AC-006.7, AC-006.12). Browser tests: each answer, places asked, deleting a project, 10 of 12, same 10 after a stop, answered elsewhere, failed and tried again.
+- [x] 17. **Steps 4 and 5** (AC-006.6, AC-006.7, AC-006.12). Browser tests: each answer, places asked, deleting a project, 10 of 12, same 10 after a stop, answered elsewhere, failed and tried again.
 - [ ] 18. **A project that stops** (AC-006.11). Browser tests: done, delete and make active each ask, Not now, finished, not asked if it was stuck before.
 - [ ] 19. **Finishing** (AC-006.8). Browser tests: the week named, already counted, do them now, end without counting, new loose ends and a stuck project with links, seen on a second browser.
 - [ ] 20. **Ready and Settings** (AC-006.9, AC-006.10). `reset-line.tsx`, `ready.tsx`, `settings.tsx`. Browser tests: each wording, dismissed on both browsers, gone once counted, beside an empty Ready, the measure, nothing shown if it can't load.

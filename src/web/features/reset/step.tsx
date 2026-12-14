@@ -19,10 +19,12 @@ export function ResetStep({
   accountId,
   view,
   sortCard,
+  reload,
 }: {
   accountId: string;
   view: ResetView;
   sortCard?: ReactNode;
+  reload: () => void;
 }) {
   const reset = view.reset;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -72,8 +74,8 @@ export function ResetStep({
       {step === 1 ? <ResetStepOne view={view} sortCard={sortCard} /> : null}
       {step === 2 ? <ResetStepTwo view={view} /> : null}
       {step === 3 ? <ResetStepThree accountId={accountId} view={view} /> : null}
-      {step === 4 ? <ResetStepFour view={view} /> : null}
-      {step === 5 ? <ResetStepFour view={view} last /> : null}
+      {step === 4 ? <ResetStepFour accountId={accountId} view={view} reload={reload} /> : null}
+      {step === 5 ? <ResetStepFour accountId={accountId} view={view} last reload={reload} /> : null}
 
       {problem ? (
         <div className="reset-problem" role="alert">

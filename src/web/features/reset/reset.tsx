@@ -193,6 +193,7 @@ export function Reset({
       <ResetStep
         accountId={accountId}
         view={data}
+        reload={() => void view.refetch()}
         sortCard={resetHandlers && renderSort ? renderSort(resetHandlers) : null}
       />
     ) : ending ? (
