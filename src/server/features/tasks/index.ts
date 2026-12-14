@@ -42,6 +42,15 @@ export {
   trashProjectTasks,
 } from "./project-tasks.ts";
 export { purgeTrash } from "./purge-trash.ts";
+export {
+  chaseRows,
+  laterEligibleKeys,
+  laterSources,
+  looseEndRows,
+  type ResetSource,
+  taskRowsById,
+  twoWeekRows,
+} from "./reset-lists.ts";
 export { type RestoreResult, restoreTask } from "./restore-task.ts";
 export {
   type SortedReady,

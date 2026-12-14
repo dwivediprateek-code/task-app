@@ -1,0 +1,194 @@
+.reset {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.reset h1,
+.reset h2 {
+  margin: 0;
+}
+
+.reset-columns {
+  display: grid;
+  gap: 2rem;
+}
+
+.reset-current {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.reset-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.reset-step-row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+}
+
+.reset-step-now {
+  background: var(--paper-shade, #f2f0e8);
+  outline: 2px solid var(--ink);
+}
+
+.reset-step-number {
+  font-weight: 700;
+}
+
+.reset-step-title {
+  font-weight: 600;
+}
+
+.reset-step-mark {
+  font-size: 0.9rem;
+}
+
+.reset-place,
+.reset-hint,
+.reset-back {
+  margin: 0;
+  color: var(--ink-soft, #4a4a4a);
+}
+
+.reset-actions,
+.reset-step-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.reset-step-actions {
+  margin-top: 1.5rem;
+}
+
+.reset-step-body {
+  display: grid;
+  gap: 1rem;
+}
+
+.reset-problem {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.75rem;
+  border: 2px solid var(--alert, #a4262c);
+  border-radius: 0.5rem;
+}
+
+.reset-ready {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+}
+
+.reset-step-now .reset-step-mark,
+.reset-step-now .reset-step-title {
+  font-weight: 700;
+}
+
+@media (min-width: 720px) {
+  .reset-columns {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.reset-filed a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 48px;
+}
+
+.reset-back a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 48px;
+}
+
+.reset-step-top {
+  margin: 0;
+}
+
+@media (max-width: 719px) {
+  /* R-010: a step fills the phone, and step 1's File it stays in reach above a keyboard. */
+  .app-reset-step .app-main {
+    display: flex;
+  }
+
+  .app-reset-step .reset,
+  .app-reset-step .reset-current,
+  .app-reset-step .reset-step,
+  .app-reset-step .reset-step-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    overflow-y: auto;
+  }
+
+  .app-reset-step .reset-step-top,
+  .app-reset-step .reset-step-actions,
+  .app-reset-step .reset-back {
+    flex: none;
+  }
+
+  .app-reset-step .reset-step-body .sorting {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+/* A little above the 44-pixel touch size, so rounding on a high-density screen stays above it. */
+.reset .button {
+  min-height: 48px;
+}
+
+.reset-week-tasks {
+  list-style: none;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.reset-week-task a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: baseline;
+  min-height: 48px;
+  padding-block: 0.35rem;
+  color: var(--ink);
+}
+
+.reset-week-title {
+  font-weight: 600;
+}
+
+.reset-week-words {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  color: var(--ink-soft, #4a4a4a);
+  font-size: 0.9rem;
+}
+
+.reset-ahead-day h4 {
+  margin: 0.5rem 0 0;
+}

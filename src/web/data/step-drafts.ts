@@ -1,14 +1,34 @@
 import { useSyncExternalStore } from "react";
 
-/** AC-004.2: what is half-typed in a project's "Add a step" box, kept while its page is open. */
-export type StepDraft = { words: string; placeId: string | null };
+/**
+ * AC-004.2 and AC-006.5: what is half-typed in a project's "Add a step" box, kept while its page
+ * or the reset's step 3 is open. Both sides are kept, so switching between Me and Someone else
+ * never loses either.
+ */
+export type StepWho = "me" | "someone";
+export type StepDraft = { words: string; placeId: string | null; withWhom: string; who: StepWho };
 
-const empty: StepDraft = { words: "", placeId: null };
+const empty: StepDraft = { words: "", placeId: null, withWhom: "", who: "me" };
+
+/** The step as it will be sent: a place when it is mine, a name when it is someone else's. */
+export function sendableStep(draft: StepDraft): {
+  words: string;
+  placeId?: string;
+  withWhom?: string;
+} {
+  if (draft.who === "someone") return { words: draft.words, withWhom: draft.withWhom };
+  return {
+    words: draft.words,
+    ...(draft.placeId === null ? {} : { placeId: draft.placeId }),
+  };
+}
 
 export type StepDrafts = {
   get: (projectId: string) => StepDraft;
   setWords: (projectId: string, words: string) => void;
   setPlace: (projectId: string, placeId: string | null) => void;
+  setWho: (projectId: string, who: StepWho) => void;
+  setWithWhom: (projectId: string, withWhom: string) => void;
   /** A saved step clears its own box, ready for the next one. */
   clear: (projectId: string) => void;
   forget: () => void;
@@ -40,6 +60,12 @@ export function createStepDrafts(): StepDrafts {
     },
     setPlace(projectId, placeId) {
       change(projectId, { placeId });
+    },
+    setWho(projectId, who) {
+      change(projectId, { who });
+    },
+    setWithWhom(projectId, withWhom) {
+      change(projectId, { withWhom });
     },
     clear(projectId) {
       if (!drafts.has(projectId)) return;

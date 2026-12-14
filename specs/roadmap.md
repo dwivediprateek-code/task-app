@@ -11,7 +11,7 @@ Built one at a time, in this order. Each ends with something the owner tries on 
 | 003-other-lists | Hand a task to someone, keep it for later, finish it or delete it, and open any task | Done |
 | 004-projects | Group tasks, and see which projects are stuck | Done |
 | 005-dates | Set a due date, or put a task away until a day | Done |
-| 006-weekly-reset | Do the five-step reset and see how many weeks you've finished | |
+| 006-weekly-reset | Do the five-step reset and see how many weeks you've finished | Done |
 | 007-account-safety | Change your password, or get back in if you forget it | |
 | 008-everyday-running | Use the real app, which starts with the computer | |
 

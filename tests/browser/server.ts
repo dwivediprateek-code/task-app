@@ -1,6 +1,7 @@
 // Started by Playwright: the built app on its own port over HTTPS, with its own throwaway database.
 // HTTPS because the sign-in cookie always asks for it, so tests run what we ship (AC-001.10).
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -52,6 +53,8 @@ server.post("/test/dates", async (request, reply) => {
     taskId?: string;
     dueOn?: string | null;
     bringBackOn?: string | null;
+    handedOverOn?: string | null;
+    lastLookedAt?: string | null;
   };
   if (!body?.taskId) return reply.code(422).send({ code: "invalid" });
   await owner
@@ -59,9 +62,93 @@ server.post("/test/dates", async (request, reply) => {
     .set({
       ...(body.dueOn === undefined ? {} : { due_on: body.dueOn }),
       ...(body.bringBackOn === undefined ? {} : { bring_back_on: body.bringBackOn }),
+      ...(body.handedOverOn === undefined ? {} : { handed_over_on: body.handedOverOn }),
+      ...(body.lastLookedAt === undefined
+        ? {}
+        : { last_looked_at: body.lastLookedAt === null ? null : new Date(body.lastLookedAt) }),
     })
     .where("id", "=", body.taskId)
     .execute();
+  return { ok: true };
+});
+
+// The reset's calendar: sign-up day, first week, when the unfinished reset started, and weeks
+// that already count. It never exists in the product.
+server.post("/test/reset-state", async (request, reply) => {
+  const accountId = request.headers["taskapp-account"];
+  const body = request.body as {
+    signUpOn?: string;
+    firstWeek?: string | null;
+    resetStartedAt?: string;
+    countedWeeks?: string[];
+  };
+  if (typeof accountId !== "string") return reply.code(422).send({ code: "invalid" });
+
+  if (body.signUpOn) {
+    await owner
+      .updateTable("accounts")
+      .set({ created_at: new Date(`${body.signUpOn}T12:00:00Z`) })
+      .where("id", "=", accountId)
+      .execute();
+  }
+
+  if (body.firstWeek !== undefined) {
+    await owner
+      .insertInto("reset_settings")
+      .values({
+        account_id: accountId,
+        first_week_starts_on: body.firstWeek,
+        dismissed_week_starts_on: null,
+      })
+      .onConflict((conflict) =>
+        conflict.column("account_id").doUpdateSet({ first_week_starts_on: body.firstWeek ?? null }),
+      )
+      .execute();
+  }
+
+  if (body.resetStartedAt) {
+    const row = await owner
+      .selectFrom("resets")
+      .select("id")
+      .where("account_id", "=", accountId)
+      .where("finished_at", "is", null)
+      .orderBy("started_at", "desc")
+      .executeTakeFirst();
+    if (row) {
+      await owner
+        .updateTable("resets")
+        .set({ started_at: new Date(body.resetStartedAt) })
+        .where("id", "=", row.id)
+        .execute();
+    } else {
+      await owner
+        .insertInto("resets")
+        .values({
+          id: randomUUID(),
+          account_id: accountId,
+          started_at: new Date(body.resetStartedAt),
+          results: ["to_do", "to_do", "to_do", "to_do", "to_do"],
+          finished_at: null,
+          week_starts_on: null,
+        })
+        .execute();
+    }
+  }
+
+  for (const week of body.countedWeeks ?? []) {
+    await owner
+      .insertInto("resets")
+      .values({
+        id: randomUUID(),
+        account_id: accountId,
+        started_at: new Date(`${week}T12:00:00Z`),
+        results: ["clear", "clear", "clear", "clear", "clear"],
+        finished_at: new Date(`${week}T12:30:00Z`),
+        week_starts_on: week,
+      })
+      .execute();
+  }
+
   return { ok: true };
 });
 

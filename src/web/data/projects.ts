@@ -126,7 +126,8 @@ export function addStep(input: {
   id: string;
   changeId: string;
   words: string;
-  placeId: string;
+  placeId?: string;
+  withWhom?: string;
 }) {
   return request(`/api/projects/${encodeURIComponent(input.projectId)}/steps`, taskDetail, {
     method: "POST",
@@ -134,7 +135,8 @@ export function addStep(input: {
       id: input.id,
       changeId: input.changeId,
       words: input.words,
-      placeId: input.placeId,
+      ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
+      ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
     },
     account: accountHeader(),
   });

@@ -194,6 +194,7 @@ export const sorting = {
   quick: session.quick,
   skip: session.skip,
   sortMore: session.sortMore,
+  sortRest: session.sortRest,
   useOriginalWords: session.useOriginalWords,
   clearPlacesOutOfDate: session.clearPlacesOutOfDate,
   undo: session.undo,

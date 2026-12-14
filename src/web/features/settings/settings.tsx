@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { messages } from "../../../shared/messages.ts";
+import { finishedWords } from "../../../shared/reset-weeks.ts";
 import { setShortcutsEnabled, shortcutsEnabled } from "../../../shared/shortcuts.ts";
 import type { Account } from "../../data/session.ts";
 import { signOutHere } from "../../data/session.ts";
 import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
+import { useResetSummary } from "../../data/use-reset.ts";
 import { Button } from "../../ui/button.tsx";
 import { ShortcutList } from "../../ui/shortcut-list.tsx";
 import { ShortcutSwitch } from "../../ui/shortcut-switch.tsx";
@@ -27,6 +29,8 @@ export function Settings({
   const [signingOut, setSigningOut] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [shortcutsOn, setShortcutsOn] = useState(() => shortcutsEnabled());
+  const summary = useResetSummary(account.id);
+  const finished = finishedWords(summary.data?.finished ?? null);
 
   async function signOut() {
     if (signingOut) return;
@@ -50,6 +54,13 @@ export function Settings({
 
       <h2>Account</h2>
       <p className="settings-email">{account.email}</p>
+
+      {finished ? (
+        <>
+          <h2>Weekly reset</h2>
+          <p className="settings-reset">{finished}</p>
+        </>
+      ) : null}
 
       <h2>Keyboard shortcuts</h2>
       <ShortcutSwitch

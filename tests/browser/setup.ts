@@ -287,11 +287,16 @@ export async function listByRequest(
   ) as Promise<TestListTask[]>;
 }
 
-/** Sets a task's due and bring back days, as one of the test-only routes does. */
+/** Sets a task's due, bring back, handed over and last looked at days, as the test-only route does. */
 export async function setDates(
   page: Page,
   taskId: string,
-  dates: { dueOn?: string | null; bringBackOn?: string | null },
+  dates: {
+    dueOn?: string | null;
+    bringBackOn?: string | null;
+    handedOverOn?: string | null;
+    lastLookedAt?: string | null;
+  },
 ): Promise<void> {
   const answer = await page.evaluate(
     async ({ taskId, dates }) =>
@@ -331,4 +336,128 @@ export async function todayOn(page: Page): Promise<string> {
   }, accountId);
   if (!today) throw new Error("the answer said nothing about its day");
   return today;
+}
+
+export type TestResetItem = {
+  id: string;
+  kind: "task" | "project";
+  words: string;
+  projectStuck: boolean;
+};
+
+export type TestResetView = {
+  week: { startsOn: string; nextStartsOn: string; counted: boolean };
+  reset: null | {
+    id: string;
+    results: ("to_do" | "clear" | "nothing" | "skipped")[];
+    at: 1 | 2 | 3 | 4 | 5 | "skipped";
+    left: number;
+    weeks: null | {
+      overdue: { id: string; day: string }[];
+      ahead: { id: string; day: string }[];
+      done: { id: string; day: string }[];
+    };
+    projects: null | { id: string; name: string; doneWhen: string }[];
+    items: null | TestResetItem[];
+  };
+  ended: null | { id: string; weekStartsOn: string | null; alreadyCounted: boolean };
+  now: { looseEnds: number; stuck: number };
+};
+
+/** The reset's whole view, as the screen's request answers it. */
+export async function resetViewOn(page: Page): Promise<TestResetView> {
+  const accountId = await accountIdOn(page);
+  return page.evaluate(async (accountId) => {
+    const answer = await fetch("/api/resets", { headers: { "taskapp-account": accountId } });
+    if (!answer.ok) throw new Error(`the reset view answered ${answer.status}`);
+    return answer.json();
+  }, accountId) as Promise<TestResetView>;
+}
+
+/** Starts a reset through the request, so a test can open it at a later step. */
+export async function startResetByRequest(page: Page): Promise<TestResetView> {
+  const accountId = await accountIdOn(page);
+  const id = uuidv7();
+  return page.evaluate(
+    async ({ id, accountId }) => {
+      const answer = await fetch("/api/resets", {
+        method: "POST",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify({ id }),
+      });
+      if (!answer.ok) throw new Error(`starting a reset answered ${answer.status}`);
+      return answer.json();
+    },
+    { id, accountId },
+  ) as Promise<TestResetView>;
+}
+
+/** Sets the reset's calendar with the test-only route: sign-up day, first week, start and weeks. */
+export async function setResetState(
+  page: Page,
+  state: {
+    signUpOn?: string;
+    firstWeek?: string | null;
+    resetStartedAt?: string;
+    countedWeeks?: string[];
+  },
+): Promise<void> {
+  const accountId = await accountIdOn(page);
+  const status = await page.evaluate(
+    async ({ state, accountId }) =>
+      fetch("/test/reset-state", {
+        method: "POST",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify(state),
+      }).then((response) => response.status),
+    { state, accountId },
+  );
+  if (status !== 200) throw new Error(`setting the reset state answered ${status}`);
+}
+
+function dayAway(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * Starts a reset that is already at a step, making the one thing that step needs. Step 1 is a loose
+ * end, 2 a dated task, 3 a stuck project, 4 a task handed over 7 days ago, 5 a Later task.
+ */
+export async function aResetAt(page: Page, step: 1 | 2 | 3 | 4 | 5): Promise<TestResetView> {
+  const today = await todayOn(page);
+  if (step === 1) {
+    await catchByRequest(page, "A loose end");
+  } else if (step === 2) {
+    const place = (await placesOn(page))[0];
+    if (!place) throw new Error("the default places are missing");
+    const task = await fileByRequest(page, { original: "A dated task", placeId: place.id });
+    await setDates(page, task.id, { dueOn: today });
+  } else if (step === 3) {
+    await createProjectByRequest(page, "A stuck project");
+  } else if (step === 4) {
+    const id = await catchByRequest(page, "A task with Sam");
+    await moveByRequest(page, id, "with_others", { withWhom: "Sam" });
+    await setDates(page, id, { handedOverOn: dayAway(today, -7) });
+  } else {
+    const id = await catchByRequest(page, "A later task");
+    await moveByRequest(page, id, "later");
+  }
+
+  const view = await startResetByRequest(page);
+  if (!view.reset) throw new Error(`a reset at step ${step} ended at once`);
+  if (view.reset.at !== step) throw new Error(`a reset at step ${step} is at ${view.reset.at}`);
+  return view;
+}
+
+/**
+ * Firefox can crash while Playwright resolves an ARIA role during the first frame after a step
+ * changes. Waiting for the heading's text first lets the page settle; the role check follows.
+ */
+export async function waitForHeading(page: Page, name: string): Promise<void> {
+  await page.locator("h1, h2").filter({ hasText: name }).first().waitFor({ state: "visible" });
+  // Firefox can crash while Playwright's axe or ARIA queries run during the first frames after a
+  // step changes; a short settle keeps those checks on the finished page.
+  await page.waitForTimeout(1000);
 }

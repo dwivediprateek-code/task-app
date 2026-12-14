@@ -56,6 +56,18 @@
   text-align: center;
 }
 
+@media (max-width: 719px) {
+  /* R-010: a phone's reset has no catch box, and the step fills the screen with no menu. */
+  .app-reset .thought-box,
+  .app-reset .unsaved-strip {
+    display: none;
+  }
+
+  .app-reset-step .app-menu {
+    display: none;
+  }
+}
+
 @media (min-width: 720px) {
   .app-top {
     grid-template-columns: minmax(0, 1fr) auto;

@@ -22,12 +22,12 @@ One server program sends the screens and answers their requests. There are no ot
 |---|---|---|
 | `src/shared` | Message shapes, and pure rules such as order, due words, stuck and reset weeks | Nothing else of ours |
 | `src/server/db` | Connections, roles, table types | `shared` |
-| `src/server/features/<area>` | One area each: accounts, tasks, places, projects, resets. `project-changes` holds requests that touch projects and tasks together | `shared`, `server/db`. `tasks` may call `places` and `projects`, and `project-changes` may call `projects` and `tasks`, never the other way round |
+| `src/server/features/<area>` | One area each: accounts, tasks, places, projects, resets, reset-steps. `project-changes` holds requests that touch projects and tasks together; `reset-steps` holds the weekly reset's routes, view and steps | `shared`, `server/db`. `tasks` may call `places` and `projects`, and `resets` only to record the first week; `project-changes` may call `projects` and `tasks`; `reset-steps` may call `resets`, `tasks`, `projects` and `project-changes`, never the other way round |
 | `src/server/config.ts`, `main.ts` | Reads the settings, starts the server | Anything in `server` |
 | `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
 | `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
 | `src/web/ui` | Buttons, fields, colours, and the rows shared by more than one screen | `shared` |
-| `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card, ticks, projects, the "What's next" queue, the account's day and the date fields | `shared` |
+| `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card, ticks, projects, the "What's next" queue, the account's day, the date fields and the weekly reset | `shared` |
 | `src/web/features/<area>` | Screens | `shared`, `web/ui`, `web/data` |
 | `src/web/app` | Menu, addresses, shortcuts | Everything in `web` |
 | `migrations` | Numbered SQL files | |
@@ -45,6 +45,10 @@ One server program sends the screens and answers their requests. There are no ot
 | The day it is, and the account's time zone | The server works it out and sends it with every answer (`taskapp-today`); the browser keeps it for the screens |
 | A tick's five seconds, and a filed card's undo | Memory only, until the next change or leaving |
 | Which projects Ready has asked "What's next?" about | Memory only, for that visit of Ready |
+| A reset's progress, its fixed items for steps 4 and 5, the first week sorted in, dismissed weeks, last looks | PostgreSQL |
+| Which reset this device is showing, so its ending appears | Memory only, until the page is reloaded |
+| Which stuck projects step 3 skipped | Memory only, for that visit of the step |
+| What happened to the last answer, with Open | Memory only, until the next answer or leaving the reset |
 
 ## How accounts are kept apart (R-002)
 

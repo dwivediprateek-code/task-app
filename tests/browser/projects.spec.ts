@@ -691,8 +691,10 @@ test("AC-004.12 a project no longer active is refused, and the task keeps its ol
 
   await page.goto(`/tasks/${task.id}`);
   const select = page.getByLabel("Project", { exact: true });
-  await moveProjectByRequest(page, target.id, "active", "later");
+  // Choose while it is still active, then have it move to Later behind this screen's back: the
+  // save must still be refused. Choosing after the move would race the projects refresh.
   await select.selectOption(target.id);
+  await moveProjectByRequest(page, target.id, "active", "later");
   await use(page.getByRole("button", { name: "Save changes" }));
 
   await expect(page.getByText("That project isn't active any more.")).toBeVisible();

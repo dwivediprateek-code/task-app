@@ -736,3 +736,173 @@ describe("AC-004.13 the database keeps projects and their tasks apart too", () =
     expect(task).toEqual({ id, state: "ready", project_id: null });
   });
 });
+
+describe("AC-006.15 the database keeps each account's reset to itself", () => {
+  const at = new Date("2026-12-13T13:00:00Z");
+
+  async function newReset(accountId: string): Promise<string> {
+    const id = randomUUID();
+    await real
+      .as("owner")
+      .insertInto("resets")
+      .values({
+        id,
+        account_id: accountId,
+        started_at: at,
+        results: ["to_do", "to_do", "to_do", "to_do", "to_do"],
+        finished_at: null,
+        week_starts_on: null,
+      })
+      .execute();
+    return id;
+  }
+
+  test("another account's reset is not found, and answering it changes nothing", async () => {
+    const theirs = await newReset(accountB);
+    const seen = await database.withAccount(accountA, (product) =>
+      product.selectFrom("resets").selectAll().where("id", "=", theirs).execute(),
+    );
+    expect(seen).toEqual([]);
+
+    const changed = await database.withAccount(accountA, (product) =>
+      product
+        .updateTable("resets")
+        .set({ results: ["clear", "clear", "clear", "clear", "clear"] })
+        .where("id", "=", theirs)
+        .executeTakeFirst(),
+    );
+    expect(Number(changed.numUpdatedRows)).toBe(0);
+
+    const row = await real
+      .as("owner")
+      .selectFrom("resets")
+      .select("results")
+      .where("id", "=", theirs)
+      .executeTakeFirstOrThrow();
+    expect(row.results).toEqual(["to_do", "to_do", "to_do", "to_do", "to_do"]);
+  });
+
+  test("creating a reset under another account changes nothing", async () => {
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .insertInto("resets")
+          .values({
+            id: randomUUID(),
+            account_id: accountB,
+            started_at: at,
+            results: ["to_do", "to_do", "to_do", "to_do", "to_do"],
+            finished_at: null,
+            week_starts_on: null,
+          })
+          .execute(),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  test("another account's items and settings are invisible too", async () => {
+    const theirs = await newReset(accountB);
+    await real
+      .as("owner")
+      .insertInto("reset_settings")
+      .values({
+        account_id: accountB,
+        first_week_starts_on: "2026-12-13",
+        dismissed_week_starts_on: null,
+      })
+      .execute();
+
+    const mine = await database.withAccount(accountA, (product) =>
+      product.selectFrom("resets").select("id").execute(),
+    );
+    expect(mine.map((row) => row.id)).not.toContain(theirs);
+
+    const items = await database.withAccount(accountA, (product) =>
+      product.selectFrom("reset_items").selectAll().execute(),
+    );
+    expect(items).toEqual([]);
+    const settings = await database.withAccount(accountA, (product) =>
+      product.selectFrom("reset_settings").selectAll().execute(),
+    );
+    expect(settings).toEqual([]);
+  });
+
+  test("deleting an account takes its resets, items and settings with it", async () => {
+    const accountId = randomUUID();
+    const owner = real.as("owner");
+    await owner
+      .insertInto("accounts")
+      .values({
+        id: accountId,
+        email: "reset-gone@example.com",
+        email_key: "reset-gone@example.com",
+        password_hash: "scrypt$17$8$1$a$b",
+        time_zone: "UTC",
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+    const resetId = randomUUID();
+    await owner
+      .insertInto("resets")
+      .values({
+        id: resetId,
+        account_id: accountId,
+        started_at: at,
+        results: ["to_do", "to_do", "to_do", "to_do", "to_do"],
+        finished_at: null,
+        week_starts_on: null,
+      })
+      .execute();
+    const taskId = randomUUID();
+    await owner
+      .insertInto("tasks")
+      .values({
+        id: taskId,
+        account_id: accountId,
+        words: "A task in a reset",
+        note: "",
+        state: "later",
+        trashed_with_project: false,
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+    await owner
+      .insertInto("reset_items")
+      .values({
+        account_id: accountId,
+        reset_id: resetId,
+        step: 4,
+        position: 0,
+        task_id: taskId,
+        project_id: null,
+        answered_at: null,
+      })
+      .execute();
+    await owner
+      .insertInto("reset_settings")
+      .values({ account_id: accountId, first_week_starts_on: null, dismissed_week_starts_on: null })
+      .execute();
+
+    await owner.deleteFrom("accounts").where("id", "=", accountId).execute();
+
+    expect(
+      await owner.selectFrom("resets").select("id").where("id", "=", resetId).execute(),
+    ).toEqual([]);
+    expect(
+      await owner
+        .selectFrom("reset_items")
+        .select("position")
+        .where("reset_id", "=", resetId)
+        .execute(),
+    ).toEqual([]);
+    expect(
+      await owner
+        .selectFrom("reset_settings")
+        .select("account_id")
+        .where("account_id", "=", accountId)
+        .execute(),
+    ).toEqual([]);
+  });
+});

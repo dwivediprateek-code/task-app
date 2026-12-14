@@ -5,6 +5,7 @@ import { taskChanges } from "../data/changes.ts";
 import { projectChanges } from "../data/project-changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { refreshAfterChange } from "../data/refresh.ts";
+import { resetChanges } from "../data/reset-changes.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
 import { stepDrafts } from "../data/step-drafts.ts";
@@ -22,6 +23,7 @@ import { WithOthers } from "../features/lists/with-others.tsx";
 import { More } from "../features/more/more.tsx";
 import { Projects } from "../features/projects/projects.tsx";
 import { Ready } from "../features/ready/ready.tsx";
+import { Reset } from "../features/reset/reset.tsx";
 import { Settings } from "../features/settings/settings.tsx";
 import { Sorting } from "../features/sorting/sorting.tsx";
 import { TaskPage } from "../features/task/task-page.tsx";
@@ -45,6 +47,26 @@ function AuthPage({ children }: { children: ReactNode }) {
 
 export function App() {
   const at = useLocation();
+  const wasAt = useRef<{ sorting: boolean; reset: boolean } | null>(null);
+
+  // R-010: the sort card is one session. Leaving sorting or the reset, or moving between them,
+  // closes it, so a half-filled card never follows a person to another screen.
+  useEffect(() => {
+    const now = {
+      sorting: at.pathname.startsWith("/sort"),
+      reset: at.pathname.startsWith("/reset"),
+    };
+    const was = wasAt.current;
+    if (
+      was &&
+      (was.sorting || was.reset) &&
+      !(was.sorting && now.sorting) &&
+      !(was.reset && now.reset)
+    ) {
+      sorting.close();
+    }
+    wasAt.current = now;
+  }, [at.pathname]);
   const { state, tryAgain } = useSession();
   const becomeAccount = useSignedIn();
   const queue = useUnsavedThoughts(unsaved);
@@ -72,12 +94,6 @@ export function App() {
     if (state.kind === "other-account") unsaved.pause();
   }, [state.kind]);
 
-  // AC-002.4: sorting is closed when its address is left, not when its screen unmounts, because an
-  // ended session also unmounts it and must keep the card.
-  useEffect(() => {
-    if (at.pathname !== "/sort") sorting.close();
-  }, [at.pathname]);
-
   // A page restored from the browser's memory checks again rather than trusting what it shows.
   useEffect(() => {
     const recheck = () => void queryClient.invalidateQueries();
@@ -92,6 +108,7 @@ export function App() {
     sorting.discard();
     taskChanges.forget();
     projectChanges.forget();
+    resetChanges.forget();
     stepDrafts.forget();
     forgetPageAccount();
     forgetToday();
@@ -130,6 +147,7 @@ export function App() {
           sorting.discard();
           taskChanges.forget();
           projectChanges.forget();
+          resetChanges.forget();
           stepDrafts.forget();
           // The next account brings its own day with its first answer.
           forgetToday();
@@ -206,6 +224,42 @@ export function App() {
           signedIn ? (
             <AppLayout account={state.account} wide>
               <Projects accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/reset"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Reset
+                accountId={state.account.id}
+                atStep={false}
+                renderSort={(reset) => (
+                  <Sorting accountId={state.account.id} unsaved={unsaved} reset={reset} />
+                )}
+              />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/reset/step"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Reset
+                accountId={state.account.id}
+                atStep
+                renderSort={(reset) => (
+                  <Sorting accountId={state.account.id} unsaved={unsaved} reset={reset} />
+                )}
+              />
             </AppLayout>
           ) : (
             signIn

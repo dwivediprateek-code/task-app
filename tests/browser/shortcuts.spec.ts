@@ -29,8 +29,7 @@ test("AC-001.9 N catches, G then U goes to Unsorted, and ? lists the shortcuts",
   await expect(dialog.getByText("File the card")).toBeVisible();
   await expect(dialog.getByText("Choose a place on a card")).toBeVisible();
   await expect(dialog.getByText("Show this list")).toBeVisible();
-  // Only what works so far is promised.
-  await expect(dialog.getByText("Weekly reset")).toHaveCount(0);
+  await expect(dialog.getByText("Weekly reset")).toBeVisible();
   await expectAccessible();
 
   await page.keyboard.press("Escape");

@@ -13,6 +13,7 @@ test("AC-003.9 More shows the four lists with counts, and marks itself", async (
   await expect(page.getByRole("link", { name: "Later 0" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Done 0" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Trash 0" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Weekly reset" })).toBeVisible();
   await expect(page.getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
   await expectAccessible();
 });

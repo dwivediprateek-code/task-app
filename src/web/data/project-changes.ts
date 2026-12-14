@@ -17,7 +17,13 @@ type MoveInput = {
   tasks?: "finish" | "keep" | "delete";
 };
 type RestoreInput = { id: string };
-type StepInput = { projectId: string; id: string; words: string; placeId: string };
+type StepInput = {
+  projectId: string;
+  id: string;
+  words: string;
+  placeId?: string;
+  withWhom?: string;
+};
 
 export type ProjectChanges = {
   create: (input: CreateInput) => Promise<Answer<ProjectView>>;

@@ -1,5 +1,6 @@
 export { type CreateProjectResult, createProject } from "./create-project.ts";
 export { type EditProjectResult, editProject } from "./edit-project.ts";
+export { laterProjectsNotLookedAt } from "./look-at.ts";
 export {
   isProjectId,
   type ProjectView,
@@ -9,6 +10,7 @@ export { purgeProjects } from "./purge-projects.ts";
 export {
   findProject,
   type ProjectNameAndState,
+  projectRowsById,
   projectsById,
   projectsIn,
 } from "./read.ts";
