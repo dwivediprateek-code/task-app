@@ -34,6 +34,26 @@ test("AC-002.1 the oldest comes first, filled in, with no place chosen", async (
   }
 });
 
+test("AC-002.1 a letter typed straight after the box gets focus is kept", async ({ page }) => {
+  await twoLooseEnds(page);
+  const words = page.getByLabel("First step");
+  await expect(words).toHaveValue("Older thought");
+
+  // Focus and type the first letter before the next frame, as a fast typist does.
+  await words.evaluate((field) => {
+    const box = field as HTMLTextAreaElement;
+    (document.activeElement as HTMLElement | null)?.blur();
+    box.focus();
+    const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+    setValue?.call(box, "a");
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    box.setSelectionRange(1, 1);
+  });
+  await page.waitForTimeout(100);
+  await page.keyboard.type("bc");
+  await expect(words).toHaveValue("abc");
+});
+
 test("AC-002.1 a place, File it, and the next card shows", async ({ page, use }) => {
   await twoLooseEnds(page);
   const words = page.getByLabel("First step");

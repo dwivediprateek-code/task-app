@@ -4,7 +4,14 @@ import type { ReadyItem } from "./tasks.ts";
 import { createTickList, type TickOutcome } from "./tick-list.ts";
 
 function taskOf(words: string): ReadyItem {
-  return { id: uuidv7(), words, placeId: "place", readySince: "2026-12-13T09:00:00.000Z" };
+  return {
+    id: uuidv7(),
+    words,
+    placeId: "place",
+    readySince: "2026-12-13T09:00:00.000Z",
+    projectId: null,
+    projectName: null,
+  };
 }
 
 function deferred<T>() {
@@ -21,9 +28,11 @@ type UndoFinish = (taskId: string, changeId: string, undoes: string) => Promise<
 function listOf({
   finish = vi.fn<Finish>(async () => ({ ok: true })),
   undoFinish = vi.fn<UndoFinish>(async () => ({ ok: true })),
+  onSettled,
 }: {
   finish?: Mock<Finish>;
   undoFinish?: Mock<UndoFinish>;
+  onSettled?: (task: ReadyItem) => void;
 } = {}) {
   return {
     finish,
@@ -33,6 +42,7 @@ function listOf({
       makeId: () => uuidv7(),
       finish,
       undoFinish,
+      ...(onSettled ? { onSettled } : {}),
     }),
   };
 }
@@ -196,11 +206,126 @@ describe("AC-002.9 undo, leaving and a fresh list", () => {
     expect(list.getSnapshot().tasks).toEqual([]);
   });
 
+  test("a tick that saved after all settles when a fresh list drops it", async () => {
+    const finish = vi.fn<Finish>(async () => ({ ok: false, code: "failed" }));
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const { list } = listOf({ finish, onSettled });
+    const task = taskOf("Saved after all");
+    await list.tick(task);
+    list.dropGone([]);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(onSettled.mock.calls[0]?.[0].id).toBe(task.id);
+  });
+
+  test("a failed undo that a fresh list drops is not settled", async () => {
+    const undoFinish = vi.fn<UndoFinish>(async () => ({ ok: false, code: "failed" }));
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const { list } = listOf({ undoFinish, onSettled });
+    const task = taskOf("Undo failed");
+    await list.tick(task);
+    await list.undo(task.id);
+    list.dropGone([]);
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+
   test("a task sorted elsewhere is dropped rather than left struck through", async () => {
     const finish = vi.fn<Finish>(async () => ({ ok: false, code: "changed" }));
     const { list } = listOf({ finish });
     const task = taskOf("Moved elsewhere");
     await list.tick(task);
     expect(list.getSnapshot().tasks).toEqual([]);
+  });
+});
+
+describe("AC-004.9 what an undo says", () => {
+  test("an undo into a Later project says so, and hands the name back", async () => {
+    const undoFinish = vi
+      .fn<UndoFinish>()
+      .mockResolvedValueOnce({ ok: true, hiddenIn: "Garden fence", leftProject: null });
+    const { list } = listOf({ undoFinish });
+    const task = taskOf("Hidden now");
+    await list.tick(task);
+    const notice = await list.undo(task.id);
+    expect(notice).toEqual({ hiddenIn: "Garden fence", leftProject: null });
+  });
+
+  test("an undo that left a finished project says so", async () => {
+    const undoFinish = vi
+      .fn<UndoFinish>()
+      .mockResolvedValueOnce({ ok: true, hiddenIn: null, leftProject: "Garden fence" });
+    const { list } = listOf({ undoFinish });
+    const task = taskOf("Left behind");
+    await list.tick(task);
+    const notice = await list.undo(task.id);
+    expect(notice).toEqual({ hiddenIn: null, leftProject: "Garden fence" });
+  });
+
+  test("a plain undo says nothing extra", async () => {
+    const { list } = listOf();
+    const task = taskOf("Back as it was");
+    await list.tick(task);
+    expect(await list.undo(task.id)).toEqual({ hiddenIn: null, leftProject: null });
+  });
+});
+
+describe("AC-004.6 a tick settling", () => {
+  test("settles when the five seconds run out, with the task it was", async () => {
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const { list } = listOf({ onSettled });
+    const task = taskOf("Last step");
+    await list.tick(task);
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(onSettled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(onSettled.mock.calls[0]?.[0].id).toBe(task.id);
+  });
+
+  test("a slow save settles as soon as its answer arrives, because the time had passed", async () => {
+    const answer = deferred<TickOutcome>();
+    const finish = vi.fn<Finish>(() => answer.promise);
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const { list } = listOf({ finish, onSettled });
+    const task = taskOf("Slow save");
+    const ticked = list.tick(task);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(onSettled).not.toHaveBeenCalled();
+    answer.resolve({ ok: true });
+    await ticked;
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  test("undo, leaving Ready and a failed save never settle", async () => {
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const undone = listOf({ onSettled }).list;
+    const task = taskOf("Undo me");
+    await undone.tick(task);
+    await undone.undo(task.id);
+    expect(onSettled).not.toHaveBeenCalled();
+
+    const left = listOf({ onSettled }).list;
+    const leaving = taskOf("Leave me");
+    await left.tick(leaving);
+    left.leave();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(onSettled).not.toHaveBeenCalled();
+
+    const finish = vi.fn<Finish>(async () => ({ ok: false, code: "failed" }));
+    const failed = listOf({ finish, onSettled }).list;
+    await failed.tick(taskOf("Save me"));
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+
+  test("a hold delays the settle until it is released", async () => {
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const { list } = listOf({ onSettled });
+    const task = taskOf("Hold the undo");
+    await list.tick(task);
+    list.hold(task.id, "focus", true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(onSettled).not.toHaveBeenCalled();
+    list.hold(task.id, "focus", false);
+    expect(onSettled).toHaveBeenCalledTimes(1);
   });
 });

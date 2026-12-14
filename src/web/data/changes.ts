@@ -1,11 +1,12 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { uuidv7 } from "uuidv7";
 import { queryClient } from "./query-client.ts";
+import { refreshAfterChange } from "./refresh.ts";
 import type { Answer } from "./request.ts";
 import { pageAccountNow } from "./session.ts";
 import {
   editTask,
-  type MovedTask,
+  type MovedAnswer,
   moveTask,
   type RestoreResult,
   restoreTask,
@@ -22,10 +23,16 @@ type MoveInput = {
   withWhom?: string;
 };
 type RestoreInput = { id: string; undoes: string };
-type EditInput = { id: string; words?: string; note?: string; placeId?: string | null };
+type EditInput = {
+  id: string;
+  words?: string;
+  note?: string;
+  placeId?: string | null;
+  projectId?: string | null;
+};
 
 export type TaskChanges = {
-  move: (input: MoveInput) => Promise<Answer<MovedTask>>;
+  move: (input: MoveInput) => Promise<Answer<MovedAnswer>>;
   restore: (input: RestoreInput) => Promise<Answer<RestoreResult>>;
   edit: (input: EditInput) => Promise<Answer<TaskDetail>>;
   forget: () => void;
@@ -47,7 +54,7 @@ export function createTaskChanges({
   accountId: () => string | null;
   client: QueryClient;
   makeId: () => string;
-  move: (input: MoveInput & { changeId: string }) => Promise<Answer<MovedTask>>;
+  move: (input: MoveInput & { changeId: string }) => Promise<Answer<MovedAnswer>>;
   restore: (input: RestoreInput & { changeId: string }) => Promise<Answer<RestoreResult>>;
   edit: (input: EditInput & { changeId: string }) => Promise<Answer<TaskDetail>>;
 }): TaskChanges {
@@ -70,7 +77,8 @@ export function createTaskChanges({
       if (answer.ok) {
         changeIds.delete(key);
         saved(answer.data);
-        await refresh();
+        const account = accountId();
+        if (account) await refreshAfterChange(client, account);
       } else if (!keepForRetry(answer)) {
         changeIds.delete(key);
       }
@@ -82,15 +90,6 @@ export function createTaskChanges({
     } finally {
       running.delete(key);
     }
-  }
-
-  async function refresh(): Promise<void> {
-    const account = accountId();
-    if (!account) return;
-    // A list answer that started before this save must not bring the old row back.
-    await client.cancelQueries({ queryKey: ["tasks"] });
-    await client.invalidateQueries({ queryKey: ["tasks"] });
-    await client.invalidateQueries({ queryKey: ["task", account] });
   }
 
   return {

@@ -1,15 +1,23 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { hiddenInLater, leftProject, orderProjects } from "../../../shared/projects.ts";
 import { compareReady, groupByPlace } from "../../../shared/ready.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
+import type { TickNotice } from "../../data/tick-list.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { usePlaces } from "../../data/use-places.ts";
+import { useProjects } from "../../data/use-projects.ts";
 import { useReady } from "../../data/use-ready.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
+import { whatsNext } from "../../data/whats-next.ts";
 import { Button } from "../../ui/button.tsx";
+import { ProjectRow } from "../../ui/project-row.tsx";
+import { TickRow } from "../../ui/tick-row.tsx";
+import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { useMedia } from "../../ui/use-media.ts";
+import { WhatsNext } from "./whats-next.tsx";
 import "./ready.css";
 
 const rememberedKey = "taskapp-open-place";
@@ -40,6 +48,14 @@ function rememberPlace(accountId: string, placeId: string): void {
   }
 }
 
+/** AC-004.9: an undo says when the task went somewhere a person can't see in Ready. */
+function undoWords(notice: TickNotice | null): string {
+  if (!notice) return "Undone";
+  if (notice.hiddenIn) return hiddenInLater(notice.hiddenIn);
+  if (notice.leftProject) return leftProject(notice.leftProject, "done");
+  return "Undone";
+}
+
 function Tasks({
   tasks,
   focusMemory,
@@ -62,71 +78,36 @@ function Tasks({
     <ul className="ready-tasks">
       {tasks.map((task) => {
         const entry = tickMap.get(task.id);
-        const shownDone = done.get(task.id);
+        const shownDone = done.get(task.id) !== undefined;
         return (
-          <li
-            className={`ready-task${shownDone ? " ready-task-done" : ""}`}
+          <TickRow
             key={task.id}
-            data-ready-task={task.id}
-          >
-            <label className="ready-task-label">
-              <input
-                className="ready-tick"
-                type="checkbox"
-                checked={shownDone !== undefined}
-                onChange={() => {
-                  if (shownDone) {
-                    announce("Undone");
-                    void ticking.undo(task.id);
-                  } else if (entry) {
-                    // A tick that failed untickes itself; trying again uses the same change ID.
-                    void ticking.retry(task.id);
-                  } else {
-                    announce("Done");
-                    void ticking.tick(task);
-                  }
-                }}
-                onFocus={() => {
-                  focusMemory.current = { taskId: task.id, ids };
-                }}
-                aria-label={`${shownDone ? "Undo" : "Tick"} ${task.words}`}
-              />
-              <Link className="ready-words" to={`/tasks/${task.id}`}>
-                {task.words}
-              </Link>
-            </label>
-            {entry ? (
-              <div className="ready-tick-state">
-                {entry.status === "not-saved" ? (
-                  <>
-                    <span className="ready-not-saved" role="alert">
-                      Not saved
-                    </span>
-                    <Button
-                      type="button"
-                      variant="quiet"
-                      onClick={() => void ticking.retry(task.id)}
-                    >
-                      Try again
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="quiet"
-                    className="ready-undo"
-                    onFocus={() => ticking.hold(task.id, "focus", true)}
-                    onBlur={() => ticking.hold(task.id, "focus", false)}
-                    onPointerEnter={() => ticking.hold(task.id, "pointer", true)}
-                    onPointerLeave={() => ticking.hold(task.id, "pointer", false)}
-                    onClick={() => void ticking.undo(task.id)}
-                  >
-                    Undo
-                  </Button>
-                )}
-              </div>
-            ) : null}
-          </li>
+            task={task}
+            done={shownDone}
+            entry={entry}
+            under={
+              task.projectName ? (
+                <span className="ready-project">{task.projectName}</span>
+              ) : undefined
+            }
+            onFocus={() => {
+              focusMemory.current = { taskId: task.id, ids };
+            }}
+            onTick={() => {
+              announce("Done");
+              void ticking.tick(task);
+            }}
+            onUndo={() => {
+              void ticking.undo(task.id).then((notice) => announce(undoWords(notice)));
+            }}
+            // A tick that failed untickes itself; trying again uses the same change ID.
+            onRetry={() => {
+              void ticking.retry(task.id).then((notice) => {
+                if (notice) announce(undoWords(notice));
+              });
+            }}
+            onHold={(held, kind) => ticking.hold(task.id, kind, held)}
+          />
         );
       })}
     </ul>
@@ -137,6 +118,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const ready = useReady(accountId);
   const places = usePlaces(accountId);
   const unsorted = useUnsorted(accountId);
+  const projects = useProjects(accountId);
   const queue = useUnsavedThoughts(unsaved);
   const ticked = useTicked();
   const wide = useMedia("(min-width: 720px)");
@@ -150,11 +132,17 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   // AC-002.9: leaving Ready ends the chance to undo; a save in flight carries on.
   useEffect(() => () => ticking.leave(), []);
 
-  // Closing a task returns focus to its row.
+  // AC-004.6: a question belongs to this visit of Ready; leaving it ends the queue too.
   useEffect(() => {
-    if (!focusTask || !ready.data) return;
+    whatsNext.start(accountId);
+    return () => whatsNext.stop();
+  }, [accountId]);
+
+  // AC-003.8: closing a task returns focus to its row, once for that visit.
+  useFocusOnce(at.key, !!focusTask && !!ready.data, () => {
+    if (!focusTask) return;
     document.querySelector<HTMLElement>(`[data-ready-task="${focusTask}"] .ready-words`)?.focus();
-  }, [focusTask, ready.data]);
+  });
 
   // A fresh list settles anything it no longer holds, and anything it now holds.
   useEffect(() => {
@@ -213,6 +201,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const loose = savedLoose + queue.waiting;
   const loading = ready.isPending || places.isPending;
   const nothing = groups.length === 0;
+  const active = projects.data ?? [];
 
   return (
     <section className="ready">
@@ -241,22 +230,37 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
       ) : null}
 
       {ready.data && places.data && nothing ? (
-        <div className="ready-empty">
-          <p>Nothing is ready</p>
-          {loose > 0 ? (
-            // AC-002.10: sorting is the most useful next move when there are loose ends.
-            <Link className="ready-start" to="/sort">
-              Start sorting
-            </Link>
-          ) : (
-            <>
-              <p>Add whatever is on your mind</p>
-              <Link className="ready-start" to="/unsorted">
-                Catch a thought
+        <>
+          <div className="ready-empty">
+            <p>Nothing is ready</p>
+            {loose > 0 ? (
+              // AC-002.10: sorting is the most useful next move when there are loose ends.
+              <Link className="ready-start" to="/sort">
+                Start sorting
               </Link>
-            </>
-          )}
-        </div>
+            ) : (
+              <>
+                <p>Add whatever is on your mind</p>
+                <Link className="ready-start" to="/unsorted">
+                  Catch a thought
+                </Link>
+              </>
+            )}
+          </div>
+          {active.length > 0 ? (
+            // AC-004.7: with nothing ready, the projects that need a next step lead the way.
+            // A label rather than aria-labelledby: Firefox's screen-reader tree crashes on the
+            // IDREF when this section appears with nothing else on the page.
+            <section className="ready-projects" aria-label="Projects">
+              <h2>Projects</h2>
+              <ul className="projects-items">
+                {orderProjects(active).map((project) => (
+                  <ProjectRow key={project.id} project={project} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </>
       ) : null}
 
       {groups.length > 0 && wide ? (
@@ -314,6 +318,13 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
           })}
         </div>
       ) : null}
+
+      <WhatsNext
+        accountId={accountId}
+        places={places.data ?? []}
+        onPlacesGone={() => void places.refetch()}
+        announce={setAnnouncement}
+      />
     </section>
   );
 }

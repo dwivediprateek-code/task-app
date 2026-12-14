@@ -1,0 +1,52 @@
+.whats-next {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  max-height: 60vh;
+  overflow: auto;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px 8px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 12%);
+}
+
+/* AC-004.6: it can slide over a task, so it ignores presses until it has been there a moment. */
+.whats-next[data-armed="false"] {
+  pointer-events: none;
+}
+
+.whats-next h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.whats-next .step-form {
+  margin: 0.5rem 0;
+}
+
+.whats-next-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.whats-next-problem {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 2px solid #a3271c;
+  border-radius: 6px;
+}
+
+.whats-next-problem p {
+  margin: 0;
+}
+
+/* AC-004.6: keyboard focus is never hidden under the question. */
+html:has(.whats-next:not([hidden])) {
+  scroll-padding-bottom: 18rem;
+}

@@ -22,4 +22,9 @@ export const messages = {
   placeMissing: "Choose a place.",
   noteOriginalTooLong: "The note is too long to keep the original words.",
   useOriginalWords: "Use the original words",
+  projectNameMissing: "Write a project name.",
+  projectNameTooLong: (remove: number) =>
+    `Shorten the name by ${remove} ${remove === 1 ? "character" : "characters"}.`,
+  doneWhenTooLong: (remove: number) =>
+    `Shorten "Done when" by ${remove} ${remove === 1 ? "character" : "characters"}.`,
 } as const;

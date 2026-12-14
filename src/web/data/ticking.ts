@@ -2,18 +2,23 @@ import { useSyncExternalStore } from "react";
 import { uuidv7 } from "uuidv7";
 import { compareReady } from "../../shared/ready.ts";
 import { queryClient } from "./query-client.ts";
+import { refreshAfterChange } from "./refresh.ts";
 import { pageAccountNow } from "./session.ts";
 import { finishTask, type ReadyItem, undoFinish } from "./tasks.ts";
 import { createTickList, type TickOutcome, type TickSnapshot } from "./tick-list.ts";
+import { whatsNext } from "./whats-next.ts";
 
 function readyKey(accountId: string) {
   return ["tasks", "ready", accountId] as const;
 }
 
 function outcomeOf(
-  answer: { ok: true } | { ok: false; status: number; code: string },
+  answer: { ok: true; data: object } | { ok: false; status: number; code: string },
 ): TickOutcome {
-  if (answer.ok) return { ok: true };
+  if (answer.ok) {
+    const said = answer.data as { hiddenIn?: string | null; leftProject?: string | null };
+    return { ok: true, hiddenIn: said.hiddenIn ?? null, leftProject: said.leftProject ?? null };
+  }
   if (answer.code === "changed") return { ok: false, code: "changed" };
   if (answer.status === 404 || answer.code === "not_found") return { ok: false, code: "not_found" };
   return { ok: false, code: "failed" };
@@ -40,17 +45,37 @@ const list = createTickList({
     queryClient.setQueryData<ReadyItem[]>(key, (ready) =>
       ready ? ready.filter((item) => item.id !== task.id) : ready,
     );
+    void refreshAfterChange(queryClient, accountId);
   },
-  onUndone(task) {
+  onUndone(task, notice) {
     const accountId = pageAccountNow()?.id;
     if (!accountId) return;
-    const key = readyKey(accountId);
-    void queryClient.cancelQueries({ queryKey: key });
-    queryClient.setQueryData<ReadyItem[]>(key, (ready) => {
-      if (!ready) return ready;
-      if (ready.some((item) => item.id === task.id)) return ready;
-      return [...ready, task].sort(compareReady);
-    });
+    // AC-004.9: a task whose project moved to Later, or finished, is not in Ready, so it must
+    // not be put back into the cached list even for a moment.
+    if (!notice.hiddenIn && !notice.leftProject) {
+      const key = readyKey(accountId);
+      void queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData<ReadyItem[]>(key, (ready) => {
+        if (!ready) return ready;
+        if (ready.some((item) => item.id === task.id)) return ready;
+        return [...ready, task].sort(compareReady);
+      });
+    }
+    void refreshAfterChange(queryClient, accountId);
+  },
+  onSettled(task) {
+    if (!task.projectId) return;
+    // AC-004.6: another ticked task of the project keeps its Undo, so let that one settle last.
+    const otherTicked = list
+      .getSnapshot()
+      .tasks.some(
+        (entry) =>
+          entry.status === "ticked" &&
+          entry.task.id !== task.id &&
+          entry.task.projectId === task.projectId,
+      );
+    if (otherTicked) return;
+    void whatsNext.settled(task, false);
   },
 });
 

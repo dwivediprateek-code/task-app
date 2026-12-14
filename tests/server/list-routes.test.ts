@@ -86,6 +86,7 @@ async function insertTask(
       handed_over_on: values.handed_over_on ?? null,
       state_before_trash: values.state_before_trash ?? null,
       trashed_at: values.trashed_at ?? null,
+      trashed_with_project: false,
       created_at: at,
       updated_at: at,
     })

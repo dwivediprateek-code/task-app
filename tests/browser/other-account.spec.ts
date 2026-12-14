@@ -1,5 +1,5 @@
 import { expect, test } from "./app-test.ts";
-import { aFreshEmail, signUpByHand } from "./setup.ts";
+import { aFreshEmail, openSettings, signUpByHand } from "./setup.ts";
 
 async function signInByHand(
   page: import("@playwright/test").Page,
@@ -53,7 +53,7 @@ test("AC-001.12 a second tab signing in to another account hides this one and di
 
 test("AC-001.12 signing out also finds the other account", async ({ page }) => {
   await signUpByHand(page);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
 
   const second = await page.context().newPage();
   await switchTabToNewAccount(second);

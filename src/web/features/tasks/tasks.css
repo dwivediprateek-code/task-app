@@ -100,6 +100,11 @@
   align-items: center;
 }
 
+/* Firefox can round a 44px flex item down to 43.999, so this target keeps a whole pixel clear. */
+.unsaved-strip .button {
+  min-height: calc(var(--touch) + 1px);
+}
+
 .unsaved-words {
   overflow-wrap: anywhere;
 }

@@ -98,6 +98,7 @@ async function insertTask(
       handed_over_on: values.handed_over_on ?? null,
       state_before_trash: values.state_before_trash ?? null,
       trashed_at: values.trashed_at ?? null,
+      trashed_with_project: false,
       created_at: clock,
       updated_at: clock,
     })
@@ -478,6 +479,7 @@ describe("AC-003.7 the 30-day purge", () => {
       handed_over_on: null,
       state_before_trash: "unsorted" as const,
       trashed_at: new Date(clock.getTime() - 32 * day),
+      trashed_with_project: false,
       created_at: clock,
       updated_at: clock,
     }));

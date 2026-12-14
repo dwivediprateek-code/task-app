@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { noteRuns } from "../../../shared/note-links.ts";
+import { hiddenInLater, leftProject } from "../../../shared/projects.ts";
 import { taskChanges } from "../../data/changes.ts";
 import type { TaskDetail, TaskState } from "../../data/tasks.ts";
 import { usePlaces } from "../../data/use-places.ts";
+import { useProject } from "../../data/use-project.ts";
+import { useProjects } from "../../data/use-projects.ts";
 import { useReady } from "../../data/use-ready.ts";
 import { useTask } from "../../data/use-task.ts";
 import { useTaskList } from "../../data/use-task-list.ts";
@@ -12,6 +15,7 @@ import { Button } from "../../ui/button.tsx";
 import { NoteText } from "../../ui/note-text.tsx";
 import { PlaceButtons } from "../../ui/place-buttons.tsx";
 import { PlacePicker } from "../../ui/place-picker.tsx";
+import { ProjectSelect } from "../../ui/project-select.tsx";
 import { useMedia } from "../../ui/use-media.ts";
 import { WithWhomDialog } from "../../ui/with-whom-dialog.tsx";
 import "./task-page.css";
@@ -57,6 +61,11 @@ function errorWords(fields: Record<string, string>): Record<string, string> {
     }
     if (field === "withWhom") {
       words[field] = code === "too_long" ? "Use 60 characters or fewer." : "Write who has it.";
+      continue;
+    }
+    if (field === "projectId") {
+      words[field] =
+        code === "not_allowed" ? "This task can't have a project yet." : "Pick a project.";
     }
   }
   return words;
@@ -66,10 +75,12 @@ function SiblingLinks({
   title,
   items,
   currentId,
+  from,
 }: {
   title: string;
   items: readonly { id: string; words: string }[];
   currentId: string;
+  from?: string | undefined;
 }) {
   return (
     <aside className="task-siblings" aria-label={`${title} tasks`}>
@@ -79,6 +90,7 @@ function SiblingLinks({
           <li key={item.id}>
             <Link
               to={`/tasks/${item.id}`}
+              state={from ? { from } : undefined}
               aria-current={item.id === currentId ? "page" : undefined}
               data-task-link={item.id}
             >
@@ -108,18 +120,69 @@ function OtherSiblings({ accountId, task }: { accountId: string; task: TaskDetai
   );
 }
 
-function Siblings({ accountId, task }: { accountId: string; task: TaskDetail }) {
+function ProjectSiblings({
+  accountId,
+  task,
+  projectId,
+  from,
+}: {
+  accountId: string;
+  task: TaskDetail;
+  projectId: string;
+  from: string;
+}) {
+  const project = useProject(accountId, projectId);
+  return (
+    <SiblingLinks
+      title={project.data?.name ?? "Project"}
+      items={project.data?.tasks ?? []}
+      currentId={task.id}
+      from={from}
+    />
+  );
+}
+
+function Siblings({
+  accountId,
+  task,
+  from,
+}: {
+  accountId: string;
+  task: TaskDetail;
+  from?: string | undefined;
+}) {
+  const prefix = "/projects/";
+  if (from?.startsWith(prefix)) {
+    return (
+      <ProjectSiblings
+        accountId={accountId}
+        task={task}
+        projectId={from.slice(prefix.length)}
+        from={from}
+      />
+    );
+  }
   if (task.state === "ready") return <ReadySiblings accountId={accountId} task={task} />;
   if (task.state === "unsorted") return <UnsortedSiblings accountId={accountId} task={task} />;
   return <OtherSiblings accountId={accountId} task={task} />;
 }
 
-function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) {
+function TaskForm({
+  accountId,
+  task,
+  from,
+}: {
+  accountId: string;
+  task: TaskDetail;
+  from?: string | undefined;
+}) {
   const places = usePlaces(accountId);
+  const projects = useProjects(accountId);
   const navigate = useNavigate();
   const [words, setWords] = useState(task.words);
   const [note, setNote] = useState(task.note);
   const [placeId, setPlaceId] = useState(task.placeId);
+  const [projectId, setProjectId] = useState(task.projectId);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<"idle" | "saved" | "not-saved">("idle");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -129,15 +192,21 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
   const [askName, setAskName] = useState(false);
 
   function close() {
-    void navigate(listPath[task.state], { state: { focusTask: task.id } });
+    void navigate(from ?? listPath[task.state], { state: { focusTask: task.id } });
   }
 
   async function save() {
     if (saving) return;
-    const changed: { words?: string; note?: string; placeId?: string | null } = {};
+    const changed: {
+      words?: string;
+      note?: string;
+      placeId?: string | null;
+      projectId?: string | null;
+    } = {};
     if (words !== task.words) changed.words = words;
     if (note !== task.note) changed.note = note;
     if (placeId !== task.placeId) changed.placeId = placeId;
+    if (projectId !== task.projectId) changed.projectId = projectId;
     if (Object.keys(changed).length === 0) {
       setStatus("saved");
       return;
@@ -157,6 +226,14 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
       setFieldErrors(errorWords(answer.fields));
     } else if (answer.code === "place_not_found") {
       setFieldErrors({ placeId: "That place is no longer there." });
+    } else if (answer.code === "project_not_active") {
+      setFieldErrors({ projectId: "That project isn't active any more." });
+      setProjectId(task.projectId);
+      void projects.refetch();
+    } else if (answer.code === "project_not_found") {
+      setFieldErrors({ projectId: "That project is gone." });
+      setProjectId(task.projectId);
+      void projects.refetch();
     } else {
       setProblem("Couldn't save. Your edits are still here.");
     }
@@ -173,7 +250,13 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
     const answer = await taskChanges.move({ id: task.id, to, ...extra });
     setSaving(false);
     if (answer.ok) {
-      setNotice("Saved");
+      setNotice(
+        answer.data.hiddenIn
+          ? hiddenInLater(answer.data.hiddenIn)
+          : answer.data.leftProject
+            ? leftProject(answer.data.leftProject, task.state === "trashed" ? "trashed" : "done")
+            : "Saved",
+      );
       return;
     }
     if (answer.code === "place_not_found") {
@@ -197,9 +280,11 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
     const answer = await taskChanges.restore({ id: task.id, undoes: task.lastChangeId });
     setSaving(false);
     if (answer.ok) {
-      setNotice(
-        answer.data.placeReplaced ? "Its place was gone, so it is in Anywhere." : "Restored",
-      );
+      const notes: string[] = [];
+      if (answer.data.leftProject) notes.push(leftProject(answer.data.leftProject, "trashed"));
+      if (answer.data.hiddenIn) notes.push(hiddenInLater(answer.data.hiddenIn));
+      if (answer.data.placeReplaced) notes.push("Its place was gone, so it is in Anywhere.");
+      setNotice(notes.length > 0 ? notes.join(" ") : "Restored");
       return;
     }
     if (answer.code === "not_found") {
@@ -293,6 +378,19 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
             onChange={setPlaceId}
             name="task-place"
             error={fieldErrors["placeId"]}
+          />
+        )}
+        {task.state === "unsorted" || task.state === "trashed" ? null : (
+          <ProjectSelect
+            projects={projects.data ?? []}
+            value={projectId}
+            current={
+              task.projectId && task.projectName
+                ? { id: task.projectId, name: task.projectName }
+                : null
+            }
+            onChange={setProjectId}
+            error={fieldErrors["projectId"]}
           />
         )}
         {task.state === "with_others" && task.withWhom ? (
@@ -405,6 +503,8 @@ function TaskForm({ accountId, task }: { accountId: string; task: TaskDetail }) 
 
 export function TaskPage({ accountId }: { accountId: string }) {
   const { id = "" } = useParams();
+  const at = useLocation();
+  const from = (at.state as { from?: string } | null)?.from;
   const task = useTask(accountId, id);
   const wide = useMedia("(min-width: 720px)");
 
@@ -426,11 +526,11 @@ export function TaskPage({ accountId }: { accountId: string }) {
     );
   }
 
-  const form = <TaskForm key={task.data.id} accountId={accountId} task={task.data} />;
+  const form = <TaskForm key={task.data.id} accountId={accountId} task={task.data} from={from} />;
   if (!wide) return <section className="task-page">{form}</section>;
   return (
     <section className="task-page task-page-wide">
-      <Siblings accountId={accountId} task={task.data} />
+      <Siblings accountId={accountId} task={task.data} from={from} />
       {form}
     </section>
   );

@@ -25,6 +25,7 @@ type Sort = (input: {
   words: string;
   placeId?: string;
   withWhom?: string;
+  project?: { id: string; name?: string };
 }) => Promise<SortOutcome>;
 
 type Undo = (input: { id: string; changeId: string; undoes: string }) => Promise<UndoSortOutcome>;
@@ -35,6 +36,7 @@ type Move = (input: {
   words?: string;
   placeId?: string;
   withWhom?: string;
+  project?: { id: string; name?: string };
 }) => Promise<MoveOutcome>;
 
 function sessionOf({ sort, move, undoSort }: { sort?: Sort; move?: Move; undoSort?: Undo } = {}) {
@@ -45,6 +47,8 @@ function sessionOf({ sort, move, undoSort }: { sort?: Sort; move?: Move; undoSor
       words: input.words,
       placeId: input.placeId ?? "computer",
       readySince: "2026-12-13T09:00:00.000Z",
+      projectId: null,
+      projectName: null,
     },
   });
   const sortMock = vi.fn<Sort>(async (input) => saved(input));
@@ -52,6 +56,8 @@ function sessionOf({ sort, move, undoSort }: { sort?: Sort; move?: Move; undoSor
   const undoMock = vi.fn<Undo>(async (input) => ({
     kind: "saved",
     task: { id: input.id, words: "original" },
+    project: null,
+    projectKept: false,
   }));
   const session = createSortSession({
     now: () => new Date("2026-12-13T09:00:00Z"),
@@ -138,6 +144,8 @@ describe("AC-002.1 the card and the quickest path", () => {
         words: "Only once",
         placeId: "computer",
         readySince: "2026-12-13T09:00:00.000Z",
+        projectId: null,
+        projectName: null,
       },
     });
     await session.file();
@@ -155,6 +163,8 @@ describe("AC-002.1 the card and the quickest path", () => {
           words: input.words,
           placeId: input.placeId as string,
           readySince: "now",
+          projectId: null,
+          projectName: null,
         },
       }));
     const { session } = sessionOf({ sort });
@@ -212,6 +222,8 @@ describe("AC-002.2 and AC-002.3 what is missing or too long", () => {
           words: input.words,
           placeId: input.placeId as string,
           readySince: "now",
+          projectId: null,
+          projectName: null,
         },
       }));
     const { session } = sessionOf({ sort });
@@ -330,6 +342,8 @@ describe("AC-002.5 and AC-002.6 undo", () => {
       .mockImplementationOnce(async (input) => ({
         kind: "saved",
         task: { id: input.id, words: "First" },
+        project: null,
+        projectKept: false,
       }));
     const { session } = sessionOf({ undoSort });
     const first = thought("First");
@@ -353,6 +367,8 @@ describe("AC-002.5 and AC-002.6 undo", () => {
       .mockImplementationOnce(async (input) => ({
         kind: "saved",
         task: { id: input.id, words: "First" },
+        project: null,
+        projectKept: false,
       }));
     const { session } = sessionOf({ undoSort });
     sync(session, [thought("First")]);
@@ -386,6 +402,8 @@ describe("AC-002.5 and AC-002.6 undo", () => {
         words: "Closed while saving",
         placeId: "computer",
         readySince: "2026-12-13T09:00:00.000Z",
+        projectId: null,
+        projectName: null,
       },
     });
     await filed;
@@ -407,7 +425,12 @@ describe("AC-002.5 and AC-002.6 undo", () => {
     await session.file();
     const undoing = session.undo();
     session.close();
-    answer({ kind: "saved", task: { id: item.id, words: "Reopened after closing" } });
+    answer({
+      kind: "saved",
+      task: { id: item.id, words: "Reopened after closing" },
+      project: null,
+      projectKept: false,
+    });
     await undoing;
     expect(session.getSnapshot()).toMatchObject({ card: null, ending: null, canUndo: false });
   });
@@ -589,9 +612,158 @@ describe("AC-003.2 a quick action that cannot save says why", () => {
     expect(session.getSnapshot().undoing).toBe(true);
     session.skip();
     expect(session.getSnapshot().card?.words).toBe("Next card");
-    release({ kind: "saved", task: { id: "x", words: "Undo race" } });
+    release({
+      kind: "saved",
+      task: { id: "x", words: "Undo race" },
+      project: null,
+      projectKept: false,
+    });
     await undoing;
     expect(session.getSnapshot().undoing).toBe(false);
     expect(session.getSnapshot().card?.words).toBe("Undo race");
+  });
+});
+
+describe("AC-004.4 choosing a project while sorting", () => {
+  function savedInto(input: {
+    id: string;
+    words: string;
+    placeId?: string;
+    project?: { id: string; name?: string };
+  }): SortOutcome {
+    return {
+      kind: "saved",
+      task: {
+        id: input.id,
+        words: input.words,
+        placeId: input.placeId ?? "computer",
+        readySince: "2026-12-13T09:00:00.000Z",
+        projectId: input.project?.id ?? null,
+        projectName: input.project?.name ?? null,
+      },
+    };
+  }
+
+  test("an active project is sent with the card, and the next card starts at None", async () => {
+    const { session } = sessionOf();
+    sync(session, [thought("Newer"), thought("Older")]);
+    session.choosePlace("computer");
+    session.chooseProject("garden");
+    expect(session.getSnapshot().project).toEqual({ kind: "existing", id: "garden" });
+    expect(session.getSnapshot().hasChanges).toBe(true);
+    await session.file();
+    expect(session.getSnapshot().card).not.toBeNull();
+    session.chooseProject("garden");
+    expect(session.getSnapshot().project).toEqual({ kind: "existing", id: "garden" });
+    session.chooseProject(null);
+    expect(session.getSnapshot().project).toEqual({ kind: "none" });
+  });
+
+  test("a new project starts with the words and can take another name", async () => {
+    const { session } = sessionOf();
+    sync(session, [thought("Call the plumber about the fence")]);
+    session.chooseNewProject();
+    expect(session.getSnapshot().project).toEqual({
+      kind: "new",
+      name: "Call the plumber about the fence",
+    });
+    session.setProjectName("Garden fence");
+    expect(session.getSnapshot().project).toEqual({ kind: "new", name: "Garden fence" });
+  });
+
+  test("a new project needs a name, and nothing is sent without one", async () => {
+    const { session, sort } = sessionOf();
+    sync(session, [thought("Fence")]);
+    session.choosePlace("computer");
+    session.chooseNewProject();
+    session.setProjectName("");
+    await session.file();
+    expect(sort).not.toHaveBeenCalled();
+    expect(session.getSnapshot().fields.projectName).toBe("missing");
+    expect(session.getSnapshot().focusToken).toBe(1);
+  });
+
+  test("a new project is made with one ID, kept for a retry", async () => {
+    const sort = vi
+      .fn<Sort>()
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockImplementationOnce(async (input) => savedInto(input));
+    const { session } = sessionOf({ sort });
+    sync(session, [thought("Fence")]);
+    session.choosePlace("computer");
+    session.chooseNewProject();
+    session.setProjectName("Garden fence");
+    await session.file();
+    expect(session.getSnapshot().problem).toBe("not-saved");
+    await session.retry();
+    const first = sort.mock.calls[0]?.[0].project;
+    expect(first?.name).toBe("Garden fence");
+    expect(sort.mock.calls[1]?.[0].project).toEqual(first);
+  });
+
+  test("a project that is no longer active clears the choice and keeps the card filled in", async () => {
+    const sort = vi.fn<Sort>().mockResolvedValueOnce({ kind: "project_gone" });
+    const { session } = sessionOf({ sort });
+    sync(session, [thought("Fence")]);
+    session.setWords("Fix the fence");
+    session.choosePlace("computer");
+    session.chooseProject("garden");
+    await session.file();
+    const snapshot = session.getSnapshot();
+    expect(snapshot.project).toEqual({ kind: "none" });
+    expect(snapshot.problem).toBe("project-gone");
+    expect(snapshot.card?.words).toBe("Fix the fence");
+    expect(snapshot.card?.placeId).toBe("computer");
+  });
+
+  test("Keep for later keeps the project and Delete ignores it", async () => {
+    const later = sessionOf();
+    sync(later.session, [thought("Later with a project")]);
+    later.session.chooseProject("garden");
+    await later.session.quick("later");
+    expect(later.move.mock.calls[0]?.[0].project).toEqual({ id: "garden" });
+
+    const trashed = sessionOf();
+    sync(trashed.session, [thought("Trash it")]);
+    trashed.session.chooseProject("garden");
+    await trashed.session.quick("trashed");
+    expect(trashed.move.mock.calls[0]?.[0]).not.toHaveProperty("project");
+  });
+
+  test("undo reopens the card with the project it had", async () => {
+    const undoSort = vi.fn<Undo>().mockImplementationOnce(async (input) => ({
+      kind: "saved",
+      task: { id: input.id, words: "Fence" },
+      project: { id: "garden", name: "Garden fence" },
+      projectKept: true,
+    }));
+    const { session } = sessionOf({ undoSort });
+    sync(session, [thought("Fence")]);
+    session.choosePlace("computer");
+    session.chooseProject("garden");
+    await session.file();
+    await session.undo();
+    expect(session.getSnapshot().project).toEqual({ kind: "existing", id: "garden" });
+  });
+
+  test("undo makes a removed new project new again, with the same name and ID", async () => {
+    const sort = vi.fn<Sort>().mockImplementation(async (input) => savedInto(input));
+    const undoSort = vi.fn<Undo>().mockImplementationOnce(async (input) => ({
+      kind: "saved",
+      task: { id: input.id, words: "Fence" },
+      project: null,
+      projectKept: false,
+    }));
+    const { session } = sessionOf({ sort, undoSort });
+    sync(session, [thought("Fence")]);
+    session.choosePlace("computer");
+    session.chooseNewProject();
+    session.setProjectName("Garden fence");
+    await session.file();
+    const madeId = sort.mock.calls[0]?.[0].project?.id;
+    await session.undo();
+    expect(session.getSnapshot().project).toEqual({ kind: "new", name: "Garden fence" });
+    await session.file();
+    expect(sort.mock.calls[1]?.[0].project?.id).toBe(madeId);
   });
 });

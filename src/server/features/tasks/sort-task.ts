@@ -6,6 +6,12 @@ import { checkWithWhom, withWhomName } from "../../../shared/with-whom.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables } from "../../db/tables.ts";
 import { hasPlace } from "../places/index.ts";
+import {
+  type CardProject,
+  cardProjectNameProblem,
+  removeCardProject,
+  resolveCardProject,
+} from "./card-project.ts";
 import { lockTask, recordChange } from "./change.ts";
 
 export type SortedReady = {
@@ -13,6 +19,8 @@ export type SortedReady = {
   words: string;
   placeId: string;
   readySince: Date;
+  projectId: string | null;
+  projectName: string | null;
 };
 
 export type SortedWithOthers = {
@@ -23,6 +31,8 @@ export type SortedWithOthers = {
   readySince: null;
   withWhom: string;
   handedOverOn: string;
+  projectId: string | null;
+  projectName: string | null;
 };
 
 export type SortFields = {
@@ -30,6 +40,7 @@ export type SortFields = {
   placeId?: "missing";
   withWhom?: "missing" | "too_long";
   note?: "too_long";
+  projectName?: "missing" | "too_long";
 };
 
 export type SortResult =
@@ -37,6 +48,8 @@ export type SortResult =
   | { ok: false; code: "not_found" }
   | { ok: false; code: "already_sorted" }
   | { ok: false; code: "place_not_found" }
+  | { ok: false; code: "project_not_found" }
+  | { ok: false; code: "project_not_active" }
   | { ok: false; code: "invalid"; fields: SortFields };
 
 /**
@@ -54,6 +67,7 @@ export async function sortTask(
     placeId,
     withWhom,
     today,
+    project,
   }: {
     id: string;
     changeId: string;
@@ -61,6 +75,7 @@ export async function sortTask(
     placeId?: string;
     withWhom?: string;
     today: string;
+    project?: CardProject;
   },
   now: Date,
 ): Promise<SortResult> {
@@ -75,6 +90,8 @@ export async function sortTask(
     const problem = checkWithWhom(withWhom ?? "");
     if (problem) fields.withWhom = problem;
   }
+  const projectNameProblem = cardProjectNameProblem(project);
+  if (projectNameProblem) fields.projectName = projectNameProblem;
   if (Object.keys(fields).length > 0) return { ok: false, code: "invalid", fields };
 
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
@@ -88,6 +105,16 @@ export async function sortTask(
       (task.state === "ready" || task.state === "with_others") && task.last_change_id === changeId;
     if (task.state !== "unsorted" && !repeated) {
       return { ok: false, code: "already_sorted" };
+    }
+
+    const previousProjectId = task.project_id;
+    let projectId: string | null = null;
+    let projectName: string | null = null;
+    if (project) {
+      const resolved = await resolveCardProject(product, accountId, { project, changeId, now });
+      if (!resolved.ok) return { ok: false, code: resolved.code };
+      projectId = resolved.projectId;
+      projectName = resolved.projectName;
     }
 
     const original = repeated ? (task.words_before_sort ?? task.words) : task.words;
@@ -111,10 +138,15 @@ export async function sortTask(
           handed_over_on: handedOverOn,
           words_before_sort: original,
           note_before_sort: oldNote,
+          project_id: projectId,
           ...recordChange(changeId, now),
         })
         .where("id", "=", id)
         .execute();
+      // AC-004.4: a retry with another project, or none, takes the one this card made back out.
+      if (repeated && previousProjectId && previousProjectId !== projectId) {
+        await removeCardProject(product, previousProjectId, changeId);
+      }
       return {
         ok: true,
         task: {
@@ -125,6 +157,8 @@ export async function sortTask(
           readySince: null,
           withWhom: name,
           handedOverOn,
+          projectId,
+          projectName,
         },
       };
     }
@@ -143,14 +177,25 @@ export async function sortTask(
         handed_over_on: null,
         words_before_sort: original,
         note_before_sort: oldNote,
+        project_id: projectId,
         ...recordChange(changeId, now),
       })
       .where("id", "=", id)
       .execute();
 
+    if (repeated && previousProjectId && previousProjectId !== projectId) {
+      await removeCardProject(product, previousProjectId, changeId);
+    }
     return {
       ok: true,
-      task: { id, words: savedWords, placeId: placeId as string, readySince },
+      task: {
+        id,
+        words: savedWords,
+        placeId: placeId as string,
+        readySince,
+        projectId,
+        projectName,
+      },
     };
   });
 }

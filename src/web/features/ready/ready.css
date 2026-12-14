@@ -106,37 +106,6 @@
   padding: 0;
 }
 
-.ready-task {
-  border-bottom: 1px solid #d8dde3;
-  /* AC-002.10: 2,000 rows stay quick without taking them out of the page's find. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 3.5rem;
-}
-
-.ready-task-label {
-  display: flex;
-  gap: 0.5rem;
-  align-items: start;
-  min-height: var(--touch);
-  padding: 0.4rem 0;
-}
-
-.ready-tick {
-  flex: none;
-  width: var(--touch);
-  height: var(--touch);
-  min-width: var(--touch);
-  margin: 0;
-}
-
-.ready-words {
-  display: inline-flex;
-  align-items: center;
-  min-height: calc(var(--touch) + 2px);
-  color: var(--ink);
-  overflow-wrap: anywhere;
-}
-
 .ready-columns {
   display: flex;
   gap: 1rem;
@@ -180,23 +149,12 @@
   text-underline-offset: 3px;
 }
 
-.ready-task-done .ready-words {
-  text-decoration: line-through;
+/* AC-004.7: the projects that need a next step, under the empty Ready words. */
+.ready-projects h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
 }
 
-.ready-tick-state {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0 0 0.5rem calc(var(--touch) + 0.5rem);
-}
-
-.ready-not-saved {
-  color: #a3271c;
-  font-weight: 700;
-}
-
-.ready-undo {
-  min-height: var(--touch);
+.ready-projects .projects-items {
+  margin-bottom: 1rem;
 }

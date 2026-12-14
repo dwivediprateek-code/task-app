@@ -2,9 +2,11 @@ import { type ReactNode, useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { messages } from "../../shared/messages.ts";
 import { taskChanges } from "../data/changes.ts";
+import { projectChanges } from "../data/project-changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
+import { stepDrafts } from "../data/step-drafts.ts";
 import { ticking } from "../data/ticking.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
@@ -15,6 +17,7 @@ import { Later } from "../features/lists/later.tsx";
 import { Trash } from "../features/lists/trash.tsx";
 import { WithOthers } from "../features/lists/with-others.tsx";
 import { More } from "../features/more/more.tsx";
+import { Projects } from "../features/projects/projects.tsx";
 import { Ready } from "../features/ready/ready.tsx";
 import { Settings } from "../features/settings/settings.tsx";
 import { Sorting } from "../features/sorting/sorting.tsx";
@@ -67,6 +70,8 @@ export function App() {
     ticking.discard();
     sorting.discard();
     taskChanges.forget();
+    projectChanges.forget();
+    stepDrafts.forget();
     forgetPageAccount();
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
@@ -102,6 +107,8 @@ export function App() {
           ticking.discard();
           sorting.discard();
           taskChanges.forget();
+          projectChanges.forget();
+          stepDrafts.forget();
           forgetAccountLists();
           becomeAccount(state.account);
           void queryClient.invalidateQueries({ queryKey: ["session"] });
@@ -151,6 +158,30 @@ export function App() {
           signedIn ? (
             <AppLayout account={state.account}>
               <Unsorted accountId={state.account.id} unsaved={unsaved} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/projects"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account} wide>
+              <Projects accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/projects/:id"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account} wide>
+              <Projects accountId={state.account.id} />
             </AppLayout>
           ) : (
             signIn

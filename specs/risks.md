@@ -12,6 +12,8 @@
 | 8 | Real Safari behaves differently from the test version | Medium | Medium | The owner tries each feature on a real iPhone | Every feature |
 | 9 | The weekly reset feels like homework | Medium | High | Limits in R-010, and the success measure shows it early | Four weeks into real use |
 | 10 | A lost-answer tick retry re-ticks a task another device just undid | Low | Low | Accepted in the design: only undo is protected by `undoes`, and a retry carries this device's change ID | If ticks and undos start racing in real use |
+| 11 | Ready draws 2,000 tasks in about 1.1 seconds on a desktop, just over the 1-second target | Certain today, at that size | Low now | Measured in every check; the same without projects, so 004 didn't add it | When lists get longer, or if real use feels slow |
+| 12 | Firefox's screen reader path crashes inside the accessibility checker when a section is named by `aria-labelledby` pointing at its heading | Certain for that markup | Medium: a confusing check failure | The two new sections use `aria-label` instead, with the reason in the code | Before adding a new named section (007, 008) |
 
 ## Debt taken on purpose
 

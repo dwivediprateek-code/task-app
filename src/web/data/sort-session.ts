@@ -1,3 +1,4 @@
+import { checkProject, suggestedName } from "../../shared/projects.ts";
 import { type CardFields, checkCard, oneLine } from "../../shared/sort-card.ts";
 import { checkWithWhom, withWhomName } from "../../shared/with-whom.ts";
 import type { PlaceItem } from "./places.ts";
@@ -5,7 +6,16 @@ import type { ReadyItem, ThoughtItem } from "./tasks.ts";
 
 export type QuickAction = "later" | "done" | "trashed";
 
-export type SortFields = CardFields & { withWhom?: "missing" | "too_long" };
+export type SortFields = CardFields & {
+  withWhom?: "missing" | "too_long";
+  projectName?: "missing" | "too_long";
+};
+
+/** AC-004.4: None, an active project, or one this card makes. */
+export type CardProjectChoice =
+  | { kind: "none" }
+  | { kind: "existing"; id: string }
+  | { kind: "new"; name: string };
 
 export type SavedCard =
   | ReadyItem
@@ -22,6 +32,7 @@ export type SortOutcome =
   | { kind: "already_sorted" }
   | { kind: "not_found" }
   | { kind: "place_not_found" }
+  | { kind: "project_gone" }
   | { kind: "note_too_long" }
   | { kind: "invalid"; fields: SortFields }
   | { kind: "failed" };
@@ -30,12 +41,19 @@ export type MoveOutcome =
   | { kind: "saved" }
   | { kind: "place_not_found" }
   | { kind: "not_found" }
+  | { kind: "project_gone" }
   | { kind: "wrong_state" }
   | { kind: "invalid"; fields: SortFields }
   | { kind: "failed" };
 
 export type UndoSortOutcome =
-  | { kind: "saved"; task: { id: string; words: string } }
+  | {
+      kind: "saved";
+      task: { id: string; words: string };
+      /** AC-004.4: the project the card made or joined, if it is still there. */
+      project: { id: string; name: string } | null;
+      projectKept: boolean;
+    }
   | { kind: "changed" }
   | { kind: "not_found" }
   | { kind: "failed" };
@@ -63,9 +81,11 @@ export type SortSnapshot = {
   saving: boolean;
   undoing: boolean;
   fields: SortFields;
+  /** AC-004.4: the project chosen for this card. */
+  project: CardProjectChoice;
   remove: number;
   noteTooLong: boolean;
-  problem: "not-saved" | "place-not-found" | null;
+  problem: "not-saved" | "place-not-found" | "project-gone" | null;
   undoProblem: "not-saved" | null;
   notice: SortNotice | null;
   filedWith: boolean;
@@ -91,6 +111,10 @@ export type SortSession = {
   setMode: (mode: "me" | "someone") => void;
   setWithWhom: (name: string) => void;
   choosePlace: (placeId: string) => void;
+  /** AC-004.4: join an existing active project, make one, or keep it at None. */
+  chooseProject: (projectId: string | null) => void;
+  chooseNewProject: () => void;
+  setProjectName: (name: string) => void;
   file: () => Promise<void>;
   retryFile: () => Promise<void>;
   retry: () => Promise<void>;
@@ -111,6 +135,9 @@ type CardInternal = SortCard & {
   changeId: string;
   quickChangeId: string | null;
   openedAt: number;
+  /** AC-004.4: made once per card, so a retry makes no second project. */
+  project: CardProjectChoice;
+  newProjectId: string | null;
 };
 
 type LastFiled = {
@@ -120,6 +147,9 @@ type LastFiled = {
   placeId: string | null;
   withWhom: string;
   changeId: string;
+  /** AC-004.4: undo reopens the card with the project it had. */
+  project: CardProjectChoice;
+  newProjectId: string | null;
   /** Made on the first Undo press and kept for every retry, like a sort's change ID. */
   undoChangeId: string | null;
   index: number;
@@ -144,6 +174,7 @@ export function createSortSession({
     words: string;
     placeId?: string;
     withWhom?: string;
+    project?: { id: string; name?: string };
   }) => Promise<SortOutcome>;
   move: (input: {
     id: string;
@@ -152,6 +183,7 @@ export function createSortSession({
     words?: string;
     placeId?: string;
     withWhom?: string;
+    project?: { id: string; name?: string };
   }) => Promise<MoveOutcome>;
   undoSort: (input: { id: string; changeId: string; undoes: string }) => Promise<UndoSortOutcome>;
 }): SortSession {
@@ -188,7 +220,8 @@ export function createSortSession({
     return (
       oneLine(card.words) !== oneLine(card.original) ||
       card.placeId !== null ||
-      card.withWhom.trim() !== ""
+      card.withWhom.trim() !== "" ||
+      card.project.kind !== "none"
     );
   }
 
@@ -206,6 +239,7 @@ export function createSortSession({
       saving,
       undoing,
       fields,
+      project: card?.project ?? { kind: "none" },
       remove,
       noteTooLong,
       problem,
@@ -241,6 +275,7 @@ export function createSortSession({
       saving,
       undoing,
       fields,
+      project: card?.project ?? { kind: "none" },
       remove,
       noteTooLong,
       problem,
@@ -271,6 +306,9 @@ export function createSortSession({
         changeId: makeId(),
         quickChangeId: null,
         openedAt: now().getTime(),
+        // AC-004.4: the next card starts at None.
+        project: { kind: "none" },
+        newProjectId: null,
       };
       fields = {};
       remove = 0;
@@ -340,6 +378,40 @@ export function createSortSession({
       placesOutOfDate = false;
       notify();
     },
+    chooseProject(projectId) {
+      if (!card) return;
+      // AC-004.4: a new ID is made once per card, so leaving and returning starts a new one.
+      card.project = projectId === null ? { kind: "none" } : { kind: "existing", id: projectId };
+      card.newProjectId = null;
+      if (fields.projectName) {
+        const { projectName: _missing, ...rest } = fields;
+        fields = rest;
+      }
+      problem = null;
+      notify();
+    },
+    chooseNewProject() {
+      if (!card || card.project.kind === "new") return;
+      card.project = { kind: "new", name: suggestedName(card.original) };
+      card.newProjectId = null;
+      if (fields.projectName) {
+        const { projectName: _missing, ...rest } = fields;
+        fields = rest;
+      }
+      problem = null;
+      notify();
+    },
+    setProjectName(name) {
+      if (!card) return;
+      if (card.project.kind !== "new") return;
+      card.project = { kind: "new", name };
+      if (fields.projectName) {
+        const { projectName: _missing, ...rest } = fields;
+        fields = rest;
+      }
+      problem = null;
+      notify();
+    },
     async file() {
       if (!card || saving || undoing) return;
       // The second half of a double press on an untouched card does nothing.
@@ -357,15 +429,23 @@ export function createSortSession({
         placeId: card.mode === "someone" ? "someone" : card.placeId,
       });
       const nameProblem = name === null ? null : checkWithWhom(card.withWhom);
+      // AC-004.4: a new project needs a name before anything is saved.
+      const project =
+        card.project.kind === "new"
+          ? checkProject({ name: card.project.name, doneWhen: "" })
+          : null;
+      const projectNameProblem = project?.fields.name ?? null;
       if (
         Object.keys(check.fields).length > 0 ||
         (card.mode === "me" && !card.placeId) ||
-        nameProblem !== null
+        nameProblem !== null ||
+        projectNameProblem !== null
       ) {
         fields = {
           ...check.fields,
           ...(card.mode === "someone" ? {} : {}),
           ...(nameProblem ? { withWhom: nameProblem } : {}),
+          ...(projectNameProblem ? { projectName: projectNameProblem } : {}),
         };
         if (card.mode === "someone") delete fields.placeId;
         remove = check.remove;
@@ -378,6 +458,17 @@ export function createSortSession({
       const currentEpoch = epoch;
       const placeId = card.placeId;
       const words = oneLine(card.words);
+      // AC-004.4: the ID is made once and kept for every retry, so a repeat makes no second one.
+      let projectInput: { id: string; name?: string } | undefined;
+      if (current.project.kind === "existing") {
+        projectInput = { id: current.project.id };
+      } else if (current.project.kind === "new") {
+        current.newProjectId ??= makeId();
+        projectInput = {
+          id: current.newProjectId,
+          name: project?.name ?? current.project.name,
+        };
+      }
       saving = true;
       problem = null;
       fields = {};
@@ -391,6 +482,7 @@ export function createSortSession({
         ...(current.mode === "someone"
           ? { withWhom: withWhomName(current.withWhom) }
           : { placeId: placeId as string }),
+        ...(projectInput ? { project: projectInput } : {}),
       });
 
       if (epoch !== currentEpoch || card !== current) {
@@ -413,6 +505,11 @@ export function createSortSession({
             placeId: current.placeId,
             withWhom: current.withWhom,
             changeId: current.changeId,
+            project:
+              current.project.kind === "new"
+                ? { kind: "new", name: project?.name ?? current.project.name }
+                : current.project,
+            newProjectId: current.newProjectId,
             undoChangeId: null,
             index,
           };
@@ -448,6 +545,15 @@ export function createSortSession({
         notify();
         return;
       }
+      if (outcome.kind === "project_gone") {
+        // AC-004.4: nothing is saved, the card stays filled in, and it asks for another.
+        current.project = { kind: "none" };
+        current.newProjectId = null;
+        problem = "project-gone";
+        focusToken += 1;
+        notify();
+        return;
+      }
       if (outcome.kind === "note_too_long") {
         noteTooLong = true;
         notify();
@@ -479,6 +585,14 @@ export function createSortSession({
       saving = true;
       problem = null;
       notify();
+      // AC-004.4: "Keep for later" and "Already done" keep the project too; Delete ignores it.
+      let projectInput: { id: string; name?: string } | undefined;
+      if (action !== "trashed" && current.project.kind === "existing") {
+        projectInput = { id: current.project.id };
+      } else if (action !== "trashed" && current.project.kind === "new") {
+        current.newProjectId ??= makeId();
+        projectInput = { id: current.newProjectId, name: oneLine(current.project.name) };
+      }
       const outcome = await move({
         id: current.taskId,
         changeId: current.quickChangeId,
@@ -490,6 +604,7 @@ export function createSortSession({
         ...(action === "done" && current.mode === "someone" && current.withWhom.trim()
           ? { withWhom: withWhomName(current.withWhom) }
           : {}),
+        ...(projectInput ? { project: projectInput } : {}),
       });
       if (epoch !== currentEpoch || card !== current) return;
       saving = false;
@@ -504,6 +619,11 @@ export function createSortSession({
             placeId: current.placeId,
             withWhom: current.withWhom,
             changeId: current.quickChangeId,
+            project:
+              current.project.kind === "new"
+                ? { kind: "new", name: oneLine(current.project.name) }
+                : current.project,
+            newProjectId: current.newProjectId,
             undoChangeId: null,
             index,
           };
@@ -522,6 +642,14 @@ export function createSortSession({
         current.placeId = null;
         placesOutOfDate = true;
         problem = "place-not-found";
+        focusToken += 1;
+        notify();
+        return;
+      }
+      if (outcome.kind === "project_gone") {
+        current.project = { kind: "none" };
+        current.newProjectId = null;
+        problem = "project-gone";
         focusToken += 1;
         notify();
         return;
@@ -598,6 +726,14 @@ export function createSortSession({
           changeId: makeId(),
           quickChangeId: null,
           openedAt: now().getTime(),
+          // AC-004.4: undo reopens the card with the project it had.
+          project:
+            outcome.project !== null
+              ? { kind: "existing", id: outcome.project.id }
+              : filed.project.kind === "new"
+                ? { kind: "new", name: filed.project.name }
+                : { kind: "none" },
+          newProjectId: outcome.project !== null ? null : filed.newProjectId,
         };
         fields = {};
         remove = 0;

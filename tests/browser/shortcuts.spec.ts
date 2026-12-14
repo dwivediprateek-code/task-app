@@ -1,20 +1,23 @@
 import { expect, test } from "./app-test.ts";
-import { signUpByHand } from "./setup.ts";
+import { openSettings, signUpByHand } from "./setup.ts";
 
 test("AC-001.9 N catches, G then U goes to Unsorted, and ? lists the shortcuts", async ({
   page,
   expectAccessible,
 }) => {
   await signUpByHand(page);
-  await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await openSettings(page);
   await expectAccessible();
 
   await page.keyboard.press("g");
   await page.keyboard.press("u");
   await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.keyboard.press("g");
+  await page.keyboard.press("p");
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+
+  await openSettings(page);
   await page.keyboard.press("?");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
@@ -22,6 +25,7 @@ test("AC-001.9 N catches, G then U goes to Unsorted, and ? lists the shortcuts",
   await expect(dialog.getByText("Sort loose ends")).toBeVisible();
   await expect(dialog.getByText("Go to Ready")).toBeVisible();
   await expect(dialog.getByText("Go to Unsorted")).toBeVisible();
+  await expect(dialog.getByText("Go to Projects")).toBeVisible();
   await expect(dialog.getByText("File the card")).toBeVisible();
   await expect(dialog.getByText("Choose a place on a card")).toBeVisible();
   await expect(dialog.getByText("Show this list")).toBeVisible();
@@ -50,7 +54,7 @@ test("AC-001.9 the switch turns every shortcut off on this device", async ({
   expectAccessible,
 }) => {
   await signUpByHand(page);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
   const toggle = page.getByRole("checkbox", {
     name: "Keyboard shortcuts on this device",
   });
@@ -119,7 +123,7 @@ test("AC-002.13 S, G and N do nothing while a card has changes", async ({ page }
 test("AC-002.13 the shortcut switch also turns the numbers off", async ({ page }, testInfo) => {
   if (!testInfo.project.name.startsWith("desktop")) return;
   await signUpByHand(page);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openSettings(page);
   await page.getByRole("checkbox", { name: "Keyboard shortcuts on this device" }).click();
   await page.getByLabel("Catch a thought").fill("Needs sorting");
   await page.getByLabel("Catch a thought").press("Enter");

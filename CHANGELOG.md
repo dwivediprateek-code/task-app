@@ -4,6 +4,18 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Projects
+
+- Projects live on their own screen, stuck ones first, each with one line saying "Stuck: no next step", "2 ready" or "1 with others". Add one with a name, and a "Done when" if you want it.
+- A project's page holds its steps. Each one is a Ready task in the project, added one after another, and ticking it works exactly as it does in Ready.
+- Give a task a project from its page, or choose None. Ready shows the project's name under the words.
+- On the Sort card, choose a project or make one: a new project starts with the card's words as its name, and Undo removes a project the card made.
+- When the last step of a project is ticked and its Undo goes, Ready asks "What's next for (project)?" and offers a box, the places, "Project finished" and "Not now". It never takes focus or covers what you are typing.
+- With nothing ready, Ready lists your projects and leads to the one that needs a step. Loose ends still come first.
+- Move a project to Later to hide its work until you make it active again. Finish it to keep it in Done for 90 days, where Reopen brings it back. Delete it and its tasks go with it, and Trash keeps both for 30 days.
+- Finishing or deleting a project asks what to do with its open tasks first. The same "changed elsewhere" and "not saved" answers you get elsewhere come with it.
+- G then P opens Projects on a desktop.
+
 ### Other lists
 
 - Hand a task to someone by choosing "Someone else" and adding their name. It moves to With others with the day it was handed over.

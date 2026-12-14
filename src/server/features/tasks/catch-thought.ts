@@ -44,6 +44,7 @@ export async function catchThought(
         words: trimmed,
         note,
         state: "unsorted",
+        trashed_with_project: false,
         created_at: now,
         updated_at: now,
       })

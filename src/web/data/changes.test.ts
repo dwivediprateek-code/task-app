@@ -2,12 +2,12 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, test, vi } from "vitest";
 import { createTaskChanges } from "./changes.ts";
 import type { Answer } from "./request.ts";
-import type { MovedTask, TaskDetail } from "./tasks.ts";
+import type { MovedAnswer, TaskDetail } from "./tasks.ts";
 
 const account = "account-1";
 const taskId = "018f0000-0000-7000-8000-000000000001";
 
-function moved(words = "Task"): MovedTask {
+function moved(words = "Task"): MovedAnswer {
   return {
     id: taskId,
     state: "later",
@@ -18,6 +18,10 @@ function moved(words = "Task"): MovedTask {
     handedOverOn: null,
     doneAt: null,
     trashedAt: null,
+    projectId: null,
+    projectName: null,
+    hiddenIn: null,
+    leftProject: null,
   };
 }
 
@@ -34,6 +38,8 @@ function detail(words = "Task"): TaskDetail {
     doneAt: null,
     trashedAt: null,
     lastChangeId: null,
+    projectId: null,
+    projectName: null,
   };
 }
 
@@ -45,13 +51,19 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-type Move = (input: { id: string; to: "later"; changeId: string }) => Promise<Answer<MovedTask>>;
+type Move = (input: { id: string; to: "later"; changeId: string }) => Promise<Answer<MovedAnswer>>;
 
 function changesOf({
   move = vi.fn<Move>(async () => ({ ok: true, data: moved() })),
   restore = vi.fn(async () => ({
     ok: true as const,
-    data: { ok: true as const, task: moved(), placeReplaced: false },
+    data: {
+      ok: true as const,
+      task: moved(),
+      placeReplaced: false,
+      hiddenIn: null,
+      leftProject: null,
+    },
   })),
   edit = vi.fn(async () => ({ ok: true as const, data: detail() })),
   client = new QueryClient(),
@@ -82,7 +94,7 @@ function changesOf({
 
 describe("the one save in flight", () => {
   test("a second press while saving shares the first answer", async () => {
-    const answer = deferred<Answer<MovedTask>>();
+    const answer = deferred<Answer<MovedAnswer>>();
     const move = vi.fn<Move>(() => answer.promise);
     const { changes } = changesOf({ move });
     const first = changes.move({ id: taskId, to: "later" });
@@ -152,7 +164,13 @@ describe("the cached lists after a save", () => {
   test("restore carries the change it saw", async () => {
     const restore = vi.fn(async () => ({
       ok: true as const,
-      data: { ok: true as const, task: moved(), placeReplaced: true },
+      data: {
+        ok: true as const,
+        task: moved(),
+        placeReplaced: true,
+        hiddenIn: null,
+        leftProject: null,
+      },
     }));
     const { changes } = changesOf({ restore });
     await changes.restore({ id: taskId, undoes: "trash-change" });

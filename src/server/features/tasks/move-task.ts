@@ -6,7 +6,15 @@ import { checkWithWhom, withWhomName } from "../../../shared/with-whom.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables, TaskState } from "../../db/tables.ts";
 import { hasPlace } from "../places/index.ts";
+import { findProject, type ProjectNameAndState } from "../projects/index.ts";
+import {
+  type CardProject,
+  cardProjectNameProblem,
+  removeCardProject,
+  resolveCardProject,
+} from "./card-project.ts";
 import { lockTask, recordChange } from "./change.ts";
+import { settleProject } from "./settle-project.ts";
 
 export type MoveTarget = "ready" | "with_others" | "later" | "done" | "trashed";
 
@@ -20,6 +28,8 @@ export type MovedTask = {
   handedOverOn: string | null;
   doneAt: Date | null;
   trashedAt: Date | null;
+  projectId: string | null;
+  projectName: string | null;
 };
 
 export type MoveFields = {
@@ -27,26 +37,33 @@ export type MoveFields = {
   placeId?: "missing";
   withWhom?: "missing" | "too_long";
   note?: "too_long";
+  projectName?: "missing" | "too_long";
 };
 
 export type MoveResult =
-  | { ok: true; task: MovedTask }
+  | { ok: true; task: MovedTask; hiddenIn: string | null; leftProject: string | null }
   | { ok: false; code: "not_found" }
   | { ok: false; code: "place_not_found" }
+  | { ok: false; code: "project_not_found" }
+  | { ok: false; code: "project_not_active" }
   | { ok: false; code: "wrong_state" }
   | { ok: false; code: "invalid"; fields: MoveFields };
 
-export function movedTaskOf(task: {
-  id: string;
-  state: TaskState;
-  words: string;
-  place_id: string | null;
-  ready_since: Date | null;
-  with_whom: string | null;
-  handed_over_on: string | null;
-  done_at: Date | null;
-  trashed_at: Date | null;
-}): MovedTask {
+export function movedTaskOf(
+  task: {
+    id: string;
+    state: TaskState;
+    words: string;
+    place_id: string | null;
+    ready_since: Date | null;
+    with_whom: string | null;
+    handed_over_on: string | null;
+    done_at: Date | null;
+    trashed_at: Date | null;
+    project_id: string | null;
+  },
+  project?: ProjectNameAndState,
+): MovedTask {
   return {
     id: task.id,
     state: task.state,
@@ -57,6 +74,8 @@ export function movedTaskOf(task: {
     handedOverOn: task.handed_over_on,
     doneAt: task.done_at,
     trashedAt: task.trashed_at,
+    projectId: task.project_id,
+    projectName: task.project_id ? (project?.name ?? null) : null,
   };
 }
 
@@ -75,6 +94,7 @@ export async function moveTask(
     placeId,
     withWhom,
     today,
+    project,
   }: {
     id: string;
     changeId: string;
@@ -83,6 +103,7 @@ export async function moveTask(
     placeId?: string;
     withWhom?: string;
     today: string;
+    project?: CardProject;
   },
   now: Date,
 ): Promise<MoveResult> {
@@ -96,17 +117,75 @@ export async function moveTask(
     const problem = checkWithWhom(withWhom ?? "");
     if (problem) fields.withWhom = problem;
   }
+  const projectNameProblem = cardProjectNameProblem(project);
+  if (projectNameProblem) fields.projectName = projectNameProblem;
   if (Object.keys(fields).length > 0) return { ok: false, code: "invalid", fields };
 
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
     const task = await lockTask(product, id);
     if (!task) return { ok: false, code: "not_found" };
-    if (task.last_change_id === changeId) return { ok: true, task: movedTaskOf(task) };
+    const currentProject = task.project_id ? await findProject(product, task.project_id) : null;
+    const projectOf = currentProject
+      ? { name: currentProject.name, state: currentProject.state }
+      : undefined;
+    if (task.last_change_id === changeId) {
+      // AC-004.4: a retried card action may now join another project, or none.
+      if (project && (task.state === "later" || task.state === "done")) {
+        const resolved = await resolveCardProject(product, accountId, { project, changeId, now });
+        if (!resolved.ok) return { ok: false, code: resolved.code };
+        const previousProjectId = task.project_id;
+        const saved = await product
+          .updateTable("tasks")
+          .set({ project_id: resolved.projectId, updated_at: now })
+          .where("id", "=", id)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+        if (previousProjectId && previousProjectId !== resolved.projectId) {
+          await removeCardProject(product, previousProjectId, changeId);
+        }
+        // The repeat answers the same as the first attempt, project name and all (AC-004.4).
+        return {
+          ok: true,
+          task: movedTaskOf(
+            saved,
+            resolved.projectId && resolved.projectName
+              ? { name: resolved.projectName, state: "active" }
+              : undefined,
+          ),
+          hiddenIn: null,
+          leftProject: null,
+        };
+      }
+      return { ok: true, task: movedTaskOf(task, projectOf), hiddenIn: null, leftProject: null };
+    }
     if (task.state === "trashed" || task.state === to) {
       return { ok: false, code: "wrong_state" };
     }
-
     const fromCard = task.state === "unsorted";
+
+    // AC-004.4: a card's quick buttons can join or make a project; Delete ignores it.
+    let joined: { id: string; name: string } | null = null;
+    if (project && fromCard && to !== "trashed") {
+      const resolved = await resolveCardProject(product, accountId, { project, changeId, now });
+      if (!resolved.ok) return { ok: false, code: resolved.code };
+      if (resolved.projectId && resolved.projectName) {
+        joined = { id: resolved.projectId, name: resolved.projectName };
+      }
+    }
+
+    // R-007: a task in Trash keeps its project; every other state change settles the link.
+    const settle =
+      to === "trashed" || !currentProject
+        ? { projectId: task.project_id, hiddenIn: null, leftProject: null }
+        : settleProject({
+            project: {
+              id: currentProject.id,
+              name: currentProject.name,
+              state: currentProject.state,
+            },
+            to,
+          });
+
     const chosenPlace = to === "with_others" ? null : (placeId ?? task.place_id);
     if (to === "ready" && !chosenPlace)
       return { ok: false, code: "invalid", fields: { placeId: "missing" } };
@@ -129,7 +208,9 @@ export async function moveTask(
         .execute();
       return {
         ok: true,
-        task: { ...movedTaskOf(task), state: "trashed", trashedAt: now },
+        task: { ...movedTaskOf(task, projectOf), state: "trashed", trashedAt: now },
+        hiddenIn: null,
+        leftProject: null,
       };
     }
 
@@ -156,6 +237,7 @@ export async function moveTask(
         handed_over_on: to === "with_others" || to === "done" ? keepDay : null,
         state_before_trash: null,
         trashed_at: null,
+        project_id: joined ? joined.id : settle.projectId,
         words_before_sort: fromCard ? task.words : null,
         note_before_sort: fromCard ? task.note : null,
         ...recordChange(changeId, now),
@@ -175,7 +257,15 @@ export async function moveTask(
         handedOverOn: to === "with_others" || to === "done" ? keepDay : null,
         doneAt: to === "done" ? now : null,
         trashedAt: null,
+        projectId: joined ? joined.id : settle.projectId,
+        projectName: joined
+          ? joined.name
+          : settle.projectId
+            ? (currentProject?.name ?? null)
+            : null,
       },
+      hiddenIn: settle.hiddenIn,
+      leftProject: settle.leftProject,
     };
   });
 }

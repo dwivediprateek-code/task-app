@@ -13,6 +13,8 @@ const privateNote = "a note that nobody may write to the log";
 const privateWithWhom = "a person nobody may write to the log";
 const privatePlace = "secretplace";
 const privateCookie = "a-cookie-value-nobody-may-see";
+const privateProject = "a project name nobody may write to the log";
+const privateDoneWhen = "a done-when nobody may write to the log";
 
 let real: TestDatabase;
 let database: Database;
@@ -43,6 +45,8 @@ function expectNothingPrivate(log: string): void {
     privatePlace,
     privateWithWhom,
     privateCookie,
+    privateProject,
+    privateDoneWhen,
   ]) {
     expect(log).not.toContain(secret);
   }
@@ -57,6 +61,16 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
     passwordCost: 4,
     log: true,
     logStream: log,
+  });
+
+  // A database failure whose detail would usually name the project that was taken.
+  server.post("/api/projects/explode", async () => {
+    throw Object.assign(new Error(`duplicate key: ${privateProject}`), {
+      name: "error",
+      code: "23505",
+      constraint: "projects_pkey",
+      detail: `Key (name)=(${privateProject}) already exists. ${privateDoneWhen}`,
+    });
   });
 
   // A database failure whose detail would usually name the email that was taken.
@@ -158,6 +172,74 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   });
   expect(edited.statusCode).toBe(200);
 
+  // Every project route logs its route and record, never the name or "Done when".
+  const projectHeaders = {
+    origin,
+    cookie: `__Host-taskapp-preview=${cookie}`,
+    "taskapp-account": accountId,
+  };
+  const projectId = uuidv7();
+  const madeProject = await server.inject({
+    method: "POST",
+    url: "/api/projects",
+    headers: projectHeaders,
+    payload: {
+      id: projectId,
+      changeId: uuidv7(),
+      name: privateProject,
+      doneWhen: privateDoneWhen,
+    },
+  });
+  expect(madeProject.statusCode).toBe(201);
+  const editedProject = await server.inject({
+    method: "PATCH",
+    url: `/api/projects/${projectId}`,
+    headers: projectHeaders,
+    payload: { changeId: uuidv7(), name: privateProject, doneWhen: privateDoneWhen },
+  });
+  expect(editedProject.statusCode).toBe(200);
+  const listedProjects = await server.inject({
+    method: "GET",
+    url: "/api/projects",
+    headers: projectHeaders,
+  });
+  expect(listedProjects.statusCode).toBe(200);
+  const readProject = await server.inject({
+    method: "GET",
+    url: `/api/projects/${projectId}`,
+    headers: projectHeaders,
+  });
+  expect(readProject.statusCode).toBe(200);
+  const step = await server.inject({
+    method: "POST",
+    url: `/api/projects/${projectId}/steps`,
+    headers: projectHeaders,
+    payload: { id: uuidv7(), changeId: uuidv7(), words: privateWords, placeId: place.id },
+  });
+  expect(step.statusCode).toBe(201);
+  const movedProject = await server.inject({
+    method: "POST",
+    url: `/api/projects/${projectId}/move`,
+    headers: projectHeaders,
+    payload: { changeId: uuidv7(), from: "active", to: "trashed", tasks: "delete" },
+  });
+  expect(movedProject.statusCode).toBe(200);
+  const restoredProject = await server.inject({
+    method: "POST",
+    url: `/api/projects/${projectId}/restore`,
+    headers: projectHeaders,
+    payload: { changeId: uuidv7() },
+  });
+  expect(restoredProject.statusCode).toBe(200);
+
+  const projectFailure = await server.inject({
+    method: "POST",
+    url: "/api/projects/explode",
+    headers: { origin },
+  });
+  expect(projectFailure.statusCode).toBe(500);
+  expect(projectFailure.json()).toEqual({ code: "server_error" });
+
   const used = await signUp(privateEmail.toUpperCase(), privatePassword);
   expect(used.statusCode).toBe(409);
 
@@ -202,6 +284,17 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   expect(written).toContain('"route":"/api/tasks/:id"');
   expect(written).toContain('"status":200');
   expect(written).toContain('"route":"/api/explode"');
+  for (const route of [
+    "/api/projects",
+    "/api/projects/:id",
+    "/api/projects/:id/steps",
+    "/api/projects/:id/move",
+    "/api/projects/:id/restore",
+    "/api/projects/explode",
+  ]) {
+    expect(written).toContain(`"route":"${route}"`);
+  }
+  expect(written).toContain('"constraint":"projects_pkey"');
   expect(written).toContain('"code":"23505"');
   expect(written).toContain('"constraint":"accounts_email_key"');
 

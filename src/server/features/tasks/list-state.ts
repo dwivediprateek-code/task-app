@@ -1,11 +1,15 @@
 import type { Kysely } from "kysely";
 import { firstOfLastDays, localDay } from "../../../shared/day.ts";
 import type { Database } from "../../db/open-database.ts";
-import type { ProductTables, TaskRow } from "../../db/tables.ts";
+import type { ProductTables, ProjectRow, TaskRow } from "../../db/tables.ts";
+import { projectsById, projectsIn } from "../projects/index.ts";
+import { laterProjectIds } from "./project-tasks.ts";
 
 export type ListState = "with_others" | "later" | "done" | "trashed";
 
 export type ListItem = {
+  /** AC-004.10: Later, Done and Trash hold projects among their tasks. */
+  kind: "task" | "project";
   id: string;
   /** The change that last touched it, so restore can tell if another device got there first. */
   lastChangeId: string | null;
@@ -16,6 +20,10 @@ export type ListItem = {
   doneAt: string | null;
   trashedAt: string | null;
   daysLeft: number | null;
+  projectId: string | null;
+  projectName: string | null;
+  /** AC-004.10: Trash took this task along with its project, so it can say so. */
+  trashedWithProject: boolean;
 };
 
 const day = 24 * 60 * 60 * 1000;
@@ -30,7 +38,14 @@ async function rowsFor(product: Kysely<ProductTables>, state: ListState): Promis
   } else if (state === "later") {
     query = query.orderBy("created_at", "desc").orderBy("id", "desc");
   }
-  return query.execute();
+  const rows = await query.execute();
+
+  // AC-004.9: a Later project's tasks show only inside it, and count nowhere else.
+  if (state === "with_others" || state === "later") {
+    const hidden = await laterProjectIds(product);
+    return rows.filter((row) => !row.project_id || !hidden.has(row.project_id));
+  }
+  return rows;
 }
 
 function keptByDate(rows: TaskRow[], state: ListState, now: Date, timeZone: string): TaskRow[] {
@@ -49,8 +64,48 @@ function keptByDate(rows: TaskRow[], state: ListState, now: Date, timeZone: stri
   return rows;
 }
 
-function itemOf(row: TaskRow, state: ListState, now: Date): ListItem {
+/** AC-004.8 and AC-004.10: finished projects stay for 90 days, trashed ones for 30. */
+function keptProjects(
+  rows: ProjectRow[],
+  state: ListState,
+  now: Date,
+  timeZone: string,
+): ProjectRow[] {
+  if (state === "done") {
+    const today = localDay(now.toISOString(), timeZone);
+    const first = firstOfLastDays(today, 90);
+    return rows.filter(
+      (row) =>
+        row.finished_at !== null && localDay(row.finished_at.toISOString(), timeZone) >= first,
+    );
+  }
+  if (state === "trashed") {
+    return rows.filter(
+      (row) => row.trashed_at !== null && now.getTime() - row.trashed_at.getTime() < 30 * day,
+    );
+  }
+  return rows;
+}
+
+/** The projects a list shows: Later its own, Done its finished ones, Trash its deleted ones. */
+async function projectRowsFor(
+  product: Kysely<ProductTables>,
+  state: ListState,
+  now: Date,
+  timeZone: string,
+): Promise<ProjectRow[]> {
+  if (state === "later") return projectsIn(product, "later");
+  if (state === "done")
+    return keptProjects(await projectsIn(product, "finished"), state, now, timeZone);
+  if (state === "trashed") {
+    return keptProjects(await projectsIn(product, "trashed"), state, now, timeZone);
+  }
+  return [];
+}
+
+function itemOf(row: TaskRow, state: ListState, now: Date, projectName: string | null): ListItem {
   return {
+    kind: "task",
     id: row.id,
     lastChangeId: row.last_change_id,
     words: row.words,
@@ -63,10 +118,49 @@ function itemOf(row: TaskRow, state: ListState, now: Date): ListItem {
       state === "trashed" && row.trashed_at
         ? Math.max(0, 30 - Math.floor((now.getTime() - row.trashed_at.getTime()) / day))
         : null,
+    projectId: row.project_id,
+    projectName,
+    trashedWithProject: row.trashed_with_project,
   };
 }
 
-/** AC-003.4 to AC-003.7: one list, in the order its screen shows. */
+function projectItemOf(project: ProjectRow, state: ListState, now: Date): ListItem {
+  return {
+    kind: "project",
+    id: project.id,
+    lastChangeId: project.last_change_id,
+    // AC-004.8: a project's words are its name.
+    words: project.name,
+    placeId: null,
+    withWhom: null,
+    handedOverOn: null,
+    doneAt: project.finished_at?.toISOString() ?? null,
+    trashedAt: project.trashed_at?.toISOString() ?? null,
+    daysLeft:
+      state === "trashed" && project.trashed_at
+        ? Math.max(0, 30 - Math.floor((now.getTime() - project.trashed_at.getTime()) / day))
+        : null,
+    projectId: null,
+    projectName: null,
+    trashedWithProject: false,
+  };
+}
+
+/** AC-004.8 to AC-004.10: Later by caught moment, Done by done moment, Trash by trashed moment. */
+function compareItems(
+  a: { item: ListItem; moment: number },
+  b: { item: ListItem; moment: number },
+): number {
+  const aMoment = a.moment;
+  const bMoment = b.moment;
+  if (aMoment !== bMoment) return bMoment - aMoment;
+  // A project comes before its own tasks when they share a moment.
+  if (a.item.kind === "project" && b.item.projectId === a.item.id) return -1;
+  if (b.item.kind === "project" && a.item.projectId === b.item.id) return 1;
+  return a.item.id < b.item.id ? 1 : a.item.id > b.item.id ? -1 : 0;
+}
+
+/** AC-003.4 to AC-003.7 and AC-004.8 to AC-004.10: one list, in the order its screen shows. */
 export async function listState(
   withAccount: Database["withAccount"],
   accountId: string,
@@ -76,17 +170,41 @@ export async function listState(
 ): Promise<ListItem[]> {
   return withAccount(accountId, async (product) => {
     const rows = keptByDate(await rowsFor(product, state), state, now, timeZone);
-    if (state === "done")
-      rows.sort((a, b) => {
-        const byMoment = (b.done_at?.getTime() ?? 0) - (a.done_at?.getTime() ?? 0);
-        return byMoment !== 0 ? byMoment : b.id.localeCompare(a.id);
-      });
-    if (state === "trashed")
-      rows.sort((a, b) => {
-        const byMoment = (b.trashed_at?.getTime() ?? 0) - (a.trashed_at?.getTime() ?? 0);
-        return byMoment !== 0 ? byMoment : b.id.localeCompare(a.id);
-      });
-    return rows.map((row) => itemOf(row, state, now));
+    const projects = await projectsById(
+      product,
+      rows.flatMap((row) => (row.project_id ? [row.project_id] : [])),
+    );
+    const projectRows = await projectRowsFor(product, state, now, timeZone);
+    const projectNames = (row: TaskRow): string | null =>
+      row.project_id ? (projects.get(row.project_id)?.name ?? null) : null;
+
+    // With others keeps the query's own order: longest waiting first.
+    if (state === "with_others") {
+      return rows.map((row) => itemOf(row, state, now, projectNames(row)));
+    }
+
+    const entries = [
+      ...rows.map((row) => ({
+        item: itemOf(row, state, now, projectNames(row)),
+        moment:
+          state === "later"
+            ? row.created_at.getTime()
+            : state === "done"
+              ? (row.done_at?.getTime() ?? 0)
+              : (row.trashed_at?.getTime() ?? 0),
+      })),
+      ...projectRows.map((project) => ({
+        item: projectItemOf(project, state, now),
+        moment:
+          state === "later"
+            ? project.created_at.getTime()
+            : state === "done"
+              ? (project.finished_at?.getTime() ?? 0)
+              : (project.trashed_at?.getTime() ?? 0),
+      })),
+    ];
+
+    return entries.sort(compareItems).map((entry) => entry.item);
   });
 }
 
@@ -98,7 +216,17 @@ export type Counts = {
   trashed: number;
 };
 
-/** AC-003.9: counts use the same cut-offs as the lists. */
+async function countRows(
+  product: Kysely<ProductTables>,
+  state: ListState,
+  now: Date,
+  timeZone: string,
+): Promise<number> {
+  const rows = keptByDate(await rowsFor(product, state), state, now, timeZone);
+  return rows.length;
+}
+
+/** AC-003.9 and AC-004.8: counts use the same rows and cut-offs as the lists. */
 export async function countStates(
   withAccount: Database["withAccount"],
   accountId: string,
@@ -106,12 +234,7 @@ export async function countStates(
   timeZone: string,
 ): Promise<Counts> {
   return withAccount(accountId, async (product) => {
-    let unsorted = 0;
-    const withOthers = (await rowsFor(product, "with_others")).length;
-    const later = (await rowsFor(product, "later")).length;
-    const done = keptByDate(await rowsFor(product, "done"), "done", now, timeZone).length;
-    const trashed = keptByDate(await rowsFor(product, "trashed"), "trashed", now, timeZone).length;
-    unsorted = Number(
+    const unsorted = Number(
       (
         await product
           .selectFrom("tasks")
@@ -120,6 +243,17 @@ export async function countStates(
           .executeTakeFirst()
       )?.count ?? 0,
     );
-    return { unsorted, withOthers, later, done, trashed };
+    const withOthers = await countRows(product, "with_others", now, timeZone);
+    const later = await countRows(product, "later", now, timeZone);
+    const done = await countRows(product, "done", now, timeZone);
+    const trashed = await countRows(product, "trashed", now, timeZone);
+
+    return {
+      unsorted,
+      withOthers,
+      later: later + (await projectRowsFor(product, "later", now, timeZone)).length,
+      done: done + (await projectRowsFor(product, "done", now, timeZone)).length,
+      trashed: trashed + (await projectRowsFor(product, "trashed", now, timeZone)).length,
+    };
   });
 }
