@@ -1,6 +1,6 @@
 # 006 Weekly reset
 
-Status: Approved
+Status: Implementing
 Implements: R-010 (except changing reset day), R-003 and R-005 (inside a reset), R-006 (the reminder line), R-011 (W), the success measure, R-002, N-002
 Devices: phone, desktop
 

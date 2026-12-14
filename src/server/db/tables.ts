@@ -48,6 +48,8 @@ export type ProjectRow = {
   trashed_at: Date | null;
   /** The change that last touched this project, so a retry and another device are told apart. */
   last_change_id: string;
+  /** When the reset last showed it in Later, or asked to keep it (0007). */
+  last_looked_at: Date | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -80,8 +82,39 @@ export type TaskRow = {
   /** Plain days, in the account's time zone, with no time and no time zone (0006). */
   due_on: string | null;
   bring_back_on: string | null;
+  /** When the reset last showed it in Later, or asked to keep it (0007). */
+  last_looked_at: Date | null;
   created_at: Date;
   updated_at: Date;
+};
+
+/** One reset's progress, and the week it counted for (0007). */
+export type ResetRow = {
+  id: string;
+  account_id: string;
+  started_at: Date;
+  /** Always five, in step order: the current step is the first `to_do`. */
+  results: string[];
+  finished_at: Date | null;
+  week_starts_on: string | null;
+};
+
+/** Something step 4 or 5 fixed the list to, and whether it's been answered (0007). */
+export type ResetItemRow = {
+  account_id: string;
+  reset_id: string;
+  step: number;
+  position: number;
+  task_id: string | null;
+  project_id: string | null;
+  answered_at: Date | null;
+};
+
+/** The first week an account sorted in, and the week it last dismissed the reminder (0007). */
+export type ResetSettingRow = {
+  account_id: string;
+  first_week_starts_on: string | null;
+  dismissed_week_starts_on: string | null;
 };
 
 /** What signing in may read and write. */
@@ -96,6 +129,9 @@ export type ProductTables = {
   places: PlaceRow;
   projects: ProjectRow;
   tasks: TaskRow;
+  resets: ResetRow;
+  reset_items: ResetItemRow;
+  reset_settings: ResetSettingRow;
 };
 
 /** Everything, for migrations and tests. */

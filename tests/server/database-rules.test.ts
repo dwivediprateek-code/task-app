@@ -23,7 +23,7 @@ test("R-002 the rule check notices each kind of mistake", async () => {
   await sql
     .raw(`
       -- Start from nothing, so the deliberately broken tables can use the real names.
-      drop table tasks, places, projects, sessions, accounts;
+      drop table reset_items, resets, reset_settings, tasks, places, projects, sessions, accounts;
       drop function current_account();
 
       create table accounts (id uuid primary key, password_hash text not null);
@@ -230,5 +230,334 @@ describe("R-009 the database keeps due and bring back dates to real days", () =>
       select has_column_privilege('taskapp_accounts', 'tasks', 'due_on', 'select') as allowed
     `.execute(real.as("owner"));
     expect(accounts.rows).toEqual([{ allowed: false }]);
+  });
+});
+
+describe("R-010 the database keeps a reset's progress honest", () => {
+  let accountId: string;
+  let otherAccountId: string;
+  const at = new Date("2026-12-14T09:00:00Z");
+
+  beforeAll(async () => {
+    accountId = randomUUID();
+    otherAccountId = randomUUID();
+    await real
+      .as("owner")
+      .insertInto("accounts")
+      .values([
+        {
+          id: accountId,
+          email: "reset@example.com",
+          email_key: "reset@example.com",
+          password_hash: "scrypt$17$8$1$a$b",
+          time_zone: "Europe/London",
+          created_at: at,
+          updated_at: at,
+        },
+        {
+          id: otherAccountId,
+          email: "other-reset@example.com",
+          email_key: "other-reset@example.com",
+          password_hash: "scrypt$17$8$1$c$d",
+          time_zone: "Europe/London",
+          created_at: at,
+          updated_at: at,
+        },
+      ])
+      .execute();
+  });
+
+  function reset(
+    over: {
+      id?: string;
+      results?: string[];
+      finished_at?: Date | null;
+      week_starts_on?: string | null;
+    } = {},
+  ) {
+    return real
+      .as("owner")
+      .insertInto("resets")
+      .values({
+        id: over.id ?? randomUUID(),
+        account_id: accountId,
+        started_at: at,
+        results: over.results ?? ["to_do", "to_do", "to_do", "to_do", "to_do"],
+        finished_at: over.finished_at ?? null,
+        week_starts_on: over.week_starts_on ?? null,
+      })
+      .execute();
+  }
+
+  async function task(state: "later" | "with_others" = "later"): Promise<string> {
+    const id = randomUUID();
+    await real
+      .as("owner")
+      .insertInto("tasks")
+      .values({
+        id,
+        account_id: accountId,
+        words: "A reset task",
+        note: "",
+        state,
+        place_id: null,
+        ready_since: null,
+        done_at: null,
+        last_change_id: null,
+        words_before_sort: null,
+        note_before_sort: null,
+        with_whom: state === "with_others" ? "Sam" : null,
+        handed_over_on: state === "with_others" ? "2026-12-14" : null,
+        state_before_trash: null,
+        trashed_at: null,
+        project_id: null,
+        trashed_with_project: false,
+        due_on: null,
+        bring_back_on: null,
+        last_looked_at: null,
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+    return id;
+  }
+
+  async function project(state: "active" | "later" = "active"): Promise<string> {
+    const id = randomUUID();
+    await real
+      .as("owner")
+      .insertInto("projects")
+      .values({
+        id,
+        account_id: accountId,
+        name: "A reset project",
+        done_when: "",
+        state,
+        state_before_trash: null,
+        finished_at: null,
+        trashed_at: null,
+        last_change_id: randomUUID(),
+        last_looked_at: null,
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+    return id;
+  }
+
+  function item(over: {
+    reset_id: string;
+    step?: number;
+    position?: number;
+    task_id?: string | null;
+    project_id?: string | null;
+  }) {
+    return real
+      .as("owner")
+      .insertInto("reset_items")
+      .values({
+        account_id: accountId,
+        reset_id: over.reset_id,
+        step: over.step ?? 4,
+        position: over.position ?? 0,
+        task_id: over.task_id ?? null,
+        project_id: over.project_id ?? null,
+        answered_at: null,
+      })
+      .execute();
+  }
+
+  test("a new reset starts with five steps still to do", async () => {
+    const id = randomUUID();
+    await reset({ id });
+    const row = await real
+      .as("owner")
+      .selectFrom("resets")
+      .select(["results", "finished_at", "week_starts_on"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({
+      results: ["to_do", "to_do", "to_do", "to_do", "to_do"],
+      finished_at: null,
+      week_starts_on: null,
+    });
+  });
+
+  test("a reset always has five results, and only the four kinds", async () => {
+    await expect(reset({ results: ["to_do", "to_do", "to_do", "to_do"] })).rejects.toThrow(
+      /reset_has_five_results/,
+    );
+    await expect(
+      reset({ results: ["to_do", "to_do", "to_do", "to_do", "to_do", "to_do"] }),
+    ).rejects.toThrow(/reset_has_five_results/);
+    await expect(
+      reset({ results: ["to_do", "to_do", "to_do", "to_do", "nearly"] }),
+    ).rejects.toThrow(/reset_has_five_results/);
+    await reset({ results: ["clear", "nothing", "skipped", "to_do", "clear"] });
+  });
+
+  test("a finished reset has no step still to do", async () => {
+    await expect(
+      reset({ finished_at: at, results: ["clear", "clear", "clear", "clear", "to_do"] }),
+    ).rejects.toThrow(/reset_finished_has_no_step_left/);
+    await reset({
+      finished_at: at,
+      results: ["clear", "clear", "clear", "clear", "clear"],
+      week_starts_on: "2026-12-13",
+    });
+  });
+
+  test("a reset counts only when every step is clear or skipped", async () => {
+    await expect(
+      reset({
+        finished_at: at,
+        results: ["clear", "clear", "clear", "clear", "clear"],
+        week_starts_on: "2026-12-13",
+      }),
+    ).resolves.toBeDefined();
+    await expect(
+      reset({
+        results: ["clear", "clear", "clear", "clear", "clear"],
+        week_starts_on: "2026-12-13",
+      }),
+    ).rejects.toThrow(/reset_counts_when_all_clear/);
+    await expect(
+      reset({
+        finished_at: at,
+        results: ["clear", "clear", "clear", "clear", "skipped"],
+        week_starts_on: "2026-12-13",
+      }),
+    ).rejects.toThrow(/reset_counts_when_all_clear/);
+    await reset({
+      finished_at: at,
+      results: ["clear", "clear", "clear", "clear", "skipped"],
+    });
+  });
+
+  test("an item is exactly one task or one project, at step 4 or 5", async () => {
+    const id = randomUUID();
+    await reset({ id });
+    await expect(item({ reset_id: id })).rejects.toThrow(/reset_item_is_one_thing/);
+    const one = await task();
+    await expect(
+      item({ reset_id: id, task_id: one, project_id: await project("later") }),
+    ).rejects.toThrow(/reset_item_is_one_thing/);
+    await expect(item({ reset_id: id, step: 3, task_id: one })).rejects.toThrow(
+      /reset_items_step_check/,
+    );
+    await item({ reset_id: id, task_id: one });
+    await item({ reset_id: id, position: 1, step: 5, project_id: await project("later") });
+  });
+
+  test("only step 5 asks about a project", async () => {
+    const id = randomUUID();
+    await reset({ id });
+    await expect(
+      item({ reset_id: id, step: 4, project_id: await project("later") }),
+    ).rejects.toThrow(/reset_item_project_is_later/);
+  });
+
+  test("the item's reset must belong to the same account", async () => {
+    const theirs = randomUUID();
+    await real
+      .as("owner")
+      .insertInto("resets")
+      .values({
+        id: theirs,
+        account_id: otherAccountId,
+        started_at: at,
+        results: ["to_do", "to_do", "to_do", "to_do", "to_do"],
+        finished_at: null,
+        week_starts_on: null,
+      })
+      .execute();
+    await expect(item({ reset_id: theirs, task_id: await task() })).rejects.toThrow(
+      /violates foreign key/i,
+    );
+  });
+
+  test("purging a task takes its reset item with it", async () => {
+    const id = randomUUID();
+    await reset({ id });
+    const taskId = await task();
+    await item({ reset_id: id, task_id: taskId });
+    await real.as("owner").deleteFrom("tasks").where("id", "=", taskId).execute();
+    const left = await real
+      .as("owner")
+      .selectFrom("reset_items")
+      .select("position")
+      .where("reset_id", "=", id)
+      .execute();
+    expect(left).toEqual([]);
+  });
+
+  test("an account has one set of reset settings", async () => {
+    await real
+      .as("owner")
+      .insertInto("reset_settings")
+      .values({
+        account_id: accountId,
+        first_week_starts_on: "2026-12-13",
+        dismissed_week_starts_on: null,
+      })
+      .execute();
+    await expect(
+      real
+        .as("owner")
+        .insertInto("reset_settings")
+        .values({
+          account_id: accountId,
+          first_week_starts_on: null,
+          dismissed_week_starts_on: null,
+        })
+        .execute(),
+    ).rejects.toThrow(/duplicate key/);
+  });
+
+  test("the product role may change only progress, answers and settings", async () => {
+    const granted = await sql<{
+      results: boolean;
+      finished: boolean;
+      week: boolean;
+      answered: boolean;
+      first_week: boolean;
+      dismissed: boolean;
+      looked_task: boolean;
+      looked_project: boolean;
+    }>`
+      select
+        has_column_privilege('taskapp_product', 'resets', 'results', 'update') as results,
+        has_column_privilege('taskapp_product', 'resets', 'finished_at', 'update') as finished,
+        has_column_privilege('taskapp_product', 'resets', 'week_starts_on', 'update') as week,
+        has_column_privilege('taskapp_product', 'reset_items', 'answered_at', 'update') as answered,
+        has_column_privilege('taskapp_product', 'reset_settings', 'first_week_starts_on', 'update')
+          as first_week,
+        has_column_privilege('taskapp_product', 'reset_settings', 'dismissed_week_starts_on',
+          'update') as dismissed,
+        has_column_privilege('taskapp_product', 'tasks', 'last_looked_at', 'update') as looked_task,
+        has_column_privilege('taskapp_product', 'projects', 'last_looked_at', 'update')
+          as looked_project
+    `.execute(real.as("owner"));
+    expect(granted.rows).toEqual([
+      {
+        results: true,
+        finished: true,
+        week: true,
+        answered: true,
+        first_week: true,
+        dismissed: true,
+        looked_task: true,
+        looked_project: true,
+      },
+    ]);
+
+    await expect(
+      real
+        .as("product")
+        .updateTable("resets")
+        .set({ started_at: new Date() })
+        .where("account_id", "=", accountId)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
   });
 });
