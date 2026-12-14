@@ -457,4 +457,7 @@ export async function aResetAt(page: Page, step: 1 | 2 | 3 | 4 | 5): Promise<Tes
  */
 export async function waitForHeading(page: Page, name: string): Promise<void> {
   await page.locator("h1, h2").filter({ hasText: name }).first().waitFor({ state: "visible" });
+  // Firefox can crash while Playwright's axe or ARIA queries run during the first frames after a
+  // step changes; a short settle keeps those checks on the finished page.
+  await page.waitForTimeout(1000);
 }

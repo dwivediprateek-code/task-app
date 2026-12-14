@@ -22,7 +22,16 @@ import { useMedia } from "../../ui/use-media.ts";
 import { useVisibleHeight } from "../../ui/visible-height.ts";
 import "./sorting.css";
 
-export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: UnsavedThoughts }) {
+export function Sorting({
+  accountId,
+  unsaved,
+  reset,
+}: {
+  accountId: string;
+  unsaved: UnsavedThoughts;
+  /** AC-006.3: inside step 1 the card belongs to the reset, and its ending changes. */
+  reset?: { onStop: () => void; onSkipStep: () => void; onAllSorted: () => void };
+}) {
   const snapshot = useSorting();
   const unsorted = useUnsorted(accountId);
   const places = usePlaces(accountId);
@@ -77,6 +86,32 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   }, [unsorted.data, places.data, queue.waiting, loaded]);
 
   useAskBeforeLeaving(snapshot.hasChanges, "Your card has changes that will be lost.");
+
+  // AC-006.3: step 1 always shows a card while loose ends are left. A list that was empty when the
+  // screen opened may have been a cached answer; a new loose end opens now rather than waiting.
+  useEffect(() => {
+    if (!reset) return;
+    if (snapshot.card || snapshot.left === 0) return;
+    if (snapshot.ending !== "all-sorted") return;
+    sorting.sortMore();
+  }, [reset, snapshot.card, snapshot.left, snapshot.ending]);
+
+  // AC-006.3: step 1 clears itself only with no card, nothing left, nothing waiting and nothing
+  // saving. The server checks the list once more before it agrees.
+  useEffect(() => {
+    if (!reset) return;
+    if (snapshot.card || snapshot.left > 0 || snapshot.waiting > 0 || snapshot.saving) return;
+    if (snapshot.ending !== "all-sorted" || snapshot.skipped > 0) return;
+    reset.onAllSorted();
+  }, [
+    reset,
+    snapshot.card,
+    snapshot.left,
+    snapshot.waiting,
+    snapshot.saving,
+    snapshot.ending,
+    snapshot.skipped,
+  ]);
 
   // AC-002.13: 1 to 8 chooses a place when not typing, and Ctrl or Cmd with Enter files it.
   useEffect(() => {
@@ -179,9 +214,14 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
     else moveToPlaces();
   }
 
+  function finishStop() {
+    if (reset) reset.onStop();
+    else void navigate("/unsorted");
+  }
+
   function stop() {
     if (sorting.getSnapshot().hasChanges) setAsking("stop");
-    else void navigate("/unsorted");
+    else finishStop();
   }
 
   function skip() {
@@ -210,7 +250,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
     <section className={`sorting${fine ? "" : " sorting-phone"}`}>
       <header className="sort-top">
         <h1 ref={heading} tabIndex={-1}>
-          Sort
+          {reset ? "Sort every loose end" : "Sort"}
         </h1>
         <div className="sort-controls">
           {snapshot.canUndo ? (
@@ -554,14 +594,26 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
           )}
           <p>{snapshot.left > 0 ? `${snapshot.left} more to sort.` : null}</p>
           <div className="sort-ending-actions">
-            {snapshot.left > 0 ? (
+            {reset ? (
+              snapshot.left > 0 || snapshot.skipped > 0 ? (
+                <Button type="button" onClick={sorting.sortRest}>
+                  Sort the rest
+                </Button>
+              ) : null
+            ) : snapshot.left > 0 ? (
               <Button type="button" onClick={sorting.sortMore}>
                 {snapshot.left === 1 ? "Sort 1 more" : `Sort ${snapshot.left} more`}
               </Button>
             ) : null}
-            <Link className="sort-ready" to="/ready">
-              Go to Ready
-            </Link>
+            {reset ? (
+              <Button type="button" variant="quiet" onClick={reset.onSkipStep}>
+                Skip this step
+              </Button>
+            ) : (
+              <Link className="sort-ready" to="/ready">
+                Go to Ready
+              </Link>
+            )}
           </div>
         </div>
       ) : null}
@@ -602,7 +654,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
           if (answer === "stop") {
             allowLeave.current = true;
             sorting.close();
-            void navigate("/unsorted");
+            finishStop();
           } else if (answer === "skip") {
             sorting.skip();
           } else if (answer === "undo") {

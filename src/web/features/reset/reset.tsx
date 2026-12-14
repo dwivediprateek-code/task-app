@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type StepResult, stepTitles } from "../../../shared/reset-steps.ts";
 import { weekdayDay } from "../../../shared/reset-weeks.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
 import type { ResetView } from "../../data/resets.ts";
+import { sorting } from "../../data/sorting.ts";
 import { useToday } from "../../data/today.ts";
 import { useResetView } from "../../data/use-reset.ts";
 import { Button } from "../../ui/button.tsx";
@@ -97,12 +98,26 @@ function StartWords({ view, onStart }: { view: ResetView; onStart: () => void })
  * AC-006.1 and AC-006.2: the list of five steps, and on a phone one step at a time. On a desktop
  * the steps sit beside the current one. Opening the screen starts nothing; only Start does.
  */
-export function Reset({ accountId, atStep }: { accountId: string; atStep: boolean }) {
+export function Reset({
+  accountId,
+  atStep,
+  renderSort,
+}: {
+  accountId: string;
+  atStep: boolean;
+  /** app.tsx passes the sort card in: screens can't import each other. */
+  renderSort?: (reset: {
+    onStop: () => void;
+    onSkipStep: () => void;
+    onAllSorted: () => void;
+  }) => ReactNode;
+}) {
   const view = useResetView(accountId);
   const fine = useMedia("(hover: hover) and (pointer: fine)");
   const navigate = useNavigate();
   const previous = useRef<string | null>(null);
   const [ending, setEnding] = useState<Ending | null>(null);
+  const [filed, setFiled] = useState<{ id: string; words: string } | null>(null);
 
   useEffect(() => {
     const current = view.data?.reset?.id ?? null;
@@ -111,10 +126,20 @@ export function Reset({ accountId, atStep }: { accountId: string; atStep: boolea
       if (ended && ended.id === previous.current) setEnding(ended);
     }
     if (current !== null) {
+      if (previous.current !== current) setFiled(null);
       previous.current = current;
       setEnding(null);
     }
   }, [view.data]);
+
+  // AC-006.12: the last card of step 1 leaves a line about what happened, with Open, until the
+  // next answer. The snapshot is read here before the session is closed.
+  const stepNow = view.data?.reset?.at ?? null;
+  useEffect(() => {
+    if (stepNow === null || stepNow === 1) return;
+    const last = sorting.getSnapshot().lastFiled;
+    if (last) setFiled(last);
+  }, [stepNow]);
 
   if (view.isPending && !view.data) {
     return (
@@ -152,20 +177,45 @@ export function Reset({ accountId, atStep }: { accountId: string; atStep: boolea
     if (!fine) void navigate("/reset/step");
   }
 
+  const resetId = data.reset?.at === 1 ? data.reset.id : null;
+  const resetHandlers =
+    resetId === null
+      ? null
+      : {
+          onStop: () => void navigate("/reset"),
+          onSkipStep: () => void resetChanges.clear({ id: resetId, step: 1, result: "skipped" }),
+          onAllSorted: () => void resetChanges.clear({ id: resetId, step: 1, result: "clear" }),
+        };
+
   const list = <StepList view={data} start={start} carryOn={carryOn} />;
   const step =
     data.reset !== null ? (
-      <ResetStep view={data} />
+      <ResetStep
+        view={data}
+        sortCard={resetHandlers && renderSort ? renderSort(resetHandlers) : null}
+      />
     ) : ending ? (
       <ResetFinish view={data} ending={ending} />
     ) : null;
+
+  const filing = filed ? (
+    <p className="reset-filed" role="status">
+      {filed.words} was filed.{" "}
+      <Link to={`/tasks/${filed.id}`} state={{ from: fine ? "/reset" : "/reset/step" }}>
+        Open
+      </Link>
+    </p>
+  ) : null;
 
   if (fine) {
     return (
       <section className="reset reset-wide">
         <div className="reset-columns">
           {list}
-          <div className="reset-current">{step}</div>
+          <div className="reset-current">
+            {filing}
+            {step}
+          </div>
         </div>
         {data.reset === null && !ending ? (
           <p className="reset-back">
@@ -183,6 +233,7 @@ export function Reset({ accountId, atStep }: { accountId: string; atStep: boolea
           <p className="reset-back">
             <Link to="/reset">Back</Link>
           </p>
+          {filing}
           {step}
         </div>
       ) : (

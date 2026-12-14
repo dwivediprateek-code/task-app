@@ -59,9 +59,11 @@ export function AppLayout({
 
   return (
     <div
-      className={`app${at.pathname === "/sort" ? " app-sorting" : ""}${
-        at.pathname.startsWith("/reset") ? " app-reset" : ""
-      }${at.pathname === "/reset/step" ? " app-reset-step" : ""}`}
+      className={`app${
+        at.pathname === "/sort" || at.pathname === "/reset/step" ? " app-sorting" : ""
+      }${at.pathname.startsWith("/reset") ? " app-reset" : ""}${
+        at.pathname === "/reset/step" ? " app-reset-step" : ""
+      }`}
     >
       <header className="app-top">
         <ThoughtBox unsaved={unsaved} />

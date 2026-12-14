@@ -103,6 +103,8 @@ export type SortSnapshot = {
   problem: "not-saved" | "place-not-found" | "project-gone" | null;
   undoProblem: "not-saved" | null;
   notice: SortNotice | null;
+  /** AC-006.12: the last card filed, so the reset can say what happened after the step moves. */
+  lastFiled: { id: string; words: string } | null;
   filedWith: boolean;
   filedIn: string | null;
   /** AC-005.2: the day it will come back, for the notice after filing. */
@@ -147,6 +149,8 @@ export type SortSession = {
   skip: () => void;
   /** Sort new loose ends from the ending. */
   sortMore: () => void;
+  /** AC-006.3: sort the loose ends that were skipped, from the reset's ending. */
+  sortRest: () => void;
   useOriginalWords: () => void;
   clearPlacesOutOfDate: () => void;
   undo: () => Promise<void>;
@@ -294,6 +298,7 @@ export function createSortSession({
       problem,
       undoProblem,
       notice,
+      lastFiled: lastFiled ? { id: lastFiled.task.id, words: lastFiled.words } : null,
       filedIn,
       filedWith,
       filedBackOn,
@@ -340,6 +345,7 @@ export function createSortSession({
       problem,
       undoProblem,
       notice,
+      lastFiled: lastFiled ? { id: lastFiled.task.id, words: lastFiled.words } : null,
       filedIn,
       filedWith,
       filedBackOn,
@@ -845,6 +851,12 @@ export function createSortSession({
       notify();
     },
     sortMore() {
+      ending = null;
+      openNext();
+      notify();
+    },
+    sortRest() {
+      skippedIds = new Set();
       ending = null;
       openNext();
       notify();

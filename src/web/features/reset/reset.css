@@ -104,12 +104,56 @@
   }
 }
 
+.reset-filed a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 48px;
+}
+
 .reset-back a {
   display: inline-flex;
   align-items: center;
-  min-height: var(--touch);
+  justify-content: center;
+  min-height: 48px;
+  min-width: 48px;
 }
 
 .reset-step-top {
   margin: 0;
+}
+
+@media (max-width: 719px) {
+  /* R-010: a step fills the phone, and step 1's File it stays in reach above a keyboard. */
+  .app-reset-step .app-main {
+    display: flex;
+  }
+
+  .app-reset-step .reset,
+  .app-reset-step .reset-current,
+  .app-reset-step .reset-step,
+  .app-reset-step .reset-step-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .app-reset-step .reset-step-top,
+  .app-reset-step .reset-step-actions,
+  .app-reset-step .reset-back {
+    flex: none;
+  }
+
+  .app-reset-step .reset-step-body .sorting {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+/* A little above the 44-pixel touch size, so rounding on a high-density screen stays above it. */
+.reset .button {
+  min-height: 48px;
 }

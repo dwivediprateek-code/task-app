@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { stepTitles } from "../../../shared/reset-steps.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
@@ -15,7 +15,7 @@ import "./reset.css";
  * Skip is always here, with what skipping costs. A step with nothing to show clears itself on the
  * server; the panel below says what is left.
  */
-export function ResetStep({ view }: { view: ResetView }) {
+export function ResetStep({ view, sortCard }: { view: ResetView; sortCard?: ReactNode }) {
   const reset = view.reset;
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
@@ -28,6 +28,12 @@ export function ResetStep({ view }: { view: ResetView }) {
   }, [stepKey]);
 
   if (!reset) return null;
+
+  // Step 1 is the sorting card itself: its heading is the step's title and its Stop is the step's
+  // Stop, so the card keeps the screens and keys it has outside the reset (AC-006.3).
+  if (reset.at === 1 && sortCard) {
+    return <ResetStepOne view={view} sortCard={sortCard} />;
+  }
 
   function skip() {
     if (!reset || reset.at === "skipped") return;
@@ -55,7 +61,7 @@ export function ResetStep({ view }: { view: ResetView }) {
         {stepTitles[step - 1]}
       </h2>
 
-      {step === 1 ? <ResetStepOne view={view} /> : null}
+      {step === 1 ? <ResetStepOne view={view} sortCard={sortCard} /> : null}
       {step === 2 ? <ResetStepTwo view={view} /> : null}
       {step === 3 ? <ResetStepThree view={view} /> : null}
       {step === 4 ? <ResetStepFour view={view} /> : null}

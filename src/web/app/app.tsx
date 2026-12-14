@@ -47,6 +47,26 @@ function AuthPage({ children }: { children: ReactNode }) {
 
 export function App() {
   const at = useLocation();
+  const wasAt = useRef<{ sorting: boolean; reset: boolean } | null>(null);
+
+  // R-010: the sort card is one session. Leaving sorting or the reset, or moving between them,
+  // closes it, so a half-filled card never follows a person to another screen.
+  useEffect(() => {
+    const now = {
+      sorting: at.pathname.startsWith("/sort"),
+      reset: at.pathname.startsWith("/reset"),
+    };
+    const was = wasAt.current;
+    if (
+      was &&
+      (was.sorting || was.reset) &&
+      !(was.sorting && now.sorting) &&
+      !(was.reset && now.reset)
+    ) {
+      sorting.close();
+    }
+    wasAt.current = now;
+  }, [at.pathname]);
   const { state, tryAgain } = useSession();
   const becomeAccount = useSignedIn();
   const queue = useUnsavedThoughts(unsaved);
@@ -73,12 +93,6 @@ export function App() {
   useEffect(() => {
     if (state.kind === "other-account") unsaved.pause();
   }, [state.kind]);
-
-  // AC-002.4: sorting is closed when its address is left, not when its screen unmounts, because an
-  // ended session also unmounts it and must keep the card.
-  useEffect(() => {
-    if (at.pathname !== "/sort") sorting.close();
-  }, [at.pathname]);
 
   // A page restored from the browser's memory checks again rather than trusting what it shows.
   useEffect(() => {
@@ -221,7 +235,13 @@ export function App() {
         element={
           signedIn ? (
             <AppLayout account={state.account}>
-              <Reset accountId={state.account.id} atStep={false} />
+              <Reset
+                accountId={state.account.id}
+                atStep={false}
+                renderSort={(reset) => (
+                  <Sorting accountId={state.account.id} unsaved={unsaved} reset={reset} />
+                )}
+              />
             </AppLayout>
           ) : (
             signIn
@@ -233,7 +253,13 @@ export function App() {
         element={
           signedIn ? (
             <AppLayout account={state.account}>
-              <Reset accountId={state.account.id} atStep />
+              <Reset
+                accountId={state.account.id}
+                atStep
+                renderSort={(reset) => (
+                  <Sorting accountId={state.account.id} unsaved={unsaved} reset={reset} />
+                )}
+              />
             </AppLayout>
           ) : (
             signIn
