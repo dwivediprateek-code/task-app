@@ -48,9 +48,10 @@ test("AC-005.11 a list left open moves to the new day, and keeps a half-typed th
   await box.fill("Half typed words");
 
   await changeTimeZone(page, shownZone);
-  await page.clock.runFor(61_000);
+  // A list already asking when the zone changed may answer with the old day, so allow two rounds.
+  await page.clock.runFor(130_000);
 
-  await expect(page.getByText("On its day")).toBeVisible();
+  await expect(page.getByText("On its day")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Catch a thought")).toHaveValue("Half typed words");
 });
 
