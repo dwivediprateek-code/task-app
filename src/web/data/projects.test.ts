@@ -46,6 +46,7 @@ const task = {
   handedOverOn: null,
   readySince: "2026-12-13T09:00:00.000Z",
   doneAt: null,
+  dueOn: null,
   trashedAt: null,
   lastChangeId: "018f0000-0000-7000-8000-000000000004",
   projectId: project.id,

@@ -44,6 +44,8 @@ export const readyItem = z.object({
   /** AC-004.2: Ready shows a task's project under its words. */
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  /** AC-005.1: a due date, which also decides the order. */
+  dueOn: z.string().nullable(),
 });
 export type ReadyItem = z.infer<typeof readyItem>;
 

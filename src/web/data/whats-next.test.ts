@@ -11,6 +11,7 @@ function taskOf(projectId: string | null): ReadyItem {
     readySince: "2026-12-13T09:00:00.000Z",
     projectId,
     projectName: projectId,
+    dueOn: null,
   };
 }
 

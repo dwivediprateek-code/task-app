@@ -225,6 +225,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
         handedOverOn: null,
         readySince: entry.task.readySince,
         doneAt: null,
+        dueOn: entry.task.dueOn,
         lastChangeId: null,
       });
     }
@@ -397,6 +398,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
                         words: task.words,
                         placeId: task.placeId ?? "",
                         readySince: task.readySince ?? new Date().toISOString(),
+                        dueOn: task.dueOn,
                         projectId: id,
                         projectName: project.data?.name ?? null,
                       });

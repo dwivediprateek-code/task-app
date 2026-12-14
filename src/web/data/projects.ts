@@ -36,6 +36,8 @@ export const projectTask = z.object({
   handedOverOn: z.string().nullable(),
   readySince: z.string().nullable(),
   doneAt: z.string().nullable(),
+  /** AC-005.1: a due date, in the words and order its own list uses. */
+  dueOn: z.string().nullable(),
   lastChangeId: z.string().nullable(),
 });
 export type ProjectTask = z.infer<typeof projectTask>;

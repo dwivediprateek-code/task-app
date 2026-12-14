@@ -12,6 +12,7 @@ export type ProjectTask = {
   handedOverOn: string | null;
   readySince: string | null;
   doneAt: string | null;
+  dueOn: string | null;
   lastChangeId: string | null;
 };
 
@@ -34,8 +35,8 @@ function compareProjectTasks(a: TaskRow, b: TaskRow): number {
 
   if (aState === "ready") {
     return compareReady(
-      { id: a.id, readySince: a.ready_since?.toISOString() ?? "" },
-      { id: b.id, readySince: b.ready_since?.toISOString() ?? "" },
+      { id: a.id, readySince: a.ready_since?.toISOString() ?? "", dueOn: a.due_on },
+      { id: b.id, readySince: b.ready_since?.toISOString() ?? "", dueOn: b.due_on },
     );
   }
   if (aState === "with_others") {
@@ -63,6 +64,7 @@ function projectTaskOf(row: TaskRow): ProjectTask | null {
     handedOverOn: row.handed_over_on,
     readySince: row.ready_since?.toISOString() ?? null,
     doneAt: row.done_at?.toISOString() ?? null,
+    dueOn: row.due_on,
     lastChangeId: row.last_change_id,
   };
 }

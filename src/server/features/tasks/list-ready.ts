@@ -12,6 +12,8 @@ export type ReadyTask = {
   /** AC-004.2: Ready shows a task's project under its words. */
   projectId: string | null;
   projectName: string | null;
+  /** AC-005.1: a due date, which also decides the order. */
+  dueOn: string | null;
 };
 
 /** AC-002.7: everything Ready, in the order it became Ready. A retry never doubles it. */
@@ -22,7 +24,7 @@ export async function listReady(
   return withAccount(accountId, async (product) => {
     const rows = await product
       .selectFrom("tasks")
-      .select(["id", "words", "place_id", "ready_since", "project_id"])
+      .select(["id", "words", "place_id", "ready_since", "project_id", "due_on"])
       .where("state", "=", "ready")
       .execute();
 
@@ -43,6 +45,7 @@ export async function listReady(
                   readySince: row.ready_since.toISOString(),
                   projectId: row.project_id,
                   projectName: row.project_id ? (projects.get(row.project_id)?.name ?? null) : null,
+                  dueOn: row.due_on,
                 },
               ]
             : [],
@@ -61,6 +64,7 @@ export async function readyTaskFor(
     place_id: string | null;
     ready_since: Date | null;
     project_id: string | null;
+    due_on: string | null;
   },
 ): Promise<ReadyTask> {
   const project = task.project_id
@@ -73,5 +77,6 @@ export async function readyTaskFor(
     readySince: task.ready_since?.toISOString() ?? "",
     projectId: task.project_id,
     projectName: project?.name ?? null,
+    dueOn: task.due_on,
   };
 }
