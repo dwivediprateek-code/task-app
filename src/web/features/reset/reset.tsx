@@ -322,8 +322,8 @@ export function Reset({
       } else if (answer.code === "not_clear") {
         // Something new was caught elsewhere. With the list fresh, its card opens.
         await refreshAfterChange(queryClient, accountId);
-        const loose = queryClient.getQueryData<unknown[]>(["tasks", "unsorted", accountId]);
-        if (loose && loose.length > 0) return;
+        const loose = queryClient.getQueryState<unknown[]>(["tasks", "unsorted", accountId]);
+        if (loose?.status === "success" && (loose.data?.length ?? 0) > 0) return;
       }
       setStepOneProblem(result);
     } finally {

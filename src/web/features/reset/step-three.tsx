@@ -75,6 +75,7 @@ export function ResetStepThree({
     if (before === null || before === projectKey) return;
     setFields({});
     setProblem(null);
+    setFailedMove(null);
     setChoiceProblem(null);
     if (before === answeredProject.current || projectIds.split(" ").includes(before)) return;
     onNotice({ text: answeredElsewhere });

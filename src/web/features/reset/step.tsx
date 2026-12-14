@@ -38,6 +38,7 @@ export function ResetStep({
   const stepKey = reset ? `${reset.id}:${reset.at}` : null;
 
   useEffect(() => {
+    setProblem(null);
     if (stepKey !== null) heading.current?.focus();
   }, [stepKey]);
 

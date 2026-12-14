@@ -35,8 +35,10 @@ function changesOf({
     data: { view: view("cleared"), movedOn: false },
   })),
   makeId = vi.fn(() => "reset-1"),
+  answer = vi.fn(async () => ({ ok: true as const, data: view() })),
   client = new QueryClient(),
 }: {
+  answer?: ReturnType<typeof vi.fn>;
   start?: ReturnType<typeof vi.fn>;
   clear?: ReturnType<typeof vi.fn>;
   makeId?: ReturnType<typeof vi.fn>;
@@ -53,7 +55,7 @@ function changesOf({
       makeId: makeId as () => string,
       start: start as never,
       clear: clear as never,
-      answer: vi.fn(async () => ({ ok: true as const, data: view() })),
+      answer: answer as never,
       redo: vi.fn(async () => ({ ok: true as const, data: view() })),
       end: vi.fn(async () => ({ ok: true as const, data: view() })),
       dismiss: vi.fn(async () => ({ ok: true as const, data: summary() })),
@@ -162,6 +164,11 @@ describe("AC-006.13 which steps this device asked to leave", () => {
   test("an answer moves the step only when its item was the last one", async () => {
     const { changes } = changesOf();
     await changes.answer({ id: "two-left", step: 4, itemId: "a", lastOne: false });
+    expect(askedToLeave("two-left", 4)).toBe(false);
+    const lost = changesOf({
+      answer: vi.fn(async () => ({ ok: false, status: 0, code: "unreachable" })),
+    });
+    await lost.changes.answer({ id: "two-left", step: 4, itemId: "a", lastOne: false });
     expect(askedToLeave("two-left", 4)).toBe(false);
     await changes.answer({ id: "one-left", step: 4, itemId: "a", lastOne: true });
     expect(askedToLeave("one-left", 4)).toBe(true);

@@ -166,12 +166,9 @@ export function createResetChanges({
       return run(
         `answer:${input.id}:${input.step}:${input.itemId}`,
         () =>
-          leave(
-            input.id,
-            input.step,
-            () => answer(input),
-            (view) => input.lastOne && movedFrom(input.id, input.step)(view),
-          ),
+          input.lastOne
+            ? leave(input.id, input.step, () => answer(input), movedFrom(input.id, input.step))
+            : answer(input),
         putView,
       );
     },

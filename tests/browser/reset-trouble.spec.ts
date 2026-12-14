@@ -512,3 +512,47 @@ test("AC-006.13 an answer given after another device left the step says the rese
   await expect(other.getByText("This reset moved on somewhere else.")).toBeVisible();
   await other.close();
 });
+
+test("AC-006.13 step 1 stops asking when its list can't be read again", async ({ page, use }) => {
+  await signUpByHand(page);
+  await aResetAt(page, 1);
+  await page.goto("/reset/step");
+  await waitForHeading(page, "Sort every loose end");
+  await catchByRequest(page, "Caught elsewhere");
+  await page.route("**/api/tasks?state=unsorted", (route) =>
+    route.fulfill({ status: 500, json: { code: "server_error" } }),
+  );
+  let sent = 0;
+  await page.route("**/api/resets/*/steps/1", (route) => {
+    sent += 1;
+    return route.continue();
+  });
+
+  await use(page.getByRole("button", { name: "More actions" }));
+  await use(page.getByRole("button", { name: "Already done" }));
+  await expect(page.getByText("Not saved. Your place is still here.")).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(sent).toBeLessThanOrEqual(2);
+
+  await page.unroute("**/api/tasks?state=unsorted");
+  await use(page.getByRole("button", { name: "Try again" }));
+  await expect(page.locator(".sort-original")).toHaveText("Caught elsewhere");
+});
+
+test("AC-006.5 a failed move isn't still shown after skipping the project and coming back", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await createProjectByRequest(page, "A stuck project");
+  await startResetByRequest(page);
+  await page.goto("/reset/step");
+  await waitForHeading(page, "Give every project a next step");
+  await failOnce(page, "**/api/projects/*/move");
+  await use(page.getByRole("button", { name: "Move to Later, A stuck project" }));
+  await expect(page.getByText("Not saved. Nothing changed.")).toBeVisible();
+  await use(page.getByRole("button", { name: "Skip this project, A stuck project" }));
+  await use(page.getByRole("button", { name: "Go back to it" }));
+  await expect(page.locator("h3").filter({ hasText: "A stuck project" })).toBeVisible();
+  await expect(page.getByText("Not saved. Nothing changed.")).toHaveCount(0);
+});
