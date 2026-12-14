@@ -117,3 +117,36 @@ export function becameStuck({
 }): boolean {
   return isStuck(after) && !isStuck(before);
 }
+
+/** AC-006.7: one thing step 5 may ask about. */
+export type LaterCandidate = {
+  kind: "task" | "project";
+  id: string;
+  lastLookedAt: string | null;
+  /** The moment it was caught or started, which breaks a tie between two looks. */
+  caughtAt: string;
+};
+
+/**
+ * AC-006.7: the 10 things step 5 asks about, never looked at first, then longest ago, then the
+ * oldest caught. Anything looked at since the reset started is left out, so something put into
+ * Later during this reset isn't asked about again in it.
+ */
+export function chooseLater(
+  candidates: readonly LaterCandidate[],
+  since: string,
+  limit = 10,
+): LaterCandidate[] {
+  return candidates
+    .filter((candidate) => candidate.lastLookedAt === null || candidate.lastLookedAt < since)
+    .sort((a, b) => {
+      if (a.lastLookedAt === null && b.lastLookedAt !== null) return -1;
+      if (a.lastLookedAt !== null && b.lastLookedAt === null) return 1;
+      if (a.lastLookedAt !== null && b.lastLookedAt !== null && a.lastLookedAt !== b.lastLookedAt) {
+        return a.lastLookedAt < b.lastLookedAt ? -1 : 1;
+      }
+      if (a.caughtAt !== b.caughtAt) return a.caughtAt < b.caughtAt ? -1 : 1;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    })
+    .slice(0, limit);
+}

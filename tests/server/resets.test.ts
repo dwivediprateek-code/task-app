@@ -1,6 +1,8 @@
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
+import { projectSummaries } from "../../src/server/features/project-changes/index.ts";
+import { chaseRows, laterSources, twoWeekRows } from "../../src/server/features/tasks/index.ts";
 import { buildServer } from "../../src/server/http/build-server.ts";
 import { createTestDatabase, type TestDatabase } from "../test-database.ts";
 
@@ -302,3 +304,243 @@ async function trashedChangeId(id: string): Promise<string> {
     .executeTakeFirstOrThrow();
   return task.last_change_id as string;
 }
+
+async function insertStoredTask(
+  browser: Browser,
+  over: {
+    words?: string;
+    state: "ready" | "with_others" | "later" | "done";
+    projectId?: string;
+    dueOn?: string;
+    bringBackOn?: string;
+    doneAt?: Date;
+    handedOverOn?: string;
+    lastLookedAt?: Date;
+    createdAt?: Date;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  const created = over.createdAt ?? new Date("2026-12-01T09:00:00Z");
+  await real
+    .as("owner")
+    .insertInto("tasks")
+    .values({
+      id,
+      account_id: browser.accountId,
+      words: over.words ?? "A reset row",
+      note: "",
+      state: over.state,
+      place_id: over.state === "ready" ? (browser.places[0] ?? null) : null,
+      ready_since: over.state === "ready" ? created : null,
+      done_at: over.state === "done" ? (over.doneAt ?? created) : null,
+      last_change_id: uuidv7(),
+      words_before_sort: null,
+      note_before_sort: null,
+      with_whom: over.state === "with_others" ? "Sam" : null,
+      handed_over_on: over.state === "with_others" ? (over.handedOverOn ?? "2026-12-01") : null,
+      state_before_trash: null,
+      trashed_at: null,
+      project_id: over.projectId ?? null,
+      trashed_with_project: false,
+      due_on: over.dueOn ?? null,
+      bring_back_on: over.bringBackOn ?? null,
+      last_looked_at: over.lastLookedAt ?? null,
+      created_at: created,
+      updated_at: created,
+    })
+    .execute();
+  return id;
+}
+
+async function insertStoredProject(
+  browser: Browser,
+  over: {
+    name: string;
+    state: "active" | "later";
+    lastLookedAt?: Date;
+    createdAt?: Date;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  const created = over.createdAt ?? new Date("2026-12-01T09:00:00Z");
+  await real
+    .as("owner")
+    .insertInto("projects")
+    .values({
+      id,
+      account_id: browser.accountId,
+      name: over.name,
+      done_when: "",
+      state: over.state,
+      state_before_trash: null,
+      finished_at: null,
+      trashed_at: null,
+      last_change_id: uuidv7(),
+      last_looked_at: over.lastLookedAt ?? null,
+      created_at: created,
+      updated_at: created,
+    })
+    .execute();
+  return id;
+}
+
+describe("AC-006.4 what step 2 shows", () => {
+  test("the 7-day edges, and a Later project's tasks left out", async () => {
+    const browser = await newAccount("two-weeks@example.com");
+    const hiddenProject = await insertStoredProject(browser, { name: "Hidden", state: "later" });
+
+    const doneIn = await insertStoredTask(browser, {
+      state: "done",
+      doneAt: new Date("2026-12-07T12:00:00Z"),
+    });
+    const doneOut = await insertStoredTask(browser, {
+      state: "done",
+      doneAt: new Date("2026-12-06T12:00:00Z"),
+    });
+    const dueIn = await insertStoredTask(browser, { state: "ready", dueOn: "2026-12-21" });
+    const dueOut = await insertStoredTask(browser, { state: "ready", dueOn: "2026-12-22" });
+    const backIn = await insertStoredTask(browser, { state: "later", bringBackOn: "2026-12-16" });
+    const hidden = await insertStoredTask(browser, {
+      state: "ready",
+      dueOn: "2026-12-15",
+      projectId: hiddenProject,
+    });
+
+    const weeks = await database.withAccount(browser.accountId, (product) =>
+      twoWeekRows(product, "2026-12-14", "UTC"),
+    );
+
+    expect(weeks.done.map((row) => row.id)).toEqual([doneIn]);
+    expect(weeks.ahead.map((row) => row.id)).toEqual([backIn, dueIn]);
+    const all = [...weeks.done, ...weeks.ahead, ...weeks.overdue].map((row) => row.id);
+    expect(all).not.toContain(doneOut);
+    expect(all).not.toContain(dueOut);
+    expect(all).not.toContain(hidden);
+  });
+});
+
+describe("AC-006.6 what step 4 asks about", () => {
+  test("7 days exactly counts, longest waiting first, and a Later project's tasks are left out", async () => {
+    const browser = await newAccount("chase@example.com");
+    const hiddenProject = await insertStoredProject(browser, { name: "Hidden", state: "later" });
+
+    const sixDays = await insertStoredTask(browser, {
+      state: "with_others",
+      handedOverOn: "2026-12-08",
+    });
+    const sevenDays = await insertStoredTask(browser, {
+      state: "with_others",
+      handedOverOn: "2026-12-07",
+    });
+    const eightDays = await insertStoredTask(browser, {
+      state: "with_others",
+      handedOverOn: "2026-12-06",
+    });
+    const hidden = await insertStoredTask(browser, {
+      state: "with_others",
+      handedOverOn: "2026-12-01",
+      projectId: hiddenProject,
+    });
+
+    const rows = await database.withAccount(browser.accountId, (product) =>
+      chaseRows(product, "2026-12-14"),
+    );
+    expect(rows.map((row) => row.id)).toEqual([eightDays, sevenDays]);
+    expect(rows.map((row) => row.id)).not.toContain(sixDays);
+    expect(rows.map((row) => row.id)).not.toContain(hidden);
+  });
+});
+
+describe("AC-006.7 what step 5 asks about", () => {
+  test("never looked at first, then longest ago; a Later project is one item; at most 10", async () => {
+    const browser = await newAccount("look-through@example.com");
+    const since = new Date("2026-12-13T10:00:00Z");
+
+    const laterProject = await insertStoredProject(browser, {
+      name: "A later project",
+      state: "later",
+      createdAt: new Date("2026-11-30T09:00:00Z"),
+    });
+    const taskInsideIt = await insertStoredTask(browser, {
+      state: "later",
+      projectId: laterProject,
+      createdAt: new Date("2026-11-01T09:00:00Z"),
+    });
+
+    const never = [];
+    for (let day = 1; day <= 7; day += 1) {
+      never.push(
+        await insertStoredTask(browser, {
+          state: "later",
+          createdAt: new Date(`2026-12-${String(day).padStart(2, "0")}T09:00:00Z`),
+        }),
+      );
+    }
+    const lookedOld = await insertStoredTask(browser, {
+      state: "later",
+      createdAt: new Date("2026-11-01T09:00:00Z"),
+      lastLookedAt: new Date("2026-12-05T09:00:00Z"),
+    });
+    const lookedNewer = await insertStoredTask(browser, {
+      state: "later",
+      createdAt: new Date("2026-11-02T09:00:00Z"),
+      lastLookedAt: new Date("2026-12-10T09:00:00Z"),
+    });
+    const lookedLatest = await insertStoredTask(browser, {
+      state: "later",
+      createdAt: new Date("2026-11-03T09:00:00Z"),
+      lastLookedAt: new Date("2026-12-11T09:00:00Z"),
+    });
+    const lookedSince = await insertStoredTask(browser, {
+      state: "later",
+      createdAt: new Date("2026-11-04T09:00:00Z"),
+      lastLookedAt: new Date("2026-12-13T11:00:00Z"),
+    });
+    const activeTask = await insertStoredTask(browser, { state: "ready" });
+
+    const sources = await database.withAccount(browser.accountId, (product) =>
+      laterSources(product, since),
+    );
+
+    expect(sources).toHaveLength(10);
+    expect(sources[0]).toEqual(
+      expect.objectContaining({
+        kind: "project",
+        project: expect.objectContaining({ id: laterProject }),
+      }),
+    );
+    expect(sources.slice(1, 8).map((source) => source.kind === "task" && source.task.id)).toEqual(
+      never,
+    );
+    expect(sources.slice(8).map((source) => source.kind === "task" && source.task.id)).toEqual([
+      lookedOld,
+      lookedNewer,
+    ]);
+
+    const ids = sources.flatMap((source) =>
+      source.kind === "task" ? [source.task.id] : [source.project.id],
+    );
+    expect(ids).not.toContain(lookedLatest);
+    expect(ids).not.toContain(lookedSince);
+    expect(ids).not.toContain(taskInsideIt);
+    expect(ids).not.toContain(activeTask);
+  });
+});
+
+describe("AC-006.5 stuck projects use the Projects order", () => {
+  test("stuck ones first, then by name, and a step with someone stops it being stuck", async () => {
+    const browser = await newAccount("stuck-order@example.com");
+    const first = await insertStoredProject(browser, { name: "Aaa", state: "active" });
+    const second = await insertStoredProject(browser, { name: "Bbb", state: "active" });
+    await insertStoredTask(browser, { state: "with_others", projectId: second });
+
+    const summaries = await database.withAccount(browser.accountId, (product) =>
+      projectSummaries(product, "2026-12-14"),
+    );
+    expect(summaries.map((summary) => [summary.name, summary.stuck])).toEqual([
+      ["Aaa", true],
+      ["Bbb", false],
+    ]);
+    expect(summaries[0]?.id).toBe(first);
+  });
+});

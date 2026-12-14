@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { ProjectLine } from "./projects.ts";
 import {
   becameStuck,
+  chooseLater,
   currentStep,
   groupTwoWeeks,
   redoResults,
@@ -211,5 +212,71 @@ describe("becameStuck", () => {
         after: project({ state: "active", comingBack: 1 }),
       }),
     ).toBe(false);
+  });
+});
+
+describe("chooseLater", () => {
+  const since = "2026-12-13T10:00:00.000Z";
+
+  test("never looked at first, then longest ago, then oldest caught, then ID", () => {
+    const chosen = chooseLater(
+      [
+        {
+          kind: "task",
+          id: "looked-old",
+          lastLookedAt: "2026-12-05T00:00:00.000Z",
+          caughtAt: "2026-11-01",
+        },
+        {
+          kind: "task",
+          id: "looked-new",
+          lastLookedAt: "2026-12-10T00:00:00.000Z",
+          caughtAt: "2026-11-01",
+        },
+        { kind: "task", id: "never-b", lastLookedAt: null, caughtAt: "2026-12-02" },
+        { kind: "task", id: "never-a", lastLookedAt: null, caughtAt: "2026-12-01" },
+        { kind: "project", id: "never-c", lastLookedAt: null, caughtAt: "2026-12-01" },
+      ],
+      since,
+    );
+    expect(chosen.map((one) => one.id)).toEqual([
+      "never-a",
+      "never-c",
+      "never-b",
+      "looked-old",
+      "looked-new",
+    ]);
+  });
+
+  test("anything looked at since the reset started is left out", () => {
+    const chosen = chooseLater(
+      [
+        {
+          kind: "task",
+          id: "looked-since",
+          lastLookedAt: "2026-12-13T11:00:00.000Z",
+          caughtAt: "2026-11-01",
+        },
+        {
+          kind: "task",
+          id: "looked-before",
+          lastLookedAt: "2026-12-13T09:00:00.000Z",
+          caughtAt: "2026-11-01",
+        },
+      ],
+      since,
+    );
+    expect(chosen.map((one) => one.id)).toEqual(["looked-before"]);
+  });
+
+  test("at most 10, and never more", () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      kind: "task" as const,
+      id: `task-${String(index).padStart(2, "0")}`,
+      lastLookedAt: null,
+      caughtAt: `2026-12-${String(index + 1).padStart(2, "0")}`,
+    }));
+    expect(chooseLater(many, since)).toHaveLength(10);
+    expect(chooseLater(many, since)[9]?.id).toBe("task-09");
   });
 });
