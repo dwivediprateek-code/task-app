@@ -44,6 +44,41 @@ const config = {
 };
 const server = await buildServer({ database, config, https });
 
+// Test-only routes that never exist in the product (design, "Tests and the calendar"). They set a
+// task's days and an account's time zone, which the app itself only does a day at a time.
+const owner = testDatabase.as("owner");
+server.post("/test/dates", async (request, reply) => {
+  const body = request.body as {
+    taskId?: string;
+    dueOn?: string | null;
+    bringBackOn?: string | null;
+  };
+  if (!body?.taskId) return reply.code(422).send({ code: "invalid" });
+  await owner
+    .updateTable("tasks")
+    .set({
+      ...(body.dueOn === undefined ? {} : { due_on: body.dueOn }),
+      ...(body.bringBackOn === undefined ? {} : { bring_back_on: body.bringBackOn }),
+    })
+    .where("id", "=", body.taskId)
+    .execute();
+  return { ok: true };
+});
+
+server.post("/test/time-zone", async (request, reply) => {
+  const accountId = request.headers["taskapp-account"];
+  const body = request.body as { timeZone?: string };
+  if (typeof accountId !== "string" || !body?.timeZone) {
+    return reply.code(422).send({ code: "invalid" });
+  }
+  await owner
+    .updateTable("accounts")
+    .set({ time_zone: body.timeZone })
+    .where("id", "=", accountId)
+    .execute();
+  return { ok: true };
+});
+
 process.once("SIGTERM", () => {
   void server
     .close()

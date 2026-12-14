@@ -284,3 +284,49 @@ export async function listByRequest(
     { state, accountId },
   ) as Promise<TestListTask[]>;
 }
+
+/** Sets a task's due and bring back days, as one of the test-only routes does. */
+export async function setDates(
+  page: Page,
+  taskId: string,
+  dates: { dueOn?: string | null; bringBackOn?: string | null },
+): Promise<void> {
+  const answer = await page.evaluate(
+    async ({ taskId, dates }) =>
+      fetch("/test/dates", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ taskId, ...dates }),
+      }).then((response) => response.status),
+    { taskId, dates },
+  );
+  if (answer !== 200) throw new Error(`setting dates answered ${answer}`);
+}
+
+/** Changes the account's time zone, so a test can travel without touching the computer's clock. */
+export async function changeTimeZone(page: Page, timeZone: string): Promise<void> {
+  const accountId = await accountIdOn(page);
+  const answer = await page.evaluate(
+    async ({ timeZone, accountId }) =>
+      fetch("/test/time-zone", {
+        method: "POST",
+        headers: { "content-type": "application/json", "taskapp-account": accountId },
+        body: JSON.stringify({ timeZone }),
+      }).then((response) => response.status),
+    { timeZone, accountId },
+  );
+  if (answer !== 200) throw new Error(`changing the time zone answered ${answer}`);
+}
+
+/** The server's day, taken from an answer's header and never from the computer's clock. */
+export async function todayOn(page: Page): Promise<string> {
+  const accountId = await accountIdOn(page);
+  const today = await page.evaluate(async (accountId) => {
+    const answer = await fetch("/api/tasks/counts", {
+      headers: { "taskapp-account": accountId },
+    });
+    return answer.headers.get("taskapp-today");
+  }, accountId);
+  if (!today) throw new Error("the answer said nothing about its day");
+  return today;
+}
