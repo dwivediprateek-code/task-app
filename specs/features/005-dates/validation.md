@@ -1,8 +1,8 @@
 # 005 Dates: validation
 
-Status: Validating
+Status: Validated
 Validated on: 2026-12-14
-Commit: fb7a9ee
+Commit: f10bdaa
 
 ## Automated
 
@@ -40,7 +40,7 @@ spec-gate: ok (005-dates is Approved)
 check: ok
 ```
 
-509 rule and server tests, and 824 browser tests on phone, phone-android, desktop and desktop-firefox. Run on a clean tree at `fb7a9ee`.
+511 rule and server tests, and 828 browser tests on phone, phone-android, desktop and desktop-firefox. Run on a clean tree at `fb7a9ee`.
 
 ## Device checks
 
@@ -74,7 +74,7 @@ Sideways phone (844 × 390): Ready and the sort card scroll only up and down; th
 
 ## Still works
 
-- The whole check passes, which runs every browser test of 001 to 004 on all four set-ups: catching thoughts, the sort card, Ready and its ticks, With others, Later, Done, Trash, the task page, Projects, What's next, Settings, the menu and shortcuts. 824 browser tests, plus 509 rule and server tests.
+- The whole check passes, which runs every browser test of 001 to 004 on all four set-ups: catching thoughts, the sort card, Ready and its ticks, With others, Later, Done, Trash, the task page, Projects, What's next, Settings, the menu and shortcuts. 828 browser tests, plus 511 rule and server tests.
 - The same journey by hand on both devices: create an account, catch five thoughts, sort them with places and dates, tick one and undo. The header, menu and catch box behave as before.
 - Older tests changed only for an answer gaining a field or a fake answer gaining one: `ready.test.ts`, the Ready answers in `sort-routes` and `project-routes`, the project list line, the counts in `list-routes`, and one fake restore answer in `trash.spec.ts`.
 
@@ -82,9 +82,13 @@ Sideways phone (844 × 390): Ready and the sort card scroll only up and down; th
 
 Model used: `opencode-go/glm-5.3-flash` (opencode, variant high), on the branch diff against `main`, the requirements, the plan and the design, with AC-005.4 as the focus. Findings and what was done about each:
 
-| Finding | What I did |
-|---|---|
-| _Pending_ | _Pending_ |
+| `POST /api/tasks/:id/move` ignored `openedAs`, which the design says it takes: a task page open on a task that became a loose end then acted on it silently instead of answering `came_back` | **Fixed.** `moveBody` accepts `openedAs`, `moveTask` answers 409 `came_back`, and the task page sends it and shows the same message and Unsorted link as a save. New tests: `tests/server/dates.test.ts` "a move says the task came back…" and `tests/browser/task-dates.spec.ts` the same criterion |
+| `readyTaskFor` answered a spent bring back day, against the design's "null for a Ready task whose day has come" | **Fixed.** It takes today and answers null once the day has come; `undo-finish` passes it. New test in `tests/server/dates.test.ts` "an undo of a tick says nothing about a spent day" |
+| The card's filing notice said "back 20 Dec" where the wording table says a weekday for 2 to 6 days | **Fixed.** It now uses `bringBackWords`, so "Filed in Computer, back Friday."; the browser tests assert the wording |
+| Project-level bring-backs leave `last_change_id` null, where a task restored from Trash re-points it | Left as designed. A null ID is what makes an older Undo say "changed", which is right when the app moved the task by itself; a repeated project change answers 0 and touches nothing. I found no failing path |
+| `bringBackDue` leaves out only Later projects, not Finished or Trashed ones | Left as designed: the design excludes a Later project, and no route can leave a still-Later task inside a Finished or Trashed project (finishing, deleting and restoring move or clear its tasks). I found no failing path |
+| The digit-shortcut guard while typing in a date field looked untested | It is tested: `tests/browser/sorting-dates.spec.ts` "typing a day's number never chooses a place" types into Due and checks no place is chosen |
+| Security, privacy, the migration, and test assertions | Checked and found sound: every query runs inside `withAccount`, the second-account tests are real, the `/test/*` routes exist only in the browser test server and a product test proves they 404, no dates reach the logs, and the migration matches the design |
 
 ## For the owner to try
 
