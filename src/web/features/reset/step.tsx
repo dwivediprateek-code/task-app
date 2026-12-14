@@ -15,7 +15,15 @@ import "./reset.css";
  * Skip is always here, with what skipping costs. A step with nothing to show clears itself on the
  * server; the panel below says what is left.
  */
-export function ResetStep({ view, sortCard }: { view: ResetView; sortCard?: ReactNode }) {
+export function ResetStep({
+  accountId,
+  view,
+  sortCard,
+}: {
+  accountId: string;
+  view: ResetView;
+  sortCard?: ReactNode;
+}) {
   const reset = view.reset;
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
@@ -63,7 +71,7 @@ export function ResetStep({ view, sortCard }: { view: ResetView; sortCard?: Reac
 
       {step === 1 ? <ResetStepOne view={view} sortCard={sortCard} /> : null}
       {step === 2 ? <ResetStepTwo view={view} /> : null}
-      {step === 3 ? <ResetStepThree view={view} /> : null}
+      {step === 3 ? <ResetStepThree accountId={accountId} view={view} /> : null}
       {step === 4 ? <ResetStepFour view={view} /> : null}
       {step === 5 ? <ResetStepFour view={view} last /> : null}
 

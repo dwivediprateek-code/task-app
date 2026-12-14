@@ -191,6 +191,7 @@ export function Reset({
   const step =
     data.reset !== null ? (
       <ResetStep
+        accountId={accountId}
         view={data}
         sortCard={resetHandlers && renderSort ? renderSort(resetHandlers) : null}
       />

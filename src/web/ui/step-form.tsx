@@ -4,11 +4,23 @@ import { TextField } from "./field.tsx";
 import { PlaceButtons, type PlaceOption } from "./place-buttons.tsx";
 import "./step-form.css";
 
-export type StepProblems = { words?: string | undefined; placeId?: string | undefined };
+export type StepProblems = {
+  words?: string | undefined;
+  placeId?: string | undefined;
+  withWhom?: string | undefined;
+};
+
+/** AC-006.5: "Me" adds a step with a place; "Someone else" hands it over with a name. */
+export type StepWho = {
+  mode: "me" | "someone";
+  withWhom: string;
+  onMode: (mode: "me" | "someone") => void;
+  onWithWhom: (value: string) => void;
+};
 
 /**
- * AC-004.2: a step and a place, side by side with the rest of a project's page. It only shows;
- * the project's screen decides what is saved.
+ * AC-004.2 and AC-006.5: a step and a place, side by side with the rest of a project's page, or
+ * the same step handed to someone when a Who is given. It only shows; the screen saves.
  */
 export function StepForm({
   words,
@@ -22,6 +34,7 @@ export function StepForm({
   onSubmit,
   onRetry,
   onCancel,
+  who,
 }: {
   words: string;
   placeId: string | null;
@@ -34,13 +47,18 @@ export function StepForm({
   onSubmit: () => void;
   onRetry: () => void;
   onCancel?: () => void;
+  who?: StepWho;
 }) {
   const firstPlace = useRef<HTMLInputElement | null>(null);
+  const nameField = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (problems.words) document.getElementById("step-words")?.focus();
     else if (problems.placeId) firstPlace.current?.focus();
+    else if (problems.withWhom) nameField.current?.querySelector("input")?.focus();
   }, [problems]);
+
+  const someone = who?.mode === "someone";
 
   return (
     <form
@@ -53,20 +71,58 @@ export function StepForm({
     >
       <TextField
         id="step-words"
-        label="Step"
+        label={someone ? "What you're waiting for" : "Step"}
         value={words}
         onChange={onWords}
         {...(problems.words ? { error: problems.words } : {})}
       />
-      <PlaceButtons
-        places={places}
-        value={placeId}
-        onChange={onPlace}
-        legend="Place"
-        name="step-place"
-        {...(problems.placeId ? { error: problems.placeId, errorId: "step-place-error" } : {})}
-        firstInputRef={firstPlace}
-      />
+      {who ? (
+        <fieldset className="step-who">
+          <legend className="field-label">Who</legend>
+          <div className="step-who-list">
+            <label className="step-who-option">
+              <input
+                type="radio"
+                name="step-who"
+                checked={who.mode === "me"}
+                onChange={() => who.onMode("me")}
+              />
+              <span>Me</span>
+            </label>
+            <label className="step-who-option">
+              <input
+                type="radio"
+                name="step-who"
+                checked={someone}
+                onChange={() => who.onMode("someone")}
+              />
+              <span>Someone else</span>
+            </label>
+          </div>
+        </fieldset>
+      ) : null}
+      {someone && who ? (
+        <div ref={nameField}>
+          <TextField
+            id="step-with-whom"
+            label="Name"
+            value={who.withWhom}
+            onChange={who.onWithWhom}
+            {...(problems.withWhom ? { error: problems.withWhom } : {})}
+          />
+          <p className="field-hint">Who has it.</p>
+        </div>
+      ) : (
+        <PlaceButtons
+          places={places}
+          value={placeId}
+          onChange={onPlace}
+          legend="Place"
+          name="step-place"
+          {...(problems.placeId ? { error: problems.placeId, errorId: "step-place-error" } : {})}
+          firstInputRef={firstPlace}
+        />
+      )}
       <div className="step-form-actions">
         <Button type="submit" disabled={saving}>
           {saving ? "Adding…" : "Add step"}
