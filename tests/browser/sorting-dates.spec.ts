@@ -1,4 +1,4 @@
-import { shortDay } from "../../src/shared/dates.ts";
+import { bringBackWords, shortDay } from "../../src/shared/dates.ts";
 import { expect, test } from "./app-test.ts";
 import { catchByRequest, listByRequest, signUpByHand, todayOn } from "./setup.ts";
 
@@ -37,8 +37,9 @@ test("AC-005.2 File it saves both dates, and the next card starts closed", async
   await use(page.getByRole("radio", { name: "Computer" }));
   await use(page.getByRole("button", { name: "File it" }));
 
+  // AC-005.2: the notice uses the same words as everywhere: 2 to 6 days is a weekday.
   await expect(
-    page.getByText(`Filed in Computer, back ${shortDay(bringBack, today)}.`),
+    page.getByText(`Filed in Computer, ${bringBackWords(bringBack, today)}.`),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Add a date" })).toHaveAttribute(
     "aria-expanded",
@@ -68,7 +69,9 @@ test("AC-005.2 Keep for later and Already done save the dates", async ({ page, u
   await cardWithDates(page, use, { due, bringBack });
   await use(page.getByRole("button", { name: "More actions" }));
   await use(page.getByRole("button", { name: "Keep for later" }));
-  await expect(page.getByText(`Kept for later, back ${shortDay(bringBack, today)}.`)).toBeVisible();
+  await expect(
+    page.getByText(`Kept for later, ${bringBackWords(bringBack, today)}.`),
+  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Add a date" })).toHaveAttribute(
     "aria-expanded",
     "false",

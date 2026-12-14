@@ -51,6 +51,7 @@ const sortBody = z.object({
 const moveBody = z.object({
   changeId: z.string(),
   to: z.enum(["ready", "with_others", "later", "done", "trashed"]),
+  openedAs: z.enum(["unsorted", "ready", "with_others", "later", "done", "trashed"]).optional(),
   words: z.string().optional(),
   placeId: z.string().optional(),
   withWhom: z.string().optional(),
@@ -272,6 +273,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         ...(body.data.project === undefined ? {} : { project: body.data.project }),
         ...(body.data.dueOn === undefined ? {} : { dueOn: body.data.dueOn }),
         ...(body.data.bringBackOn === undefined ? {} : { bringBackOn: body.data.bringBackOn }),
+        ...(body.data.openedAs === undefined ? {} : { openedAs: body.data.openedAs }),
       },
       now,
     );
@@ -283,7 +285,11 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       ) {
         return reply.code(404).send({ code: result.code });
       }
-      if (result.code === "wrong_state" || result.code === "project_not_active") {
+      if (
+        result.code === "wrong_state" ||
+        result.code === "project_not_active" ||
+        result.code === "came_back"
+      ) {
         return reply.code(409).send({ code: result.code });
       }
       return reply.code(422).send({ code: "invalid", fields: result.fields });
@@ -384,6 +390,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         accountId,
         { id, changeId: body.data.changeId, undoes: body.data.undoes },
         deps.now(),
+        request.today,
       );
       if (!result.ok) {
         if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });

@@ -228,3 +228,32 @@ test("AC-005.7 a half-typed day is refused, never saved as no day", async ({ pag
   await page.reload();
   await expect(page.getByLabel("Due", { exact: true })).toHaveValue("");
 });
+
+test("AC-005.12 a move says the task came back while its page was open", async ({ page, use }) => {
+  await signUpByHand(page);
+  const today = await todayOn(page);
+  const id = await catchByRequest(page, "Open while a move happens");
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  await moveByRequest(page, id, "later", { placeId: computer.id });
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByText("It comes back to Unsorted that day, to sort again.")).toBeVisible();
+
+  await page.evaluate(
+    async ({ taskId, today }) => {
+      await fetch("/test/dates", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ taskId, bringBackOn: today }),
+      });
+    },
+    { taskId: id, today },
+  );
+  await todayOn(page);
+
+  await use(page.getByRole("button", { name: "Make ready" }));
+  await expect(
+    page.getByText("Its day came, so it's back in Unsorted. Nothing was saved."),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to Unsorted" })).toBeVisible();
+});

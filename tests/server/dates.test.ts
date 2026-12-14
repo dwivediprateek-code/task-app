@@ -1401,3 +1401,65 @@ async function listOfIds(browser: Browser, state: string): Promise<string[]> {
   expect(answer.statusCode).toBe(200);
   return (answer.json() as { id: string }[]).map((task) => task.id);
 }
+
+describe("AC-005.12 a move says the task came back while its page was open", () => {
+  test("moving a task that became a loose end saves nothing", async () => {
+    const browser = await newAccount("move-came-back@example.com");
+    const id = await insertTask(browser, {
+      words: "Waiting on its page",
+      state: "later",
+      place_id: browser.places[0] as string,
+      bring_back_on: "2026-12-15",
+    });
+
+    clock = new Date("2026-12-15T09:00:00Z");
+    await lists(browser);
+    expect((await rowOf(id)).state).toBe("unsorted");
+
+    const answer = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/move`,
+      headers: headersOf(browser),
+      payload: {
+        changeId: uuidv7(),
+        to: "ready",
+        placeId: browser.places[0],
+        openedAs: "later",
+      },
+    });
+    expect(answer.statusCode).toBe(409);
+    expect(answer.json()).toEqual({ code: "came_back" });
+    expect(await rowOf(id)).toMatchObject({ state: "unsorted", words: "Waiting on its page" });
+  });
+});
+
+describe("AC-005.3 an undo of a tick says nothing about a spent day", () => {
+  test("a Ready task whose day has come answers no bring back day", async () => {
+    const browser = await newAccount("undo-spent@example.com");
+    const id = await insertTask(browser, {
+      words: "Ticked after its day",
+      state: "ready",
+      place_id: browser.places[0] as string,
+      ready_since: clock,
+      bring_back_on: "2026-12-14",
+    });
+
+    const tick = uuidv7();
+    const done = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/done`,
+      headers: headersOf(browser),
+      payload: { changeId: tick },
+    });
+    expect(done.statusCode).toBe(200);
+
+    const undo = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/undo-done`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), undoes: tick },
+    });
+    expect(undo.statusCode).toBe(200);
+    expect(undo.json()).toMatchObject({ bringBackOn: null });
+  });
+});

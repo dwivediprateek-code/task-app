@@ -18,6 +18,7 @@ type MoveTo = "ready" | "with_others" | "later" | "done" | "trashed";
 type MoveInput = {
   id: string;
   to: MoveTo;
+  openedAs?: "unsorted" | "ready" | "with_others" | "later" | "done" | "trashed";
   words?: string;
   placeId?: string;
   withWhom?: string;

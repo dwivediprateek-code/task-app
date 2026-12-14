@@ -279,6 +279,7 @@ export function moveTask(input: {
   id: string;
   changeId: string;
   to: "ready" | "with_others" | "later" | "done" | "trashed";
+  openedAs?: TaskState;
   words?: string;
   placeId?: string;
   withWhom?: string;
@@ -297,6 +298,7 @@ export function moveTask(input: {
       ...(input.project === undefined ? {} : { project: input.project }),
       ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
       ...(input.bringBackOn === undefined ? {} : { bringBackOn: input.bringBackOn }),
+      ...(input.openedAs === undefined ? {} : { openedAs: input.openedAs }),
     },
     account: accountHeader(),
   });

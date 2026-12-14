@@ -17,6 +17,7 @@ export async function undoFinish(
   accountId: string,
   { id, changeId, undoes }: { id: string; changeId: string; undoes: string },
   now: Date,
+  today: string,
 ): Promise<UndoFinishResult> {
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
     const task = await lockTask(product, id);
@@ -34,7 +35,7 @@ export async function undoFinish(
       const current = { ...task, project_id: settle.projectId };
       return {
         ok: true,
-        task: await readyTaskFor(product, current),
+        task: await readyTaskFor(product, current, today),
         hiddenIn: settle.hiddenIn,
         leftProject: settle.leftProject,
       };
@@ -58,7 +59,7 @@ export async function undoFinish(
 
     return {
       ok: true,
-      task: await readyTaskFor(product, { ...task, project_id: settle.projectId }),
+      task: await readyTaskFor(product, { ...task, project_id: settle.projectId }, today),
       hiddenIn: settle.hiddenIn,
       leftProject: settle.leftProject,
     };

@@ -79,6 +79,7 @@ export async function readyTaskFor(
     due_on: string | null;
     bring_back_on: string | null;
   },
+  today: string,
 ): Promise<ReadyTask> {
   const project = task.project_id
     ? (await projectsById(product, [task.project_id])).get(task.project_id)
@@ -91,6 +92,8 @@ export async function readyTaskFor(
     projectId: task.project_id,
     projectName: project?.name ?? null,
     dueOn: task.due_on,
-    bringBackOn: task.bring_back_on,
+    // AC-005.3: a Ready task whose day has come has done with its date.
+    bringBackOn:
+      task.bring_back_on !== null && task.bring_back_on <= today ? null : task.bring_back_on,
   };
 }

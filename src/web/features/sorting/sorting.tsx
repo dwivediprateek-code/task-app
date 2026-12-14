@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate } from "react-router";
-import { shortDay } from "../../../shared/dates.ts";
+import { bringBackWords, shortDay } from "../../../shared/dates.ts";
 import { messages } from "../../../shared/messages.ts";
 import { shortcutsEnabled } from "../../../shared/shortcuts.ts";
 import { sorting, useSorting } from "../../data/sorting.ts";
@@ -189,7 +189,8 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
     else sorting.skip();
   }
 
-  const backWords = snapshot.filedBackOn ? `, back ${shortDay(snapshot.filedBackOn, today)}` : "";
+  // The same words as everywhere else: "back tomorrow", "back Friday", "back 12 Jan".
+  const backWords = snapshot.filedBackOn ? `, ${bringBackWords(snapshot.filedBackOn, today)}` : "";
   const notice =
     snapshot.notice === "filed" && snapshot.filedIn
       ? `Filed ${snapshot.filedWith ? "with" : "in"} ${snapshot.filedIn}${backWords}.`

@@ -60,6 +60,7 @@ export type MoveResult =
   | { ok: false; code: "project_not_found" }
   | { ok: false; code: "project_not_active" }
   | { ok: false; code: "wrong_state" }
+  | { ok: false; code: "came_back" }
   | { ok: false; code: "invalid"; fields: MoveFields };
 
 export function movedTaskOf(
@@ -114,10 +115,12 @@ export async function moveTask(
     project,
     dueOn,
     bringBackOn,
+    openedAs,
   }: {
     id: string;
     changeId: string;
     to: MoveTarget;
+    openedAs?: TaskState;
     words?: string;
     placeId?: string;
     withWhom?: string;
@@ -145,6 +148,10 @@ export async function moveTask(
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
     const task = await lockTask(product, id);
     if (!task) return { ok: false, code: "not_found" };
+    // AC-005.12: it became a loose end while the screen had it open, so nothing is saved.
+    if (openedAs !== undefined && openedAs !== "unsorted" && task.state === "unsorted") {
+      return { ok: false, code: "came_back" };
+    }
     const currentProject = task.project_id ? await findProject(product, task.project_id) : null;
     const projectOf = currentProject
       ? { name: currentProject.name, state: currentProject.state }

@@ -349,7 +349,7 @@ function TaskForm({
     setSaving(true);
     setProblem(null);
     setFieldErrors({});
-    const answer = await taskChanges.move({ id: task.id, to, ...extra });
+    const answer = await taskChanges.move({ id: task.id, to, openedAs, ...extra });
     setSaving(false);
     if (answer.ok) {
       setOpenedAs(answer.data.state);
@@ -370,6 +370,11 @@ function TaskForm({
               ? leftProject(answer.data.leftProject, task.state === "trashed" ? "trashed" : "done")
               : "Saved",
       );
+      return;
+    }
+    if (answer.code === "came_back") {
+      setCameBack(true);
+      setProblem("Its day came, so it's back in Unsorted. Nothing was saved.");
       return;
     }
     if (answer.code === "place_not_found") {
