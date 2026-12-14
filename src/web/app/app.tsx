@@ -5,6 +5,7 @@ import { taskChanges } from "../data/changes.ts";
 import { projectChanges } from "../data/project-changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { refreshAfterChange } from "../data/refresh.ts";
+import { resetChanges } from "../data/reset-changes.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
 import { stepDrafts } from "../data/step-drafts.ts";
@@ -92,6 +93,7 @@ export function App() {
     sorting.discard();
     taskChanges.forget();
     projectChanges.forget();
+    resetChanges.forget();
     stepDrafts.forget();
     forgetPageAccount();
     forgetToday();
@@ -130,6 +132,7 @@ export function App() {
           sorting.discard();
           taskChanges.forget();
           projectChanges.forget();
+          resetChanges.forget();
           stepDrafts.forget();
           // The next account brings its own day with its first answer.
           forgetToday();

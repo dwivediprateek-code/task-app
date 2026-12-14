@@ -1,0 +1,133 @@
+import { QueryClient } from "@tanstack/react-query";
+import { describe, expect, test, vi } from "vitest";
+import type { Answer } from "./request.ts";
+import { createResetChanges } from "./reset-changes.ts";
+import type { ClearAnswer, ResetSummary, ResetView } from "./resets.ts";
+
+const account = "account-1";
+
+function view(id = "reset-1"): ResetView {
+  return {
+    week: { startsOn: "2026-12-13", nextStartsOn: "2026-12-20", counted: false },
+    reset: {
+      id,
+      results: ["to_do", "to_do", "to_do", "to_do", "to_do"],
+      at: 1,
+      left: 1,
+      weeks: null,
+      projects: null,
+      items: null,
+    },
+    ended: null,
+    now: { looseEnds: 1, stuck: 0 },
+  };
+}
+
+function summary(): ResetSummary {
+  return { line: "due", finished: null };
+}
+
+function changesOf({
+  start = vi.fn(async () => ({ ok: true as const, data: view("started") })),
+  clear = vi.fn(async () => ({
+    ok: true as const,
+    data: { view: view("cleared"), movedOn: false },
+  })),
+  makeId = vi.fn(() => "reset-1"),
+  client = new QueryClient(),
+}: {
+  start?: ReturnType<typeof vi.fn>;
+  clear?: ReturnType<typeof vi.fn>;
+  makeId?: ReturnType<typeof vi.fn>;
+  client?: QueryClient;
+} = {}) {
+  return {
+    client,
+    makeId,
+    start,
+    clear,
+    changes: createResetChanges({
+      accountId: () => account,
+      client,
+      makeId: makeId as () => string,
+      start: start as never,
+      clear: clear as never,
+      answer: vi.fn(async () => ({ ok: true as const, data: view() })),
+      redo: vi.fn(async () => ({ ok: true as const, data: view() })),
+      end: vi.fn(async () => ({ ok: true as const, data: view() })),
+      dismiss: vi.fn(async () => ({ ok: true as const, data: summary() })),
+    }),
+  };
+}
+
+describe("one reset change at a time", () => {
+  test("a retry after a lost start keeps its ID", async () => {
+    const start = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 0, code: "unreachable" })
+      .mockResolvedValueOnce({ ok: true, data: view("started") });
+    const { changes, makeId } = changesOf({ start });
+    await changes.start();
+    await changes.start();
+    expect(start.mock.calls[0]?.[0]).toEqual({ id: "reset-1" });
+    expect(start.mock.calls[1]?.[0]).toEqual({ id: "reset-1" });
+    expect(makeId).toHaveBeenCalledTimes(1);
+  });
+
+  test("a start that is refused makes a new ID next time", async () => {
+    const start = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 422, code: "invalid" })
+      .mockResolvedValueOnce({ ok: true, data: view("started") });
+    const makeId = vi.fn().mockReturnValueOnce("reset-1").mockReturnValueOnce("reset-2");
+    const { changes } = changesOf({ start, makeId });
+    await changes.start();
+    await changes.start();
+    expect(start.mock.calls[1]?.[0]).toEqual({ id: "reset-2" });
+  });
+
+  test("pressing the same answer twice sends it once", async () => {
+    let resolve!: (answer: Answer<ClearAnswer>) => void;
+    const clear = vi.fn(
+      () =>
+        new Promise<Answer<ClearAnswer>>((done) => {
+          resolve = done;
+        }),
+    );
+    const { changes } = changesOf({ clear });
+    const first = changes.clear({ id: "reset-1", step: 1, result: "clear" });
+    const second = changes.clear({ id: "reset-1", step: 1, result: "clear" });
+    expect(clear).toHaveBeenCalledTimes(1);
+    resolve({ ok: true, data: { view: view("cleared"), movedOn: false } });
+    await Promise.all([first, second]);
+  });
+
+  test("forget clears the kept start ID", async () => {
+    const start = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 500, code: "server_error" })
+      .mockResolvedValueOnce({ ok: true, data: view("started") });
+    const makeId = vi.fn().mockReturnValueOnce("reset-1").mockReturnValueOnce("reset-2");
+    const { changes } = changesOf({ start, makeId });
+    await changes.start();
+    changes.forget();
+    await changes.start();
+    expect(start.mock.calls[1]?.[0]).toEqual({ id: "reset-2" });
+  });
+
+  test("every answer puts its view in this account's cache and refreshes the summary", async () => {
+    const { changes, client } = changesOf();
+    client.setQueryData(["resets", account, "summary"], summary());
+    await changes.clear({ id: "reset-1", step: 1, result: "clear" });
+    expect(client.getQueryData(["resets", account, "view"])).toMatchObject({
+      reset: { id: "cleared" },
+    });
+    expect(client.getQueryState(["resets", account, "summary"])?.isInvalidated).toBe(true);
+  });
+
+  test("dismissing puts the answered summary in the cache", async () => {
+    const { changes, client } = changesOf();
+    await changes.dismiss();
+    expect(client.getQueryData(["resets", account, "summary"])).toEqual(summary());
+  });
+});

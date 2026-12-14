@@ -21,6 +21,7 @@ export function forgetAccountLists(): void {
     ["places"],
     ["projects"],
     ["project"],
+    ["resets"],
     ["thought"],
   ]) {
     queryClient.removeQueries({ queryKey });

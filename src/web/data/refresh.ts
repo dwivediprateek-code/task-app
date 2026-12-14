@@ -9,11 +9,22 @@ export async function refreshAfterChange(client: QueryClient, accountId: string)
   await client.cancelQueries({ queryKey: ["task", accountId] });
   await client.cancelQueries({ queryKey: ["projects", accountId] });
   await client.cancelQueries({ queryKey: ["project", accountId] });
+  await client.cancelQueries({ queryKey: ["resets", accountId] });
 
   await Promise.all([
     client.invalidateQueries({ queryKey: ["tasks"] }),
     client.invalidateQueries({ queryKey: ["task", accountId] }),
     client.invalidateQueries({ queryKey: ["projects", accountId] }),
     client.invalidateQueries({ queryKey: ["project", accountId] }),
+    client.invalidateQueries({ queryKey: ["resets", accountId] }),
   ]);
+}
+
+/**
+ * AC-006.13: a reset answer already carries the whole view, so only the summary is made fresh.
+ * Refreshing the view here would ask again for what the answer just said.
+ */
+export async function refreshResetSummary(client: QueryClient, accountId: string): Promise<void> {
+  await client.cancelQueries({ queryKey: ["resets", accountId, "summary"] });
+  await client.invalidateQueries({ queryKey: ["resets", accountId, "summary"] });
 }
