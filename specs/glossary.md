@@ -14,6 +14,8 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Place | `Place` | `places` | context, tag, label, location |
 | Project | `Project`: `active`, `later`, `finished`, `trashed` | `projects` | goal, list, folder |
 | Stuck | `isStuck()` | never stored | stalled |
+| Step | `Task` with a `projectId` | `tasks.project_id` | subtask, action item |
+| What's next? | `whatsNext` | never stored | review, follow-up |
 | First step | `words` | `words` | title, name, action |
 | With whom | `withWhom` | `with_whom` | assignee, owner |
 | Handed over on | `handedOverOn` | `handed_over_on` | |
