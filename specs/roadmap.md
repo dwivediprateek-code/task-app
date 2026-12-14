@@ -10,7 +10,7 @@ Built one at a time, in this order. Each ends with something the owner tries on 
 | 002-sort-into-ready | Sort each thought into a first step at a place, then tick it off | Done |
 | 003-other-lists | Hand a task to someone, keep it for later, finish it or delete it, and open any task | Done |
 | 004-projects | Group tasks, and see which projects are stuck | Done |
-| 005-dates | Set a due date, or put a task away until a day | |
+| 005-dates | Set a due date, or put a task away until a day | Validated, waiting to merge |
 | 006-weekly-reset | Do the five-step reset and see how many weeks you've finished | |
 | 007-account-safety | Change your password, or get back in if you forget it | |
 | 008-everyday-running | Use the real app, which starts with the computer | |
