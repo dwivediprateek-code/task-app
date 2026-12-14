@@ -42,6 +42,8 @@ function detail(words = "Task"): TaskDetail {
     lastChangeId: null,
     projectId: null,
     projectName: null,
+    dueOn: null,
+    bringBackOn: null,
   };
 }
 

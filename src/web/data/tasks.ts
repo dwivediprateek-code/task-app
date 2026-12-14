@@ -207,8 +207,17 @@ export const taskDetail = z.object({
   /** AC-004.11: the project it is in, and its name, both null for a task in none. */
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  /** AC-005.6: its dates, if any. A Ready task whose day has come says none. */
+  dueOn: z.string().nullable(),
+  bringBackOn: z.string().nullable(),
 });
 export type TaskDetail = z.infer<typeof taskDetail>;
+
+/** AC-005.7: a save may take a bring back day away because the due date moved before it. */
+export const editedTask = taskDetail.extend({
+  droppedBringBackOn: z.string().nullable(),
+});
+export type EditedTask = z.infer<typeof editedTask>;
 
 export const restoreResult = z.object({
   ok: z.literal(true),
@@ -284,8 +293,11 @@ export function editTask(input: {
   note?: string;
   placeId?: string | null;
   projectId?: string | null;
+  dueOn?: string | null;
+  bringBackOn?: string | null;
+  openedAs?: TaskState;
 }) {
-  return request(`/api/tasks/${encodeURIComponent(input.id)}`, taskDetail, {
+  return request(`/api/tasks/${encodeURIComponent(input.id)}`, editedTask, {
     method: "PATCH",
     body: {
       changeId: input.changeId,
@@ -293,6 +305,9 @@ export function editTask(input: {
       ...(input.note === undefined ? {} : { note: input.note }),
       ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
       ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+      ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
+      ...(input.bringBackOn === undefined ? {} : { bringBackOn: input.bringBackOn }),
+      ...(input.openedAs === undefined ? {} : { openedAs: input.openedAs }),
     },
     account: accountHeader(),
   });

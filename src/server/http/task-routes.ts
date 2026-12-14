@@ -71,6 +71,9 @@ const editBody = z.object({
   note: z.string().optional(),
   placeId: z.string().nullable().optional(),
   projectId: z.string().nullable().optional(),
+  dueOn: z.string().nullable().optional(),
+  bringBackOn: z.string().nullable().optional(),
+  openedAs: z.enum(["unsorted", "ready", "with_others", "later", "done", "trashed"]).optional(),
 });
 
 function accountOf(request: FastifyRequest): string | null {
@@ -110,7 +113,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
     const id = (request.params as { id?: string }).id ?? "";
-    const task = await getTask(deps.database.withAccount, accountId, id);
+    const task = await getTask(deps.database.withAccount, accountId, id, request.today);
     if (!task) return reply.code(404).send({ code: "not_found" });
     return task;
   });
@@ -139,6 +142,10 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         ...(body.data.note === undefined ? {} : { note: body.data.note }),
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
         ...(body.data.projectId === undefined ? {} : { projectId: body.data.projectId }),
+        ...(body.data.dueOn === undefined ? {} : { dueOn: body.data.dueOn }),
+        ...(body.data.bringBackOn === undefined ? {} : { bringBackOn: body.data.bringBackOn }),
+        ...(body.data.openedAs === undefined ? {} : { openedAs: body.data.openedAs }),
+        today: request.today,
       },
       deps.now(),
     );
@@ -153,9 +160,10 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       if (result.code === "project_not_active") {
         return reply.code(409).send({ code: "project_not_active" });
       }
+      if (result.code === "came_back") return reply.code(409).send({ code: "came_back" });
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
-    return result.task;
+    return { ...result.task, droppedBringBackOn: result.droppedBringBackOn };
   });
 
   server.post("/api/tasks", { preHandler: [guard, today] }, async (request, reply) => {

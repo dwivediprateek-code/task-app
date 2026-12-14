@@ -148,6 +148,8 @@ describe("AC-001.5 catching a thought", () => {
       lastChangeId: null,
       projectId: null,
       projectName: null,
+      dueOn: null,
+      bringBackOn: null,
     });
   });
 

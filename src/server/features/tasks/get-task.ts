@@ -19,9 +19,25 @@ export type TaskDetail = {
   /** AC-004.11: the project it is in, and its name, both null for a task in none. */
   projectId: string | null;
   projectName: string | null;
+  /** AC-005.6: the dates it carries, if any. */
+  dueOn: string | null;
+  bringBackOn: string | null;
 };
 
-export function taskDetailOf(task: TaskRow, projectName: string | null = null): TaskDetail {
+/**
+ * AC-005.3 and AC-005.6: a Ready task whose day has come has done with its date, so it no longer
+ * shows. A Later one always says its day, so it can be changed inside a Later project.
+ */
+export function taskDetailOf(
+  task: TaskRow,
+  projectName: string | null = null,
+  today: string | null = null,
+): TaskDetail {
+  const bringBackSpent =
+    today !== null &&
+    task.state === "ready" &&
+    task.bring_back_on !== null &&
+    task.bring_back_on <= today;
   return {
     id: task.id,
     words: task.words,
@@ -36,6 +52,8 @@ export function taskDetailOf(task: TaskRow, projectName: string | null = null): 
     lastChangeId: task.last_change_id,
     projectId: task.project_id,
     projectName,
+    dueOn: task.due_on,
+    bringBackOn: bringBackSpent ? null : task.bring_back_on,
   };
 }
 
@@ -43,10 +61,11 @@ export function taskDetailOf(task: TaskRow, projectName: string | null = null): 
 export async function taskDetailFor(
   product: Kysely<ProductTables>,
   task: TaskRow,
+  today: string | null = null,
 ): Promise<TaskDetail> {
-  if (!task.project_id) return taskDetailOf(task);
+  if (!task.project_id) return taskDetailOf(task, null, today);
   const project = (await projectsById(product, [task.project_id])).get(task.project_id);
-  return taskDetailOf(task, project?.name ?? null);
+  return taskDetailOf(task, project?.name ?? null, today);
 }
 
 /** The whole task loads when it is opened, not with a list. */
@@ -54,6 +73,7 @@ export async function getTask(
   withAccount: Database["withAccount"],
   accountId: string,
   id: string,
+  today: string,
 ): Promise<TaskDetail | null> {
   if (!isTaskId(id)) return null;
   return withAccount(accountId, async (product) => {
@@ -62,6 +82,6 @@ export async function getTask(
       .selectAll()
       .where("id", "=", id)
       .executeTakeFirst();
-    return task ? taskDetailFor(product, task) : null;
+    return task ? taskDetailFor(product, task, today) : null;
   });
 }

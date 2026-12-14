@@ -67,6 +67,10 @@ async function insertTask(
     place_id?: string | null;
     ready_since?: Date | null;
     done_at?: Date | null;
+    with_whom?: string | null;
+    handed_over_on?: string | null;
+    state_before_trash?: TaskState | null;
+    trashed_at?: Date | null;
     project_id?: string | null;
     due_on?: string | null;
     bring_back_on?: string | null;
@@ -88,10 +92,10 @@ async function insertTask(
       last_change_id: uuidv7(),
       words_before_sort: null,
       note_before_sort: null,
-      with_whom: null,
-      handed_over_on: null,
-      state_before_trash: null,
-      trashed_at: null,
+      with_whom: values.with_whom ?? null,
+      handed_over_on: values.handed_over_on ?? null,
+      state_before_trash: values.state_before_trash ?? null,
+      trashed_at: values.trashed_at ?? null,
       project_id: values.project_id ?? null,
       trashed_with_project: false,
       due_on: values.due_on ?? null,
@@ -587,5 +591,196 @@ describe("AC-005.2 and AC-005.7 dates while sorting", () => {
       due_on: "2026-12-01",
       bring_back_on: "2026-12-20",
     });
+  });
+});
+
+describe("AC-005.6 and AC-005.7 changing dates on a task", () => {
+  async function readyTask(browser: Browser, words = "A ready task"): Promise<string> {
+    return insertTask(browser, {
+      words,
+      state: "ready",
+      place_id: browser.places[0] as string,
+      ready_since: clock,
+    });
+  }
+
+  function editHere(browser: Browser, id: string, payload: Record<string, unknown>) {
+    return server.inject({
+      method: "PATCH",
+      url: `/api/tasks/${id}`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), ...payload },
+    });
+  }
+
+  test("Ready and Later accept both dates; With others and Done accept only a due date", async () => {
+    const browser = await newAccount("edit-states@example.com");
+    const ready = await readyTask(browser);
+    const readyAnswer = await editHere(browser, ready, {
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+    });
+    expect(readyAnswer.statusCode).toBe(200);
+    expect(readyAnswer.json()).toMatchObject({
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+      droppedBringBackOn: null,
+    });
+
+    const later = await insertTask(browser, {
+      words: "Later task",
+      state: "later",
+      place_id: browser.places[0] as string,
+    });
+    const laterAnswer = await editHere(browser, later, {
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+    });
+    expect(laterAnswer.statusCode).toBe(200);
+
+    const withOthers = await insertTask(browser, {
+      words: "With Sam",
+      state: "with_others",
+      with_whom: "Sam",
+      handed_over_on: "2026-12-14",
+    });
+    const dueOnly = await editHere(browser, withOthers, { dueOn: "2027-01-20" });
+    expect(dueOnly.statusCode).toBe(200);
+    const refused = await editHere(browser, withOthers, { bringBackOn: "2026-12-20" });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json().fields).toEqual({ bringBackOn: "not_allowed" });
+
+    const done = await insertTask(browser, {
+      words: "Done task",
+      state: "done",
+      done_at: clock,
+    });
+    expect((await editHere(browser, done, { dueOn: "2027-01-20" })).statusCode).toBe(200);
+    const doneRefused = await editHere(browser, done, { bringBackOn: "2026-12-20" });
+    expect(doneRefused.statusCode).toBe(422);
+    expect(doneRefused.json().fields).toEqual({ bringBackOn: "not_allowed" });
+  });
+
+  test("a loose end and Trash refuse both dates", async () => {
+    const browser = await newAccount("edit-refuse@example.com");
+    const loose = await insertTask(browser, { words: "Loose end", state: "unsorted" });
+    const looseAnswer = await editHere(browser, loose, { dueOn: "2027-01-20" });
+    expect(looseAnswer.statusCode).toBe(422);
+    expect(looseAnswer.json().fields).toEqual({ dueOn: "not_allowed" });
+
+    const trashed = await insertTask(browser, {
+      words: "In Trash",
+      state: "trashed",
+      state_before_trash: "ready",
+      trashed_at: clock,
+    });
+    const trashedAnswer = await editHere(browser, trashed, { bringBackOn: "2026-12-20" });
+    expect(trashedAnswer.statusCode).toBe(422);
+    expect(trashedAnswer.json().fields).toEqual({ bringBackOn: "not_allowed" });
+  });
+
+  test("a date can be set, changed and removed", async () => {
+    const browser = await newAccount("edit-change@example.com");
+    const id = await readyTask(browser);
+    await editHere(browser, id, { dueOn: "2027-01-20", bringBackOn: "2026-12-20" });
+    await editHere(browser, id, { dueOn: "2027-02-01" });
+    expect(await rowOf(id)).toMatchObject({ due_on: "2027-02-01", bring_back_on: "2026-12-20" });
+    await editHere(browser, id, { dueOn: null, bringBackOn: null });
+    expect(await rowOf(id)).toMatchObject({ due_on: null, bring_back_on: null });
+  });
+
+  test("each refusal names the field, and nothing is saved", async () => {
+    const browser = await newAccount("edit-refusals@example.com");
+    const id = await readyTask(browser);
+
+    const notADay = await editHere(browser, id, { dueOn: "2027-02-29" });
+    expect(notADay.json().fields).toEqual({ dueOn: "not_a_day" });
+
+    const notFuture = await editHere(browser, id, { bringBackOn: "2026-12-14" });
+    expect(notFuture.json().fields).toEqual({ bringBackOn: "not_future" });
+
+    const afterDue = await editHere(browser, id, {
+      dueOn: "2026-12-20",
+      bringBackOn: "2026-12-24",
+    });
+    expect(afterDue.json().fields).toEqual({ bringBackOn: "after_due" });
+
+    expect(await rowOf(id)).toMatchObject({ due_on: null, bring_back_on: null });
+  });
+
+  test("a due date moved earlier takes the bring back day away and says so", async () => {
+    const browser = await newAccount("edit-earlier@example.com");
+    const id = await readyTask(browser);
+    await editHere(browser, id, { dueOn: "2027-01-20", bringBackOn: "2027-01-10" });
+
+    const answer = await editHere(browser, id, { dueOn: "2027-01-05" });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({
+      dueOn: "2027-01-05",
+      bringBackOn: null,
+      droppedBringBackOn: "2027-01-10",
+    });
+    expect(await rowOf(id)).toMatchObject({ due_on: "2027-01-05", bring_back_on: null });
+  });
+
+  test("a due date changed on one device and words on another both survive", async () => {
+    const browser = await newAccount("edit-devices@example.com");
+    const id = await readyTask(browser);
+    await editHere(browser, id, { dueOn: "2027-01-20" });
+    await editHere(browser, id, { words: "Renamed elsewhere" });
+    expect(await rowOf(id)).toMatchObject({
+      words: "Renamed elsewhere",
+      due_on: "2027-01-20",
+    });
+  });
+
+  test("saving a task that became a loose end changes nothing", async () => {
+    const browser = await newAccount("edit-came-back@example.com");
+    const id = await insertTask(browser, {
+      words: "Waiting to return",
+      state: "later",
+      bring_back_on: "2026-12-15",
+    });
+
+    clock = new Date("2026-12-15T09:00:00Z");
+    await lists(browser);
+    expect((await rowOf(id)).state).toBe("unsorted");
+
+    const answer = await editHere(browser, id, {
+      words: "Typed while open",
+      openedAs: "later",
+    });
+    expect(answer.statusCode).toBe(409);
+    expect(answer.json()).toEqual({ code: "came_back" });
+    expect((await rowOf(id)).words).toBe("Waiting to return");
+  });
+
+  test("a Ready task whose day has come no longer shows its date", async () => {
+    const browser = await newAccount("edit-spent@example.com");
+    const id = await readyTask(browser);
+    await editHere(browser, id, { bringBackOn: "2026-12-14" });
+
+    const answer = await server.inject({
+      method: "GET",
+      url: `/api/tasks/${id}`,
+      headers: headersOf(browser),
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({ bringBackOn: null });
+
+    // A Later one always says its day, so it can still be changed.
+    const project = await insertProject(browser, { name: "Garden jobs", state: "later" });
+    const later = await insertTask(browser, {
+      words: "Waiting on its project",
+      state: "later",
+      project_id: project,
+      bring_back_on: "2026-12-14",
+    });
+    const laterAnswer = await server.inject({
+      method: "GET",
+      url: `/api/tasks/${later}`,
+      headers: headersOf(browser),
+    });
+    expect(laterAnswer.json()).toMatchObject({ bringBackOn: "2026-12-14" });
   });
 });
