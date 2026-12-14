@@ -1,8 +1,11 @@
 import { taskChanges } from "../../data/changes.ts";
 import type { ListItem } from "../../data/tasks.ts";
+import { useToday } from "../../data/today.ts";
+import { dueText } from "../../ui/date-words.tsx";
 import { dayWords, type ListAction, ListScreen } from "./list-screen.tsx";
 
 export function WithOthers({ accountId }: { accountId: string }) {
+  const today = useToday();
   function actionsFor(task: ListItem): ListAction[] {
     return [
       {
@@ -31,7 +34,11 @@ export function WithOthers({ accountId }: { accountId: string }) {
       title="With others"
       empty="Nothing is with anyone."
       emptyLink={{ to: "/unsorted", label: "Go to Unsorted" }}
-      metaFor={(task) => `${task.withWhom ?? ""} · waiting since ${dayWords(task.handedOverOn)}`}
+      metaFor={(task) => {
+        const waiting = `${task.withWhom ?? ""} · waiting since ${dayWords(task.handedOverOn)}`;
+        const due = dueText(task.dueOn, today, { allowOverdue: true });
+        return due ? `${waiting} · ${due}` : waiting;
+      }}
       actionsFor={actionsFor}
     />
   );

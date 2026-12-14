@@ -76,7 +76,9 @@ export function AppLayout({
           </Link>
           <Link
             to={
-              ["/with-others", "/later", "/done", "/trash", "/settings"].includes(at.pathname)
+              ["/with-others", "/later", "/coming-back", "/done", "/trash", "/settings"].includes(
+                at.pathname,
+              )
                 ? `/more?from=${encodeURIComponent(at.pathname)}`
                 : "/more"
             }

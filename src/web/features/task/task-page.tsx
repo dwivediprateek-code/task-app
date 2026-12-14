@@ -14,6 +14,7 @@ import {
 } from "../../data/date-draft.ts";
 import type { TaskDetail, TaskState } from "../../data/tasks.ts";
 import { useToday } from "../../data/today.ts";
+import { useComingBack } from "../../data/use-coming-back.ts";
 import { usePlaces } from "../../data/use-places.ts";
 import { useProject } from "../../data/use-project.ts";
 import { useProjects } from "../../data/use-projects.ts";
@@ -139,6 +140,18 @@ function OtherSiblings({ accountId, task }: { accountId: string; task: TaskDetai
   );
 }
 
+function ComingBackSiblings({ accountId, task }: { accountId: string; task: TaskDetail }) {
+  const coming = useComingBack(accountId);
+  return (
+    <SiblingLinks
+      title="Coming back"
+      items={coming.data ?? []}
+      currentId={task.id}
+      from="/coming-back"
+    />
+  );
+}
+
 function ProjectSiblings({
   accountId,
   task,
@@ -170,6 +183,12 @@ function Siblings({
   task: TaskDetail;
   from?: string | undefined;
 }) {
+  // AC-005.5: a task opened from Coming back closes to it, and lists its own side there.
+  if (from === "/coming-back") return <ComingBackSiblings accountId={accountId} task={task} />;
+  // A Ready task waiting for a day isn't in Ready, so its side list is Coming back instead.
+  if (task.state === "ready" && task.bringBackOn !== null) {
+    return <ComingBackSiblings accountId={accountId} task={task} />;
+  }
   const prefix = "/projects/";
   if (from?.startsWith(prefix)) {
     return (
@@ -228,7 +247,11 @@ function TaskForm({
       : "It stays out of Ready until that day.";
 
   function close() {
-    void navigate(from ?? listPath[task.state], { state: { focusTask: task.id } });
+    // A Ready task waiting for a day is not in Ready, so it goes back to where it is shown.
+    const back =
+      from ??
+      (task.state === "ready" && task.bringBackOn !== null ? "/coming-back" : listPath[task.state]);
+    void navigate(back, { state: { focusTask: task.id } });
   }
 
   function focusDate(fields: DateErrors) {

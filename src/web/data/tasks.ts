@@ -243,8 +243,19 @@ export type RestoreResult = z.infer<typeof restoreResult>;
 
 export type ListState = "with_others" | "later" | "done" | "trashed";
 
+/** AC-005.5: everything waiting for a day, with where each will return. */
+export const comingBackItem = listItem.extend({ state: z.enum(["ready", "later"]) });
+export type ComingBackItem = z.infer<typeof comingBackItem>;
+
 export function listState(state: ListState, signal?: AbortSignal) {
   return request(`/api/tasks?state=${state}`, z.array(listItem), {
+    account: accountHeader(),
+    ...(signal ? { signal } : {}),
+  });
+}
+
+export function listComingBack(signal?: AbortSignal) {
+  return request("/api/tasks?state=coming_back", z.array(comingBackItem), {
     account: accountHeader(),
     ...(signal ? { signal } : {}),
   });

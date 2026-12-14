@@ -1,10 +1,14 @@
+import { bringBackWords } from "../../../shared/dates.ts";
 import { deleteQuestion, hiddenInLater, leftProject } from "../../../shared/projects.ts";
 import { taskChanges } from "../../data/changes.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import type { ListItem } from "../../data/tasks.ts";
+import { useToday } from "../../data/today.ts";
+import { dueText } from "../../ui/date-words.tsx";
 import { type ListAction, ListScreen } from "./list-screen.tsx";
 
 export function Later({ accountId }: { accountId: string }) {
+  const today = useToday();
   function actionsFor(task: ListItem): ListAction[] {
     if (task.kind === "project") {
       return [
@@ -80,9 +84,16 @@ export function Later({ accountId }: { accountId: string }) {
       title="Later"
       empty="Nothing is kept for later."
       emptyLink={{ to: "/unsorted", label: "Go to Unsorted" }}
-      metaFor={(task, placeName) =>
-        task.kind === "project" ? "Project" : (placeName ?? "No place yet")
-      }
+      metaFor={(task, placeName) => {
+        if (task.kind === "project") return "Project";
+        // AC-005.8: a Later task says the day it comes back, and keeps its due words.
+        const parts: string[] = [];
+        if (task.bringBackOn) parts.push(bringBackWords(task.bringBackOn, today));
+        const due = dueText(task.dueOn, today, { allowOverdue: true });
+        if (due) parts.push(due);
+        parts.push(placeName ?? "No place yet");
+        return parts.join(" · ");
+      }}
       actionsFor={actionsFor}
     />
   );

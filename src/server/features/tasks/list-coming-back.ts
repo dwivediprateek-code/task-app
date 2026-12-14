@@ -4,15 +4,27 @@ import type { ProductTables, TaskRow } from "../../db/tables.ts";
 import { projectsById } from "../projects/index.ts";
 import { laterProjectIds } from "./project-tasks.ts";
 
-/** AC-005.5: one task waiting for a day, as "Coming back" shows it. */
+/**
+ * AC-005.5: one task waiting for a day, as "Coming back" shows it. The shape is a list row's, so
+ * the screen is built on the same list component as the others.
+ */
 export type ComingBackTask = {
+  kind: "task";
   id: string;
+  lastChangeId: string | null;
   words: string;
   state: "ready" | "later";
-  dueOn: string | null;
-  bringBackOn: string;
+  placeId: string | null;
+  withWhom: string | null;
+  handedOverOn: string | null;
+  doneAt: string | null;
+  trashedAt: string | null;
+  daysLeft: number | null;
   projectId: string | null;
   projectName: string | null;
+  trashedWithProject: boolean;
+  dueOn: string | null;
+  bringBackOn: string;
 };
 
 /** Soonest day first, then the due date (none last), then the caught moment, then ID. */
@@ -60,13 +72,22 @@ export async function listComingBack(
       rows.flatMap((row) => (row.project_id ? [row.project_id] : [])),
     );
     return rows.map((row) => ({
+      kind: "task" as const,
       id: row.id,
+      lastChangeId: row.last_change_id,
       words: row.words,
       state: row.state as "ready" | "later",
-      dueOn: row.due_on,
-      bringBackOn: row.bring_back_on as string,
+      placeId: row.place_id,
+      withWhom: row.with_whom,
+      handedOverOn: row.handed_over_on,
+      doneAt: row.done_at?.toISOString() ?? null,
+      trashedAt: null,
+      daysLeft: null,
       projectId: row.project_id,
       projectName: row.project_id ? (projects.get(row.project_id)?.name ?? null) : null,
+      trashedWithProject: false,
+      dueOn: row.due_on,
+      bringBackOn: row.bring_back_on as string,
     }));
   });
 }

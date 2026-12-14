@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
-import type { ListItem, ListState } from "../../data/tasks.ts";
+import type { ComingBackItem, ListItem, ListState } from "../../data/tasks.ts";
+import { useComingBack } from "../../data/use-coming-back.ts";
 import { usePlaces } from "../../data/use-places.ts";
 import { useTaskList } from "../../data/use-task-list.ts";
 import { Button } from "../../ui/button.tsx";
@@ -50,7 +51,12 @@ function daysWords(days: number | null): string {
   return days === 1 ? "1 day left" : `${days} days left`;
 }
 
-/** AC-003.4 to AC-003.7: the four lists share their states, rows and place question. */
+/** A row that also says where a task will return, for Coming back (AC-005.5). */
+export function isComingBackRow(task: ListItem): task is ComingBackItem & { bringBackOn: string } {
+  return "state" in task;
+}
+
+/** AC-003.4 to AC-003.7 and AC-005.5: the lists share their states, rows and place question. */
 export function ListScreen({
   accountId,
   state,
@@ -59,16 +65,25 @@ export function ListScreen({
   emptyLink,
   metaFor,
   actionsFor,
+  /** Kept when a task page opens, so Close can come back here. */
+  linkState,
 }: {
   accountId: string;
-  state: ListState;
+  state: ListState | "coming_back";
   title: string;
   empty: string;
   emptyLink: { to: string; label: string };
   metaFor: (task: ListItem, placeName: string | null) => string;
   actionsFor: (task: ListItem) => ListAction[];
+  linkState?: unknown;
 }) {
-  const list = useTaskList(accountId, state);
+  const list = useTaskList(
+    accountId,
+    state === "coming_back" ? "later" : state,
+    state !== "coming_back",
+  );
+  const comingBack = useComingBack(accountId, state === "coming_back");
+  const listData = state === "coming_back" ? comingBack : list;
   const places = usePlaces(accountId);
   const at = useLocation();
   const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
@@ -84,7 +99,7 @@ export function ListScreen({
     places.data?.find((place) => place.id === id)?.name ?? null;
 
   // AC-003.8: closing a task returns focus to its row, once for that visit.
-  useFocusOnce(at.key, !!focusTask && !!list.data, () => {
+  useFocusOnce(at.key, !!focusTask && !!listData.data, () => {
     if (!focusTask) return;
     document.querySelector<HTMLElement>(`[data-list-task="${focusTask}"] .list-words`)?.focus();
   });
@@ -125,7 +140,7 @@ export function ListScreen({
             : "It's gone. Trash keeps things for 30 days.",
       }));
       setRetrying(null);
-      void list.refetch();
+      void listData.refetch();
       return;
     }
     if (answer.code === "changed" || answer.code === "wrong_state") {
@@ -139,7 +154,7 @@ export function ListScreen({
             : "That task changed elsewhere.",
       }));
       setRetrying(null);
-      void list.refetch();
+      void listData.refetch();
       return;
     }
     if (picked !== undefined) {
@@ -167,22 +182,22 @@ export function ListScreen({
           {notice}
         </p>
       ) : null}
-      {list.isPending && !list.data ? <p role="status">Loading this list…</p> : null}
-      {list.isError && list.data ? (
+      {listData.isPending && !listData.data ? <p role="status">Loading this list…</p> : null}
+      {listData.isError && listData.data ? (
         <p className="list-stale" role="status">
           This list may be out of date.
         </p>
       ) : null}
-      {list.isError && !list.data ? (
+      {listData.isError && !listData.data ? (
         <div className="list-problem" role="alert">
           <p>Couldn't load this list.</p>
-          <Button type="button" onClick={() => void list.refetch()}>
+          <Button type="button" onClick={() => void listData.refetch()}>
             Try again
           </Button>
         </div>
       ) : null}
 
-      {list.data && list.data.length === 0 ? (
+      {listData.data && listData.data.length === 0 ? (
         <div className="list-empty">
           <p>{empty}</p>
           <Link className="list-empty-link" to={emptyLink.to}>
@@ -192,7 +207,7 @@ export function ListScreen({
       ) : null}
 
       <ul className="list-items">
-        {(list.data ?? []).map((task) => {
+        {(listData.data ?? []).map((task) => {
           const actions = actionsFor(task);
           const name = placeName(task.placeId);
           return (
@@ -201,6 +216,7 @@ export function ListScreen({
                 <Link
                   className="list-words"
                   to={task.kind === "project" ? `/projects/${task.id}` : `/tasks/${task.id}`}
+                  state={linkState}
                 >
                   {task.words}
                 </Link>
@@ -222,7 +238,11 @@ export function ListScreen({
                   </Button>
                 ))}
                 {task.kind === "task" ? (
-                  <Link className="button button-quiet list-edit" to={`/tasks/${task.id}`}>
+                  <Link
+                    className="button button-quiet list-edit"
+                    to={`/tasks/${task.id}`}
+                    state={linkState}
+                  >
                     Edit
                   </Link>
                 ) : null}

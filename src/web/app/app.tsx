@@ -14,6 +14,7 @@ import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
 import { SignUp } from "../features/accounts/sign-up.tsx";
+import { ComingBack } from "../features/lists/coming-back.tsx";
 import { Done } from "../features/lists/done.tsx";
 import { Later } from "../features/lists/later.tsx";
 import { Trash } from "../features/lists/trash.tsx";
@@ -265,6 +266,18 @@ export function App() {
           signedIn ? (
             <AppLayout account={state.account}>
               <Later accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/coming-back"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <ComingBack accountId={state.account.id} />
             </AppLayout>
           ) : (
             signIn

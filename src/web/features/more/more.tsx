@@ -6,6 +6,7 @@ import "./more.css";
 const lists = [
   { label: "With others", to: "/with-others", key: "withOthers" },
   { label: "Later", to: "/later", key: "later" },
+  { label: "Coming back", to: "/coming-back", key: "comingBack" },
   { label: "Done", to: "/done", key: "done" },
   { label: "Trash", to: "/trash", key: "trashed" },
 ] as const;
