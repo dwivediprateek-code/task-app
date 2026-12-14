@@ -7,6 +7,7 @@ import { checkWithWhom, withWhomName } from "../../../shared/with-whom.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables } from "../../db/tables.ts";
 import { hasPlace } from "../places/index.ts";
+import { recordFirstWeek } from "../resets/index.ts";
 import {
   type CardProject,
   cardProjectNameProblem,
@@ -140,6 +141,9 @@ export async function sortTask(
     const oldNote = repeated ? (task.note_before_sort ?? task.note) : task.note;
     const kept = keepOriginal({ original, words, note: oldNote });
     if (!kept.ok) return { ok: false, code: "invalid", fields: { note: "too_long" } };
+    // AC-006.10: all four card buttons count as sorting, so this is the week the first one was
+    // sorted in, saved in the same transaction as the card.
+    await recordFirstWeek(product, accountId, today);
 
     const savedWords = oneLine(words);
     if (name !== null) {

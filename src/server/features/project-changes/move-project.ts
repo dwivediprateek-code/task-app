@@ -107,6 +107,8 @@ export async function moveProject(
         ...(finishing ? { finished_at: now } : {}),
         ...(reopening ? { finished_at: null } : {}),
         ...(trashing ? { state_before_trash: from, trashed_at: now } : {}),
+        // AC-006.7: putting a project in Later counts as looking at it today.
+        ...(toLater ? { last_looked_at: now } : {}),
         last_change_id: changeId,
         updated_at: now,
       })

@@ -9,6 +9,7 @@ import type { Database } from "../../db/open-database.ts";
 import type { ProductTables, TaskState } from "../../db/tables.ts";
 import { hasPlace } from "../places/index.ts";
 import { findProject, type ProjectNameAndState } from "../projects/index.ts";
+import { recordFirstWeek } from "../resets/index.ts";
 import {
   type CardProject,
   cardProjectNameProblem,
@@ -239,6 +240,8 @@ export async function moveTask(
     }
 
     if (to === "trashed") {
+      // AC-006.10: deleting from the card counts as sorting too.
+      if (fromCard) await recordFirstWeek(product, accountId, today);
       await product
         .updateTable("tasks")
         .set({
@@ -265,6 +268,8 @@ export async function moveTask(
       ? keepOriginal({ original: task.words, words: savedWords, note: task.note })
       : { ok: true as const, note: task.note };
     if (!note.ok) return { ok: false, code: "invalid", fields: { note: "too_long" } };
+    // AC-006.10: every card button sorts, so a move from Unsorted starts the first week.
+    if (fromCard) await recordFirstWeek(product, accountId, today);
 
     // AC-005.8: Ready now, and with someone, are not "coming back", so an ahead day is dropped.
     // Later keeps a day only while it is ahead; an old one would return it at once.
@@ -306,6 +311,8 @@ export async function moveTask(
         ...(keepsDates
           ? { due_on: dueOn ?? null, bring_back_on: bringBackOn ?? null }
           : { bring_back_on: keptBringBackOn }),
+        // AC-006.7: putting something in Later counts as looking at it today.
+        ...(to === "later" ? { last_looked_at: now } : {}),
         words_before_sort: fromCard ? task.words : null,
         note_before_sort: fromCard ? task.note : null,
         ...recordChange(changeId, now),
