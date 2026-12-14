@@ -15,6 +15,8 @@ export type ReadyTask = {
   projectName: string | null;
   /** AC-005.1: a due date, which also decides the order. */
   dueOn: string | null;
+  /** AC-005.3: the day it waits for, or null when that day has come. */
+  bringBackOn: string | null;
 };
 
 /**
@@ -52,6 +54,10 @@ export async function listReady(
                   projectId: row.project_id,
                   projectName: row.project_id ? (projects.get(row.project_id)?.name ?? null) : null,
                   dueOn: row.due_on,
+                  bringBackOn:
+                    row.bring_back_on !== null && row.bring_back_on > today
+                      ? row.bring_back_on
+                      : null,
                 },
               ]
             : [],
@@ -71,6 +77,7 @@ export async function readyTaskFor(
     ready_since: Date | null;
     project_id: string | null;
     due_on: string | null;
+    bring_back_on: string | null;
   },
 ): Promise<ReadyTask> {
   const project = task.project_id
@@ -84,5 +91,6 @@ export async function readyTaskFor(
     projectId: task.project_id,
     projectName: project?.name ?? null,
     dueOn: task.due_on,
+    bringBackOn: task.bring_back_on,
   };
 }

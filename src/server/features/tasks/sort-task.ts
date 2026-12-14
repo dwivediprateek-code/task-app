@@ -23,6 +23,7 @@ export type SortedReady = {
   projectId: string | null;
   projectName: string | null;
   dueOn: string | null;
+  bringBackOn: string | null;
 };
 
 export type SortedWithOthers = {
@@ -36,6 +37,7 @@ export type SortedWithOthers = {
   projectId: string | null;
   projectName: string | null;
   dueOn: string | null;
+  bringBackOn: string | null;
 };
 
 export type SortFields = {
@@ -179,6 +181,7 @@ export async function sortTask(
           projectId,
           projectName,
           dueOn: dueOn ?? null,
+          bringBackOn: null,
         },
       };
     }
@@ -218,6 +221,7 @@ export async function sortTask(
         projectId,
         projectName,
         dueOn: dueOn ?? null,
+        bringBackOn: bringBackOn ?? null,
       },
     };
   });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { queryClient } from "./query-client.ts";
+import { setToday } from "./today.ts";
 
 const errorAnswer = z.object({
   code: z.string(),
@@ -62,6 +63,10 @@ export async function request<T>(
   } catch {
     return { ok: false, status: 0, code: "unreachable" };
   }
+
+  // AC-005.11: every answer says the account's day, so a phone set elsewhere still agrees.
+  const today = response.headers.get("taskapp-today");
+  if (today) setToday(today);
 
   if (!response.ok) {
     let code = "error";

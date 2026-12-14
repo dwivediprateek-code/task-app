@@ -153,6 +153,7 @@ describe("AC-003.1 someone else has it", () => {
       projectId: null,
       projectName: null,
       dueOn: null,
+      bringBackOn: null,
     });
 
     const task = await taskInDatabase(id);

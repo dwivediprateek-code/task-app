@@ -401,6 +401,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
                         placeId: task.placeId ?? "",
                         readySince: task.readySince ?? new Date().toISOString(),
                         dueOn: task.dueOn,
+                        bringBackOn: task.bringBackOn,
                         projectId: id,
                         projectName: project.data?.name ?? null,
                       });

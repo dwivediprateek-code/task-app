@@ -120,6 +120,7 @@ describe("AC-002.1 the quickest path", () => {
       projectId: null,
       projectName: null,
       dueOn: null,
+      bringBackOn: null,
     });
 
     const task = await taskInDatabase(id);
@@ -451,6 +452,7 @@ describe("AC-002.7 and AC-002.12 places and Ready", () => {
         projectId: null,
         projectName: null,
         dueOn: null,
+        bringBackOn: null,
       },
       {
         id: later,
@@ -460,6 +462,7 @@ describe("AC-002.7 and AC-002.12 places and Ready", () => {
         projectId: null,
         projectName: null,
         dueOn: null,
+        bringBackOn: null,
       },
     ]);
   });
@@ -586,6 +589,7 @@ describe("AC-002.9 ticking and undoing", () => {
       projectId: null,
       projectName: null,
       dueOn: null,
+      bringBackOn: null,
       hiddenIn: null,
       leftProject: null,
     });

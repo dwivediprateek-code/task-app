@@ -1,13 +1,15 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { messages } from "../../shared/messages.ts";
 import { taskChanges } from "../data/changes.ts";
 import { projectChanges } from "../data/project-changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
+import { refreshAfterChange } from "../data/refresh.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
 import { stepDrafts } from "../data/step-drafts.ts";
 import { ticking } from "../data/ticking.ts";
+import { forgetToday, useToday } from "../data/today.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { SignIn } from "../features/accounts/sign-in.tsx";
@@ -45,6 +47,24 @@ export function App() {
   const { state, tryAgain } = useSession();
   const becomeAccount = useSignedIn();
   const queue = useUnsavedThoughts(unsaved);
+  const today = useToday();
+  const shownDay = useRef<string | null>(null);
+
+  // AC-005.11: a list left open over midnight moves to the new day within a minute, all at once.
+  // The first answer only sets the day; a later change is what refreshes the lists.
+  useEffect(() => {
+    if (state.kind !== "signed-in") {
+      shownDay.current = null;
+      return;
+    }
+    if (shownDay.current === null) {
+      shownDay.current = today;
+      return;
+    }
+    if (shownDay.current === today) return;
+    shownDay.current = today;
+    void refreshAfterChange(queryClient, state.account.id);
+  }, [today, state]);
 
   // AC-001.12: hide the first account at once, and save nothing while the browser is on another.
   useEffect(() => {
@@ -73,6 +93,7 @@ export function App() {
     projectChanges.forget();
     stepDrafts.forget();
     forgetPageAccount();
+    forgetToday();
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
     forgetAccountLists();
@@ -109,6 +130,8 @@ export function App() {
           taskChanges.forget();
           projectChanges.forget();
           stepDrafts.forget();
+          // The next account brings its own day with its first answer.
+          forgetToday();
           forgetAccountLists();
           becomeAccount(state.account);
           void queryClient.invalidateQueries({ queryKey: ["session"] });

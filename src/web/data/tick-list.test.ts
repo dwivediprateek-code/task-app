@@ -12,6 +12,7 @@ function taskOf(words: string): ReadyItem {
     projectId: null,
     projectName: null,
     dueOn: null,
+    bringBackOn: null,
   };
 }
 

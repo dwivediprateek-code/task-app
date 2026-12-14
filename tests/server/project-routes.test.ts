@@ -525,6 +525,7 @@ describe("AC-004.2 adding a step", () => {
         projectId: id,
         projectName: "Move house",
         dueOn: null,
+        bringBackOn: null,
       },
     ]);
   });

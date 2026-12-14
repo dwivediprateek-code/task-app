@@ -46,6 +46,8 @@ export const readyItem = z.object({
   projectName: z.string().nullable(),
   /** AC-005.1: a due date, which also decides the order. */
   dueOn: z.string().nullable(),
+  /** AC-005.3: the day it waits for, or null when that day has come. */
+  bringBackOn: z.string().nullable(),
 });
 export type ReadyItem = z.infer<typeof readyItem>;
 
@@ -90,6 +92,7 @@ export const withOthersCard = z.object({
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
   dueOn: z.string().nullable(),
+  bringBackOn: z.string().nullable(),
 });
 export type WithOthersCard = z.infer<typeof withOthersCard>;
 

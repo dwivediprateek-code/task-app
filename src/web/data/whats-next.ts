@@ -30,7 +30,7 @@ function stuckOnes(projects: readonly ProjectSummary[]): Map<string, ProjectSumm
         state: "active",
         ready: project.ready,
         withOthers: project.withOthers,
-        comingBack: 0,
+        comingBack: project.comingBack,
       })
     ) {
       stuck.set(project.id, project);

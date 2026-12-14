@@ -54,6 +54,7 @@ export const movedProject = projectView.extend({
   /** AC-005.10: how many tasks went to Unsorted, which the screen says. */
   returned: z.number(),
 });
+export type MovedProject = z.infer<typeof movedProject>;
 
 export const restoreProjectResult = z.object({
   project: projectView,

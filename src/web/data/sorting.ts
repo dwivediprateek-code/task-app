@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { uuidv7 } from "uuidv7";
+import { isComingBack } from "../../shared/dates.ts";
 import { compareReady } from "../../shared/ready.ts";
 import { queryClient } from "./query-client.ts";
 import { refreshAfterChange } from "./refresh.ts";
@@ -12,6 +13,7 @@ import {
   type UndoSortOutcome,
 } from "./sort-session.ts";
 import { moveTask, type ReadyItem, sortTask, type ThoughtItem, undoSortTask } from "./tasks.ts";
+import { todayNow } from "./today.ts";
 
 function unsortedKey(accountId: string) {
   return ["tasks", "unsorted", accountId] as const;
@@ -91,8 +93,14 @@ const session = createSortSession({
           void queryClient.invalidateQueries({ queryKey: ["tasks", "counts", accountId] });
         } else {
           const readyTask = outcome.task as ReadyItem;
+          // AC-005.3: a task filed with a day ahead is out of sight, so the cache must not show it.
+          const waiting = isComingBack(
+            { state: "ready", bringBackOn: readyTask.bringBackOn },
+            todayNow(),
+          );
           queryClient.setQueryData<ReadyItem[]>(ready, (list) => {
             if (!list) return list;
+            if (waiting) return list.filter((task) => task.id !== readyTask.id);
             if (list.some((task) => task.id === readyTask.id)) return list;
             return [...list, readyTask].sort(compareReady);
           });

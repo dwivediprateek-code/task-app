@@ -50,6 +50,7 @@ function sessionOf({ sort, move, undoSort }: { sort?: Sort; move?: Move; undoSor
       projectId: null,
       projectName: null,
       dueOn: null,
+      bringBackOn: null,
     },
   });
   const sortMock = vi.fn<Sort>(async (input) => saved(input));
@@ -148,6 +149,7 @@ describe("AC-002.1 the card and the quickest path", () => {
         projectId: null,
         projectName: null,
         dueOn: null,
+        bringBackOn: null,
       },
     });
     await session.file();
@@ -168,6 +170,7 @@ describe("AC-002.1 the card and the quickest path", () => {
           projectId: null,
           projectName: null,
           dueOn: null,
+          bringBackOn: null,
         },
       }));
     const { session } = sessionOf({ sort });
@@ -228,6 +231,7 @@ describe("AC-002.2 and AC-002.3 what is missing or too long", () => {
           projectId: null,
           projectName: null,
           dueOn: null,
+          bringBackOn: null,
         },
       }));
     const { session } = sessionOf({ sort });
@@ -409,6 +413,7 @@ describe("AC-002.5 and AC-002.6 undo", () => {
         projectId: null,
         projectName: null,
         dueOn: null,
+        bringBackOn: null,
       },
     });
     await filed;
@@ -646,6 +651,7 @@ describe("AC-004.4 choosing a project while sorting", () => {
         projectId: input.project?.id ?? null,
         projectName: input.project?.name ?? null,
         dueOn: null,
+        bringBackOn: null,
       },
     };
   }
