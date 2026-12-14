@@ -165,6 +165,39 @@ test("AC-001.4 the accounts role can't read thoughts", async () => {
   );
 });
 
+test("AC-005.12 another account's dates are not found, and changing them changes nothing", async () => {
+  const theirs = await readyTask(accountB);
+  await database.withAccount(accountB, (product) =>
+    product
+      .updateTable("tasks")
+      .set({ due_on: "2027-01-20", bring_back_on: "2027-01-10" })
+      .where("id", "=", theirs)
+      .execute(),
+  );
+
+  const seen = await database.withAccount(accountA, (product) =>
+    product.selectFrom("tasks").selectAll().where("id", "=", theirs).execute(),
+  );
+  expect(seen).toEqual([]);
+
+  const changed = await database.withAccount(accountA, (product) =>
+    product
+      .updateTable("tasks")
+      .set({ due_on: "2027-02-01", bring_back_on: null })
+      .where("id", "=", theirs)
+      .executeTakeFirst(),
+  );
+  expect(Number(changed.numUpdatedRows)).toBe(0);
+
+  const row = await real
+    .as("owner")
+    .selectFrom("tasks")
+    .select(["due_on", "bring_back_on"])
+    .where("id", "=", theirs)
+    .executeTakeFirstOrThrow();
+  expect(row).toEqual({ due_on: "2027-01-20", bring_back_on: "2027-01-10" });
+});
+
 describe("AC-002.12 the database keeps filed and ticked tasks apart too", () => {
   test("filing at another account's place changes nothing", async () => {
     await expect(
