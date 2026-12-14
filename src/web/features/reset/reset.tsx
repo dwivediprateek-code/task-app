@@ -1,8 +1,9 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type StepResult, stepTitles } from "../../../shared/reset-steps.ts";
 import { weekdayDay } from "../../../shared/reset-weeks.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
+import { noteResetSeen, resetSeenHere } from "../../data/reset-session.ts";
 import type { ResetView } from "../../data/resets.ts";
 import { sorting } from "../../data/sorting.ts";
 import { useToday } from "../../data/today.ts";
@@ -115,21 +116,18 @@ export function Reset({
   const view = useResetView(accountId);
   const fine = useMedia("(hover: hover) and (pointer: fine)");
   const navigate = useNavigate();
-  const previous = useRef<string | null>(null);
   const [ending, setEnding] = useState<Ending | null>(null);
   const [filed, setFiled] = useState<{ id: string; words: string } | null>(null);
 
   useEffect(() => {
     const current = view.data?.reset?.id ?? null;
-    if (previous.current !== null && current === null) {
-      const ended = view.data?.ended;
-      if (ended && ended.id === previous.current) setEnding(ended);
-    }
+    const ended = view.data?.ended ?? null;
     if (current !== null) {
-      if (previous.current !== current) setFiled(null);
-      previous.current = current;
+      noteResetSeen(current);
       setEnding(null);
+      return;
     }
+    if (ended && ended.id === resetSeenHere()) setEnding(ended);
   }, [view.data]);
 
   // AC-006.12: the last card of step 1 leaves a line about what happened, with Open, until the
@@ -169,7 +167,12 @@ export function Reset({
 
   function start() {
     void resetChanges.start().then((answer) => {
-      if (answer.ok && !fine) void navigate("/reset/step");
+      if (!answer.ok) return;
+      // A reset with nothing to do ends at once; its week still gets its finish screen.
+      if (answer.data.reset === null && answer.data.ended) {
+        noteResetSeen(answer.data.ended.id);
+        setEnding(answer.data.ended);
+      } else if (!fine) void navigate("/reset/step");
     });
   }
 
@@ -238,6 +241,8 @@ export function Reset({
           {filing}
           {step}
         </div>
+      ) : ending ? (
+        step
       ) : (
         list
       )}

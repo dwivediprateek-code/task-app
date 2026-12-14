@@ -3,6 +3,7 @@ import { uuidv7 } from "uuidv7";
 import { queryClient } from "./query-client.ts";
 import { refreshResetSummary } from "./refresh.ts";
 import type { Answer } from "./request.ts";
+import { forgetSeenReset } from "./reset-session.ts";
 import {
   answerResetItem,
   type ClearAnswer,
@@ -137,6 +138,7 @@ export function createResetChanges({
     forget() {
       startId = null;
       running.clear();
+      forgetSeenReset();
     },
   };
 }
