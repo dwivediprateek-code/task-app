@@ -15,6 +15,7 @@ Outside Ready and the place buttons, yellow marks the current item, coral needs 
 | Screen | Contains | States | Phone | Desktop |
 |---|---|---|---|---|
 | Sign in, sign up | R-001 | Wrong details, paused, offline | One column | Same, centred |
+| Choose a new password | R-001, opened by a reset link | Link no longer works | One column | Same, centred |
 | Ready | R-006 | Empty, reset line, offline | Stacked bands, one open | Columns |
 | Unsorted | List of loose ends and "Start sorting" | Empty, waiting to send | List | List |
 | Sort | R-005 | Missing field, saving, failed, already sorted, all sorted | Card fills the screen, no menu, "File it" stays in reach at the bottom | Keeps the menu, card in two columns |

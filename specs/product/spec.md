@@ -47,8 +47,8 @@ The product never names or hints at the method that inspired it (D-024).
   - Email is unique, ignoring case and surrounding spaces. It isn't verified, and the app sends no email.
   - Password: 10 to 128 characters. Stored only as a salted slow hash.
   - A session lasts 30 days from last use. Changing the password ends all other sessions.
-  - After 10 failed tries for one email in 15 minutes, sign-in for that email pauses for 15 minutes, then the count starts again. People already signed in aren't affected. Someone on the private network could use this to block an email on purpose, which is accepted for now.
-  - Forgotten password: someone with access to the computer runs one command, which prints a link that works once, for 1 hour. The sign-in page says "Ask whoever runs this app for a reset link".
+  - After 10 failed tries for one email in 15 minutes, sign-in for that email pauses for 15 minutes, then the count starts again. People already signed in aren't affected. Wrong current passwords when changing the password have the same limit, counted separately for each account (D-087). Someone on the private network could use this to block an email on purpose, which is accepted for now.
+  - Forgotten password: someone with access to the computer runs one command, which prints a link that can set one new password, within 1 hour. Opening it doesn't use it up. Setting the new password signs them in, ends all earlier sessions and ends any pause. Only the newest link works, and a password change cancels it (D-087). The sign-in page says "Ask whoever runs this app for a reset link".
   - A new account gets the five default places (R-004) and an empty Unsorted.
 - **Edge cases:** signing up with a used email says so and offers sign-in. A wrong email and a wrong password give the same message.
 
@@ -67,7 +67,7 @@ The product never names or hints at the method that inspired it (D-024).
 - **Requirement:** from any main screen, a person can type a thought, press Enter, and see it counted in Unsorted.
 - **Why:** D-017, D-035
 - **Rules and limits:**
-  - The box is on every screen except sign-in and sign-up, and sorting and the weekly reset on a phone.
+  - The box is on every screen except sign-in, sign-up and choosing a new password, and sorting and the weekly reset on a phone.
   - 1 to 500 characters. Blank input does nothing. If the text has several lines, the first that isn't blank becomes the thought and the rest its note. Anything past 500 characters on that line also goes to the note. If the note would pass its limit in R-008, nothing is added and the text stays in the box (D-052).
   - The box clears and keeps focus, so several thoughts can be added in a row.
   - Offline: it's saved on the device, counted, and marked "Waiting to send". It's sent when the app is next open and connected. iPhones can't send it while the app is closed.
@@ -203,7 +203,8 @@ The product never names or hints at the method that inspired it (D-024).
 | Email, password hash, time zone, reset day | To sign in and work out days | Until the account is removed |
 | Tasks, projects, places, notes | The product | Until deleted, plus 30 days in Trash |
 | Reset starts, steps and finishes | Resuming, and the success measure | Until the account is removed |
-| Sign-in sessions and failed attempts | Security | 30 days |
+| Sign-in sessions | Security | 30 days from last use |
+| Failed attempts, without a readable email, and reset links | Security | Deleted within a day (D-087) |
 
 Nothing goes to another company: no analytics, ads, AI or outside fonts. Logs never contain task words, notes or passwords.
 

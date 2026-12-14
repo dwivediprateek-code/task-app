@@ -5,7 +5,7 @@ Every requirement reaches a test, and every test traces back to a requirement. `
 | Requirement | Feature | Acceptance criterion | Test | Status |
 |---|---|---|---|---|
 | R-001 Accounts: sign up, in and out, sessions | 001-catch-thoughts | AC-001.1 to AC-001.3, AC-001.11 | `tests/server/accounts.test.ts`, `tests/server/session-routes.test.ts`, `tests/browser/accounts.spec.ts`, `tests/browser/settings.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated |
-| R-001 Accounts: password change, pause, reset link | 007-account-safety | AC-007.1 to AC-007.4 | | Draft |
+| R-001 Accounts: password change, pause, reset link | 007-account-safety | AC-007.1 to AC-007.7 | | Draft |
 | R-002 Accounts are private | 001-catch-thoughts, 002-sort-into-ready, then every feature | AC-001.4, AC-001.12, AC-002.12 | `tests/server/account-separation.test.ts`, `tests/server/every-route.test.ts`, `tests/server/task-routes.test.ts`, `tests/server/sort-routes.test.ts`, `tests/server/other-list-routes.test.ts`, `tests/server/edit-task.test.ts`, `tests/browser/other-account.spec.ts`, `tests/browser/sorting-trouble.spec.ts`, `tests/server/project-routes.test.ts`, `tests/server/account-separation.test.ts`, `tests/server/database-rules.test.ts` | Validated for 001, 002, 003 and 004 |
 | R-003 Catch a thought, connected | 001-catch-thoughts | AC-001.5 to AC-001.7, AC-001.11 | `src/shared/split-thought.test.ts`, `src/web/data/unsaved-thoughts.test.ts`, `tests/browser/thoughts.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated |
 | R-003 Catch a thought, offline | 010-offline-and-home-screen | AC-010.1 to AC-010.3 | | Draft |
@@ -40,5 +40,5 @@ Every requirement reaches a test, and every test traces back to a requirement. `
 | N-006 Browsers | Every feature with a screen | Browser tests, and the owner's own phone | `playwright.config.ts` (four projects) | Validated for 001 to 006 on the test set-ups; a real phone is still the owner's to try |
 | N-007 Changes keep data | 008-everyday-running | AC-008.3, AC-008.4 | | Draft |
 | Success measure in Settings | 006-weekly-reset | AC-006.10 | `src/shared/reset-weeks.test.ts`, `tests/server/reset-routes.test.ts`, `tests/server/resets.test.ts`, `tests/browser/reset-ready-settings.spec.ts` | Validated |
-| Remove an account, by command ([permissions](product/permissions.md)) | 007-account-safety | AC-007.5 | | Draft |
+| Remove an account, by command ([permissions](product/permissions.md)) | 007-account-safety | AC-007.8 | | Draft |
 | Parked duties in D-029 | Deferred | | | Deferred, before anyone else's account |

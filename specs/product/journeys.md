@@ -44,4 +44,4 @@ O[Offline] --> C[Catch] --> W[Waiting to send] --> B[App open and connected] -->
 ```
 
 ## J-6 Forgotten password
-The person asks whoever runs the app, who runs a command and passes on a link that works once within 1 hour.
+The person asks whoever runs the app, who runs a command and passes on a link that can set one new password within 1 hour. Choosing a new password there signs them in.

@@ -35,6 +35,9 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | First week | `firstWeek`, `firstWeekStartsOn` | `first_week_starts_on` | |
 | Account | `Account` | `accounts` | user, member |
 | Session | `Session` | `sessions` | login, token |
+| Reset link | `PasswordLink` | `password_links` | reset (that's the weekly reset), token |
+| Failed try | `FailedTry` | `failed_tries` | attempt, lockout |
+| Pause | `paused` | never stored | lock, ban |
 | Unsent thought | `UnsavedThoughts` | never stored | queue, outbox |
 | Own address | `isOwnAddress` | | origin, allowlist |
 

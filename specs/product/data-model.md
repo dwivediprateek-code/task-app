@@ -7,6 +7,7 @@ ACCOUNT ||--o{ PROJECT : has
 ACCOUNT ||--o{ TASK : has
 ACCOUNT ||--o{ RESET : has
 ACCOUNT ||--o{ SESSION : has
+ACCOUNT ||--o| PASSWORD_LINK : has
 PROJECT |o--o{ TASK : groups
 PLACE |o--o{ TASK : "done at"
 RESET ||--o{ RESET_ITEM : asks
@@ -23,6 +24,8 @@ ACCOUNT ||--o| RESET_SETTINGS : has
 | Reset item | step (4 or 5), position, the task or project, answered at. Only "still waiting" and "keep" are saved here. Any other answer is the change to the task itself |
 | Reset settings | first day of the week the first loose end was sorted in, week the reset line was dismissed for |
 | Session | token hash, last used at, expires at |
+| Password link | hash of its secret, expires at. At most one for each account |
+| Failed try | what it was for (sign-in or changing the password), the email in scrambled form or the account, when. Sign-in tries belong to no account, because the email may not have one |
 
 ## Rules
 

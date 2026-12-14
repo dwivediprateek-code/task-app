@@ -814,3 +814,39 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "next" to the approach and its risks. There are no one-way doors.
 - **Date:** 2026-12-14
 - **Affects:** feature 006, plan and design
+
+## D-087 · Access · Cheap
+
+- **Question:** How should password change, the pause and the reset link behave where the frozen spec leaves it open?
+- **Answer:** Wrong current passwords in Settings get the same limit as sign-in, 10 in 15 minutes, on a separate count. The pause runs from the 10th failed try, tries during it don't extend it, and a right sign-in clears the count. A reset link signs the person in and ends a pause. Only the newest link works, only setting a password uses it up, and a password change cancels it. Failed tries are deleted within a day and hold no readable email. The new page is called "Choose a new password", and the code says `PasswordLink`, because "reset" already means the weekly reset.
+- **Decided by:** Owner accepted the recommendation (D-090). It changes the frozen R-001 and the privacy table, which kept failed tries for 30 days
+- **Why:** Without a limit in Settings, someone holding an unlocked phone could guess the password without end. A shared count would let a stranger on the network stop a signed-in person changing their password. If a link didn't end a pause, someone being blocked on purpose would still be locked out. Message apps open links to show a preview, so opening can't use one up. Nothing in the app shows old failed tries, so keeping them for 30 days has no use, and people sometimes type a password in the email box.
+- **Date:** 2026-12-15
+- **Affects:** feature 007, R-001, privacy, data model, AC-007.2 to AC-007.6
+
+## D-088 · Access · Costly
+
+- **Question:** What does removing an account do?
+- **Answer:** A command names the account and the copy of the app, and needs the email typed to confirm. Then everything goes at once, with no undo and no Trash. Copies of the database made by 008 keep it until they're replaced.
+- **Decided by:** Owner accepted the recommendation (D-090)
+- **Why:** It's already in the permissions table. "Removed" should mean gone, and typing the email stops a slip. A grace period would add a hidden state to every sign-in, for a command only the owner can run.
+- **Date:** 2026-12-15
+- **Affects:** feature 007, AC-007.8
+
+## D-089 · Access · Cheap
+
+- **Question:** How are the gaps from the independent review of feature 007 settled?
+- **Answer:** 21 findings from GLM-5.3-Flash, 1 marked as blocking and 3 as costly later. All are settled in the spec. The main ones: failed tries are counted by the matched email, not the typed one. A pause in Settings refuses the right password too. A sign-in with the old password that overlaps a reset link leaves no session, as with a password change. The length is checked before the current password. The link survives a reload, because phones reload a page after a visit to a password manager. Not done: a limit on sign-in tries across all emails, which would be new behaviour.
+- **Decided by:** Owner accepted the recommendation (D-090)
+- **Why:** Each had one reading that fitted R-001. A repeat after a lost answer counts as a new try, because 10 tries leave plenty of room and remembering answers would add more to get wrong. No second round, because the fixes mostly copy a rule from one place to its twin, and the code gets its own security review.
+- **Date:** 2026-12-15
+- **Affects:** R-001, R-003, AC-007.1 to AC-007.8
+
+## D-090 · Scope · Costly
+
+- **Question:** Is the spec for feature 007 approved?
+- **Answer:** Yes, with D-087 to D-089. That includes the changes to the frozen R-001 and the privacy table, and that removing an account can't be undone.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" to the summary, which listed the removal and the three changes to the frozen spec.
+- **Date:** 2026-12-15
+- **Affects:** feature 007, R-001, R-003, privacy, data model
