@@ -3,7 +3,7 @@
 | # | Risk | Chance | Harm | What we do | Look again |
 |---|---|---|---|---|---|
 | 1 | **The disk fails and every task is lost** | Low | Severe | Accepted by the owner (D-042). The copy made before each database change is on the same disk, so it doesn't help here | Before anyone else's data, or any time |
-| 2 | **Real use starts too late for the success measure** | Medium | High | Ordered so the weekly reset comes before extras. See the dates in the [roadmap](roadmap.md). After 005 on 14 December, 006 to 008 still fit before 16 January, at about eleven days each | After feature 007 |
+| 2 | **Real use starts too late for the success measure** | Medium | High | Ordered so the weekly reset comes before extras. See the dates in the [roadmap](roadmap.md). After 006 on 15 December, 007 and 008 still fit before 16 January | After feature 007 |
 | 3 | One account sees another's tasks | Low | Severe | Enforced in the database and the code, and tested on every route | Every feature |
 | 4 | We write our own sign-in and get it wrong | Low | High | Small, uses only standard parts, and gets an independent review (ADR 0005) | Feature 007 (001 was reviewed) |
 | 5 | The app upsets your other apps on this computer | Low | High | Own ports, containers, cookies and link, and no settings that act on the whole computer name | Feature 008 (001 was checked) |
@@ -13,8 +13,9 @@
 | 9 | The weekly reset feels like homework | Medium | High | Limits in R-010, and the success measure shows it early | Four weeks into real use |
 | 10 | A lost-answer tick retry re-ticks a task another device just undid | Low | Low | Accepted in the design: only undo is protected by `undoes`, and a retry carries this device's change ID | If ticks and undos start racing in real use |
 | 11 | Ready draws 2,000 tasks in about 1.1 seconds on a desktop, just over the 1-second target | Certain today, at that size | Low now | Measured in every check; the same without projects, so 004 didn't add it | When lists get longer, or if real use feels slow |
-| 12 | Firefox's screen reader path crashes inside the accessibility checker when a section is named by `aria-labelledby` pointing at its heading | Certain for that markup | Medium: a confusing check failure | The two new sections use `aria-label` instead, with the reason in the code | Before adding a new named section (007, 008) |
+| 12 | Firefox's screen reader path crashes inside the accessibility checker when a section is named by `aria-labelledby` pointing at its heading, and axe-core crashes the Playwright Firefox page on `/reset/step` | Certain for that markup | Medium: a confusing check failure | The two new sections use `aria-label` instead; axe is skipped on `/reset/step` in Playwright Firefox only, while size and overflow checks still run there and axe runs on the other three set-ups | Before adding a new named section (007, 008) |
 | 13 | **A Later task changes by itself when its day comes, so a bug could lose its place, project or dates without anyone pressing anything** | Low | Medium | One function does it, inside the account's lock; the tests count every other task before and after, and the note line says what the task lost | If bring-back code changes, or before real use |
+| 14 | The 005 date-line browser tests fail when the computer's local day is ahead of UTC for a few hours after local midnight (before UTC midnight) | Certain in that window | Low: check fails on older tests, nothing a person sees | Run `TZ=UTC bash scripts/check.sh` in that window; the product uses the account's day and is not affected | Fix the two 005 tests to pick zones against UTC as well as the local day |
 
 ## Debt taken on purpose
 
