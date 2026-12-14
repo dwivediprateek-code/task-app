@@ -13,7 +13,7 @@ description: Prove a built feature meets its acceptance criteria on phone and de
 
    Start as a first-time user with no instructions: is it obvious what to do? Include empty and error states. Save a screenshot of each. If you have no browser tool, say so and leave those rows for the owner.
 4. **Still works.** Run through the main journey and the features next to this one, to catch anything that went missing.
-5. **Independent review.** Take the reviewer from `docs/sdd/models.md` and start it with `delegate_task`, `role: "review"`. Give it the branch, base branch, `requirements.md` and `plan.md`. Ask for bugs, unmet criteria, security problems and drift from the architecture, with file and line. Ask it not to edit.
+5. **Independent review.** Take the reviewer from `docs/sdd/models.md` and start it with `delegate_task`, `role: "review"`. Give it the branch, base branch, `requirements.md` and `plan.md`. Ask for bugs, unmet criteria, security problems and drift from the architecture, with file and line. Ask it not to edit. If `docs/sdd/models.md` calls for both reviewers, start them at the same time with the same brief, and don't show either one the other's findings.
 6. **Handle findings.** Confirm each one yourself. Fix real defects with a test first, then run the check again. If a finding shows the spec is wrong, stop and ask.
 7. **Fill in** the rest of `validation.md`, including "Not verified".
 8. **Wrap up the records.** Do step 1 of `sdd-replan` on this branch now, so a "merge" finishes everything.
