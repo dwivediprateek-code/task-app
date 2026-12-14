@@ -51,11 +51,10 @@ export type WeekTask = {
 
 export type TwoWeeks = { overdue: WeekTask[]; ahead: WeekTask[]; done: WeekTask[] };
 
-/**
- * A task can be due and coming back; the earlier day still ahead is where it shows, with both
- * dates. A day it already came back on has done its work, so it can't hide the due day.
- */
-function aheadDay(first: string | null, second: string | null): string | null {
+/** A task can be due and coming back; the earlier day is where it shows, with both dates. */
+function aheadDay(task: Pick<WeekTask, "dueOn" | "bringBackOn">): string | null {
+  const first = task.dueOn;
+  const second = task.bringBackOn;
   if (first === null) return second;
   if (second === null) return first;
   return compareDays(first, second) <= 0 ? first : second;
@@ -78,7 +77,12 @@ export function groupTwoWeeks(tasks: readonly Omit<WeekTask, "day">[], today: st
   const ahead: WeekTask[] = [];
   const done: WeekTask[] = [];
 
-  for (const task of tasks) {
+  for (const given of tasks) {
+    // A day it already came back on is spent, so no row shows it (D-076).
+    const spent =
+      given.state === "done" ||
+      (given.bringBackOn !== null && compareDays(given.bringBackOn, today) < 0);
+    const task = spent ? { ...given, bringBackOn: null } : given;
     if (task.state === "done") {
       if (
         task.doneOn !== null &&
@@ -93,13 +97,9 @@ export function groupTwoWeeks(tasks: readonly Omit<WeekTask, "day">[], today: st
       overdue.push({ ...task, day: task.dueOn });
       continue;
     }
-    const bringBackOn =
-      task.bringBackOn !== null && compareDays(task.bringBackOn, today) >= 0
-        ? task.bringBackOn
-        : null;
-    const day = aheadDay(task.dueOn, bringBackOn);
+    const day = aheadDay(task);
     if (day !== null && compareDays(day, lastAhead) <= 0) {
-      ahead.push({ ...task, bringBackOn, day });
+      ahead.push({ ...task, day });
     }
   }
 

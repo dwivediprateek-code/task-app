@@ -20,6 +20,15 @@ export type Answer<T> =
       counts?: { tasks: number; done: number };
     };
 
+/**
+ * AC-006.13: no answer, a broken one, or a gateway giving up can each hide a change that was saved.
+ * Any other failure is the server refusing, so nothing changed.
+ */
+export function mayHaveSaved(answer: { ok: boolean; status?: number }): boolean {
+  const status = answer.status ?? 0;
+  return !answer.ok && (status < 300 || (status >= 502 && status <= 504));
+}
+
 type Options = {
   method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;

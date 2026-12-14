@@ -209,7 +209,7 @@ Pressing "Start" or "Carry on" opens `/reset/step`. "Stop" returns to `/reset`, 
 - **What happened (AC-006.12).** One line with `role="status"`, kept until the next answer: "Call Sam is done. Open". Links pass `state: { from: "/reset/step" }`. `task-page.tsx` already closes to `from`. `project-page.tsx` must use it too, for its Back link and after finishing or deleting. For the last card of step 1, add `lastFiled: { id, words } | null` to the sort snapshot and read it before the session closes.
 - **Finish screen.** Show it when the view's reset goes from the one on screen to null and `ended.id` is that one, so a second device shows it too. Opened later, or after going anywhere but a task or project, `/reset` shows the start screen.
 - **Moved on elsewhere.** If the step changes and this screen didn't ask for it, say "This reset moved on somewhere else." If the item or project in front goes without an answer from here, say "It was answered somewhere else. Here the step is now." and close any question about it.
-- **Try again** always sends the same answer, about the same item. It goes when that item is no longer in front.
+- **Try again** always sends the same answer, about the same item. It goes when that item, or that step, is no longer in front.
 - **Focus** goes to the heading of each new step and each new item, never to a button that does something.
 
 ## Words

@@ -5,6 +5,7 @@ import { finishQuestion } from "../../../shared/projects.ts";
 import { checkCard } from "../../../shared/sort-card.ts";
 import { checkWithWhom } from "../../../shared/with-whom.ts";
 import { projectChanges } from "../../data/project-changes.ts";
+import { mayHaveSaved } from "../../data/request.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
 import type { ResetView, StuckProject } from "../../data/resets.ts";
 import { sendableStep, stepDrafts, useStepDraft } from "../../data/step-drafts.ts";
@@ -38,7 +39,12 @@ export function ResetStepThree({
   const [saving, setSaving] = useState(false);
   const [moving, setMoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [choice, setChoice] = useState<{
+  // A failed move has its own Try again, because the form's adds a step.
+  const [failedMove, setFailedMove] = useState<{
+    target: StuckProject;
+    to: "later" | "finished";
+  } | null>(null);
+  const [asking, setChoice] = useState<{
     target: StuckProject;
     counts: { tasks: number; done: number };
     chosen: "finish" | "keep" | null;
@@ -53,6 +59,8 @@ export function ResetStepThree({
   const [front, setFront] = useState<string | null>(null);
   const open = projects.filter((one) => !skipped.has(one.id));
   const project = open.find((one) => one.id === front) ?? open[0] ?? null;
+  // Anything open about a project goes when that project does, however it went.
+  const choice = projects.some((one) => one.id === asking?.target.id) ? asking : null;
   const projectKey = project?.id ?? null;
   const projectIds = projects.map((one) => one.id).join(" ");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -64,12 +72,11 @@ export function ResetStepThree({
     const before = shownProject.current;
     shownProject.current = projectKey;
     setFront(projectKey);
-    if (before === null || before === projectKey || before === answeredProject.current) return;
+    if (before === null || before === projectKey) return;
     setFields({});
     setProblem(null);
-    if (projectIds.split(" ").includes(before)) return;
-    setChoice(null);
     setChoiceProblem(null);
+    if (before === answeredProject.current || projectIds.split(" ").includes(before)) return;
     onNotice({ text: answeredElsewhere });
   }, [projectKey, projectIds, onNotice]);
 
@@ -130,7 +137,7 @@ export function ResetStepThree({
   }
 
   async function addStep() {
-    if (!project || saving) return;
+    if (!project || saving || moving) return;
     const found: StepProblems = {};
     const check = checkCard({
       words: draft.words,
@@ -154,6 +161,7 @@ export function ResetStepThree({
     newId.current = { projectId: project.id, id };
     setSaving(true);
     setProblem(null);
+    setFailedMove(null);
     const answer = await projectChanges.addStep({
       projectId: project.id,
       id,
@@ -174,7 +182,7 @@ export function ResetStepThree({
       return;
     }
     // A lost answer may have been saved, so only a refusal makes the project unanswered again.
-    if (answer.status !== 0) answeredProject.current = null;
+    if (!mayHaveSaved(answer)) answeredProject.current = null;
     if (answer.code === "invalid") {
       setFields(wordsForFields(answer.fields as Record<string, string> | undefined));
       return;
@@ -192,10 +200,11 @@ export function ResetStepThree({
   }
 
   async function moveTo(target: StuckProject, to: "later" | "finished", tasks?: "finish" | "keep") {
-    if (moving) return;
+    if (moving || saving) return;
     answeredProject.current = target.id;
     setMoving(true);
     setProblem(null);
+    setFailedMove(null);
     setChoiceProblem(null);
     const answer = await projectChanges.move({
       id: target.id,
@@ -213,7 +222,7 @@ export function ResetStepThree({
       });
       return;
     }
-    if (answer.status !== 0) answeredProject.current = null;
+    if (!mayHaveSaved(answer)) answeredProject.current = null;
     if (answer.code === "choose" && answer.counts) {
       setChoice({ target, counts: answer.counts, chosen: null });
       return;
@@ -224,7 +233,7 @@ export function ResetStepThree({
       return;
     }
     if (choice) setChoiceProblem("Not saved. Nothing changed.");
-    else setProblem("Not saved. Nothing changed.");
+    else setFailedMove({ target, to });
   }
 
   function skipProject() {
@@ -264,7 +273,7 @@ export function ResetStepThree({
             placeId={draft.placeId}
             places={places.data ?? []}
             problems={fields}
-            saving={saving}
+            saving={saving || moving}
             problem={problem}
             who={{
               mode: draft.who,
@@ -313,6 +322,19 @@ export function ResetStepThree({
               Finish it
             </Button>
           </div>
+
+          {failedMove?.target.id === project.id ? (
+            <div className="reset-problem" role="alert">
+              <p>Not saved. Nothing changed.</p>
+              <Button
+                type="button"
+                disabled={moving || saving}
+                onClick={() => void moveTo(failedMove.target, failedMove.to)}
+              >
+                Try again
+              </Button>
+            </div>
+          ) : null}
         </>
       )}
 

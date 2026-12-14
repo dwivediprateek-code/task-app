@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { uuidv7 } from "uuidv7";
 import { queryClient } from "./query-client.ts";
 import { refreshResetSummary } from "./refresh.ts";
-import type { Answer } from "./request.ts";
+import { type Answer, mayHaveSaved } from "./request.ts";
 import {
   forgetAllLeaving,
   forgetLeaving,
@@ -31,7 +31,13 @@ export type ResetChanges = {
     step: number;
     result: "clear" | "skipped";
   }) => Promise<Answer<ClearAnswer>>;
-  answer: (input: { id: string; step: 4 | 5; itemId: string }) => Promise<Answer<ResetView>>;
+  answer: (input: {
+    id: string;
+    step: 4 | 5;
+    itemId: string;
+    /** Only the last item's answer can end the step; after any other, another device moved it. */
+    lastOne: boolean;
+  }) => Promise<Answer<ResetView>>;
   redo: (input: { id: string }) => Promise<Answer<ResetView>>;
   end: (input: { id: string }) => Promise<Answer<ResetView>>;
   dismiss: () => Promise<Answer<ResetSummary>>;
@@ -97,7 +103,7 @@ export function createResetChanges({
   ): Promise<Answer<T>> {
     noteLeaving(id, step);
     const answer = await send();
-    if (answer.ok ? !moved(answer.data) : !keepForRetry(answer)) forgetLeaving(id, step);
+    if (answer.ok ? !moved(answer.data) : !mayHaveSaved(answer)) forgetLeaving(id, step);
     return answer;
   }
 
@@ -159,7 +165,13 @@ export function createResetChanges({
     answer(input) {
       return run(
         `answer:${input.id}:${input.step}:${input.itemId}`,
-        () => leave(input.id, input.step, () => answer(input), movedFrom(input.id, input.step)),
+        () =>
+          leave(
+            input.id,
+            input.step,
+            () => answer(input),
+            (view) => input.lastOne && movedFrom(input.id, input.step)(view),
+          ),
         putView,
       );
     },

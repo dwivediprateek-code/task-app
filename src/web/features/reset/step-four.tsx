@@ -5,6 +5,7 @@ import { becameStuck } from "../../../shared/reset-steps.ts";
 import { taskChanges } from "../../data/changes.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import { listProjects } from "../../data/projects.ts";
+import { mayHaveSaved } from "../../data/request.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
 import type { ResetItem, ResetView } from "../../data/resets.ts";
 import { useToday } from "../../data/today.ts";
@@ -84,8 +85,7 @@ export function ResetStepFour({
   // AC-006.2: when the last item has an answer, the screen tells the server.
   useEffect(() => {
     if (reset?.left !== 0 || clearing.current || clearProblem) return;
-    if (saving || checking || askPlace !== null || asking !== null || askingProject !== null)
-      return;
+    if (saving || checking || askingProject !== null) return;
     clearing.current = true;
     void resetChanges
       .clear({ id: reset.id, step, result: "clear" })
@@ -105,20 +105,16 @@ export function ResetStepFour({
       .finally(() => {
         clearing.current = false;
       });
-  }, [reset, saving, checking, askPlace, asking, askingProject, step, clearProblem, reload]);
+  }, [reset, saving, checking, askingProject, step, clearProblem, reload]);
 
   const itemKey = item ? keyOf(item) : null;
 
   // AC-006.13: the item in front went without an answer from here, so another device answered it.
-  // Anything open about it closes, and the screen says why it changed.
   useEffect(() => {
     const before = shownKey.current;
     shownKey.current = itemKey;
-    if (before === null || before === itemKey || before === answeredKey.current) return;
-    setAskPlace(null);
-    setAsking(null);
-    setFailure(null);
-    onNotice({ text: answeredElsewhere });
+    if (before === null || before === itemKey) return;
+    if (before !== answeredKey.current) onNotice({ text: answeredElsewhere });
   }, [itemKey, onNotice]);
 
   useEffect(() => {
@@ -127,14 +123,23 @@ export function ResetStepFour({
 
   if (!reset) return null;
   const resetId = reset.id;
+  const left = reset.left;
 
-  /** AC-006.11: after an answer, ask whether an active project just lost its last next step. */
-  async function maybeAsk(projectId: string | null, beforeStuck: boolean) {
-    if (!projectId) return;
+  // Anything open about an item goes when that item does, however it went.
+  function inFront<T extends { target: ResetItem }>(about: T | null): T | null {
+    return about !== null && keyOf(about.target) === itemKey ? about : null;
+  }
+  const failed = inFront(failure);
+  const placeFor = inFront(askPlace);
+  const question = inFront(asking);
+
+  /** AC-006.11: after an answer, ask whether an active project just lost its last next step. False when it couldn't check. */
+  async function maybeAsk(projectId: string | null, beforeStuck: boolean): Promise<boolean> {
+    if (!projectId) return true;
     const answer = await listProjects();
-    if (!answer.ok) return;
+    if (!answer.ok) return false;
     const after = answer.data.find((project) => project.id === projectId);
-    if (!after) return;
+    if (!after) return true;
     const before = {
       state: "active" as const,
       ready: beforeStuck ? 0 : 1,
@@ -154,6 +159,7 @@ export function ResetStepFour({
     ) {
       setAskingProject({ id: after.id, name: after.name });
     }
+    return true;
   }
 
   function elsewhere() {
@@ -163,7 +169,7 @@ export function ResetStepFour({
 
   function send(target: ResetItem, action: Action) {
     if (action.act === "answer") {
-      return resetChanges.answer({ id: resetId, step, itemId: target.id });
+      return resetChanges.answer({ id: resetId, step, itemId: target.id, lastOne: left === 1 });
     }
     if (action.act === "task") {
       return taskChanges.move({
@@ -207,15 +213,24 @@ export function ResetStepFour({
       if (answer.ok) {
         setAsking(null);
         onNotice({ text: savedWords(target, action), id: target.id, kind: target.kind });
-        if (action.act === "task") await maybeAsk(target.projectId, target.projectStuck);
-        else if (action.act === "project" && action.to === "active") {
-          await maybeAsk(target.id, false);
+        const asked =
+          action.act === "task"
+            ? await maybeAsk(target.projectId, target.projectStuck)
+            : action.act === "project" && action.to === "active"
+              ? await maybeAsk(target.id, false)
+              : true;
+        if (!asked) {
+          onNotice({
+            text: `${savedWords(target, action)} Couldn't check whether its project still has a next step.`,
+            id: target.id,
+            kind: target.kind,
+          });
         }
         return;
       }
 
       // A lost answer may have been saved, so only a refusal makes the item unanswered again.
-      if (answer.status !== 0) answeredKey.current = null;
+      if (!mayHaveSaved(answer)) answeredKey.current = null;
       if (answer.code === "ran_out" || answer.code === "ended") {
         reload();
         return;
@@ -264,14 +279,12 @@ export function ResetStepFour({
   }
 
   function retry() {
-    if (failure) void act(failure.target, failure.action);
+    if (failed) void act(failed.target, failed.action);
   }
-
-  const failed = failure !== null && itemKey === keyOf(failure.target);
 
   return (
     <div className="reset-step-body">
-      {failed && asking === null ? (
+      {failed && question === null ? (
         <div className="reset-problem" role="alert">
           <p>Not saved. Nothing has changed.</p>
           <Button type="button" onClick={retry} disabled={saving}>
@@ -340,31 +353,31 @@ export function ResetStepFour({
       ) : null}
 
       <PlacePicker
-        open={askPlace !== null}
+        open={placeFor !== null}
         places={places.data ?? []}
-        problem={askPlace?.problem ?? null}
+        problem={placeFor?.problem ?? null}
         onChoose={(placeId) => {
-          if (!askPlace) return;
+          if (!placeFor) return;
           setAskPlace(null);
-          void act(askPlace.target, { act: "task", to: "ready", placeId });
+          void act(placeFor.target, { act: "task", to: "ready", placeId });
         }}
         onCancel={() => setAskPlace(null)}
       />
 
       <ChoiceDialog
-        open={asking !== null}
+        open={question !== null}
         title="Delete this project?"
-        question={asking ? deleteQuestion(asking.counts.tasks, asking.counts.done) : ""}
+        question={question ? deleteQuestion(question.counts.tasks, question.counts.done) : ""}
         answers={[
           { value: "delete", label: "Delete them too" },
           { value: "keep", label: "Keep them without a project" },
         ]}
         busy={saving}
-        problem={asking !== null && failed ? "Not saved. Nothing has changed." : null}
+        problem={question !== null && failed ? "Not saved. Nothing has changed." : null}
         onChoose={(value) => {
-          if (!asking) return;
+          if (!question) return;
           const tasks = value === "keep" ? "keep" : "delete";
-          void act(asking.target, { act: "project", to: "trashed", tasks });
+          void act(question.target, { act: "project", to: "trashed", tasks });
         }}
         onRetry={retry}
         onCancel={() => {

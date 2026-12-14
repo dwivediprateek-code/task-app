@@ -69,7 +69,7 @@ export function App() {
     wasAt.current = now;
     // AC-006.8: a finish screen lasts until its person goes elsewhere. A task or project opened
     // from the reset comes back to it, so those don't count as leaving.
-    if (!/^\/(reset|tasks|projects)(\/|$)/.test(at.pathname)) forgetSeenReset();
+    if (!/^\/(reset|tasks\/.|projects\/.)/.test(at.pathname)) forgetSeenReset();
   }, [at.pathname]);
   const { state, tryAgain } = useSession();
   const becomeAccount = useSignedIn();

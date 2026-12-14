@@ -1,4 +1,5 @@
 import type { Page, Route } from "@playwright/test";
+import { addDays } from "../../src/shared/day.ts";
 import { expect, test } from "./app-test.ts";
 import {
   addStepByRequest,
@@ -12,6 +13,7 @@ import {
   moveProjectByRequest,
   placesOn,
   resetViewOn,
+  setDates,
   setResetState,
   signUpByHand,
   startResetByRequest,
@@ -35,6 +37,12 @@ async function failOnce(
   });
 }
 
+/** The server saves the change, but the answer never arrives. */
+async function loseTheAnswer(route: Route): Promise<void> {
+  await route.fetch();
+  await route.abort();
+}
+
 /** Reads the lists again now, as returning to the screen does, rather than after a minute. */
 async function comeBackTo(page: Page): Promise<void> {
   await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
@@ -55,6 +63,12 @@ async function aLaterProject(page: Page, name: string): Promise<string> {
   return project.id;
 }
 
+async function aDueTaskWithSam(page: Page, words: string): Promise<void> {
+  const id = await catchByRequest(page, words);
+  await moveByRequest(page, id, "with_others", { withWhom: "Sam" });
+  await setDates(page, id, { handedOverOn: addDays(await todayOn(page), -8) });
+}
+
 async function openStepFive(page: Page): Promise<void> {
   await startResetByRequest(page);
   await page.goto("/reset/step");
@@ -67,7 +81,7 @@ test("AC-006.13 Try again after a failed Make ready makes the project ready, and
 }) => {
   await signUpByHand(page);
   const id = await aLaterProject(page, "Move house");
-  await laterTask(page, "Stays after it");
+  const stays = await laterTask(page, "Stays after it");
   await openStepFive(page);
   // The task was caught last, so the project is in front.
   await expect(page.locator("h3").filter({ hasText: "Move house" })).toBeVisible();
@@ -79,6 +93,7 @@ test("AC-006.13 Try again after a failed Make ready makes the project ready, and
 
   await expect(page.getByText("Move house is active.")).toBeVisible();
   expect((await getProjectByRequest(page, id)).state).toBe("active");
+  expect((await listByRequest(page, "later")).map((task) => task.id)).toContain(stays);
 });
 
 test("AC-006.13 a failed delete can't reach the next item when another device answers first", async ({
@@ -167,7 +182,9 @@ test("AC-006.13 a project that becomes stuck elsewhere can't take the answer mea
   const after = await createProjectByRequest(page, "Zzz new");
   const read = page.waitForResponse((response) => response.url().endsWith("/api/resets"));
   await comeBackTo(page);
-  await read;
+  await (await read).finished();
+  // Long enough for the screen to draw the new list behind the question.
+  await page.waitForTimeout(500);
   await use(question.getByRole("button", { name: "Mark them all done" }));
   await expect(page.getByText("Mmm asked about is finished.")).toBeVisible();
   expect((await getProjectByRequest(page, asked.id)).state).toBe("finished");
@@ -208,9 +225,7 @@ test("AC-006.13 a Not this week that isn't saved says so and can be tried again"
   expectAccessible,
 }) => {
   await signUpByHand(page);
-  const signUpOn = new Date(`${await todayOn(page)}T00:00:00Z`);
-  signUpOn.setUTCDate(signUpOn.getUTCDate() - 8);
-  await setResetState(page, { signUpOn: signUpOn.toISOString().slice(0, 10) });
+  await setResetState(page, { signUpOn: addDays(await todayOn(page), -8) });
   await page.goto("/ready");
   await failOnce(page, "**/api/resets/dismiss");
 
@@ -394,4 +409,106 @@ test("AC-006.11 the question about a project takes focus, and a failed answer ca
   await expect(page.getByText("Not saved. Nothing changed.")).toBeVisible();
   await use(page.getByRole("button", { name: "Try again" }));
   await waitForHeading(page, "You're reset");
+});
+
+test("AC-006.5 Try again after a failed Move to Later moves the project, and adds no step", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const project = await createProjectByRequest(page, "A stuck project");
+  await startResetByRequest(page);
+  await page.goto("/reset/step");
+  await waitForHeading(page, "Give every project a next step");
+  await page.getByLabel("Step", { exact: true }).fill("Typed before changing my mind");
+  await page.getByLabel("Computer").check();
+
+  await failOnce(page, "**/api/projects/*/move");
+  await use(page.getByRole("button", { name: "Move to Later, A stuck project" }));
+  await expect(page.getByText("Not saved. Nothing changed.")).toBeVisible();
+  await use(page.getByRole("button", { name: "Try again" }));
+  await expect(page.getByText("A stuck project is in Later.")).toBeVisible();
+  const after = await getProjectByRequest(page, project.id);
+  expect(after.state).toBe("later");
+  expect(after.tasks).toEqual([]);
+});
+
+test("AC-006.2 a failed skip is forgotten when the step changes, so it can't skip the next one", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await createProjectByRequest(page, "A stuck project");
+  await aResetAt(page, 2);
+  await page.goto("/reset/step");
+  await waitForHeading(page, "Look at last week and next week");
+  await failOnce(page, "**/api/resets/*/steps/2");
+  await use(page.getByRole("button", { name: "Skip this step" }));
+  await expect(page.getByText("Not saved. Your place is still here.")).toBeVisible();
+  await use(page.getByRole("button", { name: "Looks right" }));
+  await waitForHeading(page, "Give every project a next step");
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+});
+
+test("AC-006.3 sorting the last card after a failed skip clears the step instead", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await createProjectByRequest(page, "A stuck project");
+  await aResetAt(page, 1);
+  await page.goto("/reset/step");
+  await waitForHeading(page, "Sort every loose end");
+  await failOnce(page, "**/api/resets/*/steps/1");
+  await use(page.getByRole("button", { name: "Skip this step" }));
+  await expect(page.getByText("Not saved. Your place is still here.")).toBeVisible();
+
+  await use(page.getByRole("radio", { name: "Computer" }));
+  await use(page.getByRole("button", { name: "File it" }));
+  await waitForHeading(page, "Give every project a next step");
+  expect((await resetViewOn(page)).reset?.results[0]).toBe("clear");
+});
+
+test("AC-006.13 a question whose answer was saved but never heard closes, and the step goes on", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const id = await aLaterProject(page, "Garden fence");
+  await openStepFive(page);
+  await use(page.getByRole("button", { name: "Delete, Garden fence" }));
+  const question = page.getByRole("dialog");
+  await expect(question).toBeVisible();
+  await failOnce(page, "**/api/projects/*/move", loseTheAnswer);
+  await use(question.getByRole("button", { name: "Delete them too" }));
+  await expect(question.getByText("Not saved. Nothing has changed.")).toBeVisible();
+  expect((await getProjectByRequest(page, id)).state).toBe("trashed");
+
+  await comeBackTo(page);
+  await waitForHeading(page, "You're reset");
+  await expect(question).toHaveCount(0);
+});
+
+test("AC-006.13 an answer given after another device left the step says the reset moved on", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await aDueTaskWithSam(page, "First with Sam");
+  await aDueTaskWithSam(page, "Second with Sam");
+  await laterTask(page, "A later task");
+  await startResetByRequest(page);
+  await page.goto("/reset/step");
+  await waitForHeading(page, "Chase what's with others");
+  const other = await page.context().newPage();
+  await other.goto("/reset/step");
+  await waitForHeading(other, "Chase what's with others");
+
+  await use(page.getByRole("button", { name: "Skip this step" }));
+  await waitForHeading(page, "Look through Later");
+  await other.bringToFront();
+  await other.getByRole("button", { name: "Still waiting, First with Sam" }).click();
+  await waitForHeading(other, "Look through Later");
+  await expect(other.getByText("This reset moved on somewhere else.")).toBeVisible();
+  await other.close();
 });

@@ -159,6 +159,14 @@ describe("AC-006.13 which steps this device asked to leave", () => {
     expect(askedToLeave("lost", 1)).toBe(true);
   });
 
+  test("an answer moves the step only when its item was the last one", async () => {
+    const { changes } = changesOf();
+    await changes.answer({ id: "two-left", step: 4, itemId: "a", lastOne: false });
+    expect(askedToLeave("two-left", 4)).toBe(false);
+    await changes.answer({ id: "one-left", step: 4, itemId: "a", lastOne: true });
+    expect(askedToLeave("one-left", 4)).toBe(true);
+  });
+
   test("forget drops them with the account", async () => {
     const { changes } = changesOf();
     await changes.clear({ id: "gone", step: 1, result: "clear" });

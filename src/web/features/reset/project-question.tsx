@@ -103,6 +103,11 @@ export function ProjectQuestion({
       void places.refetch();
       return;
     }
+    if (answer.code === "project_not_active" || answer.code === "not_found") {
+      onNotice({ text: answeredElsewhere });
+      onDone();
+      return;
+    }
     setProblem("Not saved. What you typed is still here.");
   }
 

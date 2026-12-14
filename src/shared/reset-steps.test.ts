@@ -135,6 +135,18 @@ describe("groupTwoWeeks", () => {
     expect(rows.overdue).toEqual([]);
   });
 
+  test("a day it already came back on isn't shown on overdue or done tasks either", () => {
+    const rows = groupTwoWeeks(
+      [
+        task({ id: "late", dueOn: "2026-12-12", bringBackOn: "2026-12-10" }),
+        task({ id: "done", state: "done", doneOn: "2026-12-13", bringBackOn: "2026-12-10" }),
+      ],
+      today,
+    );
+    expect(rows.overdue[0]?.bringBackOn).toBeNull();
+    expect(rows.done[0]?.bringBackOn).toBeNull();
+  });
+
   test("with others, Later and no-date tasks are grouped too", () => {
     const rows = groupTwoWeeks(
       [

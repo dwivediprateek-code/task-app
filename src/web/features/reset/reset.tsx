@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type StepResult, stepTitles } from "../../../shared/reset-steps.ts";
 import { weekdayDay } from "../../../shared/reset-weeks.ts";
@@ -190,24 +190,28 @@ export function Reset({
   const view = useResetView(accountId);
   const fine = useMedia("(hover: hover) and (pointer: fine)");
   const navigate = useNavigate();
-  const [ending, setEnding] = useState<Ending | null>(null);
+  const [kept, setKept] = useState<Ending | null>(null);
   const [answerNotice, setAnswerNotice] = useState<ResetNotice | null>(null);
   const [starting, setStarting] = useState<"busy" | "failed" | null>(null);
   const [stepOneProblem, setStepOneProblem] = useState<"clear" | "skipped" | null>(null);
   const clearingStepOne = useRef(false);
-  const retriedNotClear = useRef(false);
   const lastStep = useRef<{ resetId: string; step: StepPlace } | null>(null);
   const skippedTitles = useRef<string[]>([]);
+
+  // Worked out while drawing, so the finish never flashes "This reset ran out" first.
+  const endedHere =
+    view.data?.reset === null && view.data.ended?.id === resetSeenHere() ? view.data.ended : null;
+  const ending = endedHere ?? kept;
 
   useEffect(() => {
     const current = view.data?.reset?.id ?? null;
     const ended = view.data?.ended ?? null;
     if (current !== null) {
       noteResetSeen(current);
-      setEnding(null);
+      setKept(null);
       return;
     }
-    if (ended && ended.id === resetSeenHere()) setEnding(ended);
+    if (ended && ended.id === resetSeenHere()) setKept(ended);
   }, [view.data]);
 
   // AC-006.12: one line, kept until the next answer, says what happened to the task or project.
@@ -218,6 +222,7 @@ export function Reset({
   const resetResults = view.data?.reset?.results;
   useEffect(() => {
     const last = lastStep.current;
+    if (last?.resetId !== openResetId) setStepOneProblem(null);
     if (openResetId === null || stepNow === null) {
       // Filing the last loose end can finish the whole reset at once; its line still shows.
       if (last?.step === 1) {
@@ -238,16 +243,28 @@ export function Reset({
     }
     if (last.step === stepNow) return;
     setStepOneProblem(null);
-    retriedNotClear.current = false;
+    // A skip sent before leaving the screen may have left its mark on a step now being redone.
+    forgetLeaving(openResetId, stepNow);
     // AC-006.13: a step this device didn't ask to leave was moved by another one.
     const asked = askedToLeave(openResetId, last.step);
     forgetLeaving(openResetId, last.step);
     const filed = last.step === 1 ? lastCardNotice() : null;
     if (last.step === 1) sorting.close();
-    if (!asked) setAnswerNotice({ text: movedOnElsewhere });
+    if (!asked) setAnswerNotice({ text: movedOnElsewhere, movedOn: true });
     else if (filed) setAnswerNotice(filed);
-    else setAnswerNotice((now) => (now?.text === movedOnElsewhere ? null : now));
+    else setAnswerNotice((now) => (now?.movedOn ? null : now));
   }, [openResetId, stepNow, resetResults]);
+
+  // An answer can be saved for a step another device has just left. Both things are then said.
+  const noteAnswer = useCallback(
+    (notice: ResetNotice) =>
+      setAnswerNotice((now) =>
+        now?.movedOn && now.id === undefined && lastStep.current?.step !== stepNow
+          ? { ...notice, text: `${notice.text} ${movedOnElsewhere}`, movedOn: true }
+          : notice,
+      ),
+    [stepNow],
+  );
 
   if (view.isPending && !view.data) {
     return (
@@ -288,7 +305,7 @@ export function Reset({
     // A reset with nothing to do ends at once; its week still gets its finish screen.
     if (answer.data.reset === null && answer.data.ended) {
       noteResetSeen(answer.data.ended.id);
-      setEnding(answer.data.ended);
+      setKept(answer.data.ended);
     } else void navigate("/reset/step");
   }
 
@@ -301,14 +318,12 @@ export function Reset({
       const answer = await resetChanges.clear({ id, step: 1, result });
       if (answer.ok) return;
       if (answer.code === "ran_out" || answer.code === "ended") {
-        await view.refetch();
-        return;
-      }
-      if (answer.code === "not_clear" && !retriedNotClear.current) {
+        if (!(await view.refetch()).isError) return;
+      } else if (answer.code === "not_clear") {
         // Something new was caught elsewhere. With the list fresh, its card opens.
-        retriedNotClear.current = true;
         await refreshAfterChange(queryClient, accountId);
-        return;
+        const loose = queryClient.getQueryData<unknown[]>(["tasks", "unsorted", accountId]);
+        if (loose && loose.length > 0) return;
       }
       setStepOneProblem(result);
     } finally {
@@ -323,9 +338,10 @@ export function Reset({
       : {
           onStop: () => void navigate("/reset"),
           onSkipStep: () => void leaveStepOne(resetId, "skipped"),
-          // The card asks again each time the screen draws, so a failure waits for Try again.
+          // The card asks again each time the screen draws, so a failure waits for Try again. A
+          // failed skip doesn't: sorting everything since then is the better answer.
           onAllSorted: () => {
-            if (stepOneProblem === null) void leaveStepOne(resetId, "clear");
+            if (stepOneProblem !== "clear") void leaveStepOne(resetId, "clear");
           },
         };
 
@@ -349,7 +365,7 @@ export function Reset({
         accountId={accountId}
         view={data}
         reload={() => void view.refetch()}
-        onNotice={setAnswerNotice}
+        onNotice={noteAnswer}
         sortCard={resetHandlers && renderSort ? renderSort(resetHandlers) : null}
       />
     ) : ending ? (

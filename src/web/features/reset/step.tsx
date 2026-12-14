@@ -33,7 +33,8 @@ export function ResetStep({
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState(false);
+  // The step whose skip failed, so Try again never skips the one after it.
+  const [problem, setProblem] = useState<string | null>(null);
   const stepKey = reset ? `${reset.id}:${reset.at}` : null;
 
   useEffect(() => {
@@ -50,13 +51,14 @@ export function ResetStep({
 
   function skip() {
     if (!reset || reset.at === "skipped") return;
+    const skipping = stepKey;
     setSaving(true);
-    setProblem(false);
+    setProblem(null);
     void resetChanges.clear({ id: reset.id, step: reset.at, result: "skipped" }).then((answer) => {
       setSaving(false);
       if (answer.ok) return;
       if (answer.code === "ran_out" || answer.code === "ended") reload();
-      else setProblem(true);
+      else setProblem(skipping);
     });
   }
 
@@ -88,7 +90,7 @@ export function ResetStep({
         <ResetStepFour accountId={accountId} view={view} last reload={reload} onNotice={onNotice} />
       ) : null}
 
-      {problem ? (
+      {problem !== null && problem === stepKey ? (
         <div className="reset-problem" role="alert">
           <p>Not saved. Your place is still here.</p>
           <Button type="button" onClick={skip} disabled={saving}>
