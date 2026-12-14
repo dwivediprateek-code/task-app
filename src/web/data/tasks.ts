@@ -44,6 +44,10 @@ export const readyItem = z.object({
   /** AC-004.2: Ready shows a task's project under its words. */
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  /** AC-005.1: a due date, which also decides the order. */
+  dueOn: z.string().nullable(),
+  /** AC-005.3: the day it waits for, or null when that day has come. */
+  bringBackOn: z.string().nullable(),
 });
 export type ReadyItem = z.infer<typeof readyItem>;
 
@@ -87,6 +91,8 @@ export const withOthersCard = z.object({
   handedOverOn: z.string(),
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  dueOn: z.string().nullable(),
+  bringBackOn: z.string().nullable(),
 });
 export type WithOthersCard = z.infer<typeof withOthersCard>;
 
@@ -100,6 +106,8 @@ export function sortTask(input: {
   placeId?: string;
   withWhom?: string;
   project?: CardProject;
+  dueOn?: string | null;
+  bringBackOn?: string | null;
 }) {
   return request(`/api/tasks/${encodeURIComponent(input.id)}/sort`, readyItem.or(withOthersCard), {
     method: "POST",
@@ -109,6 +117,8 @@ export function sortTask(input: {
       ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
       ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
       ...(input.project === undefined ? {} : { project: input.project }),
+      ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
+      ...(input.bringBackOn === undefined ? {} : { bringBackOn: input.bringBackOn }),
     },
     account: accountHeader(),
   });
@@ -148,6 +158,9 @@ export const listItem = z.object({
   daysLeft: z.number().nullable(),
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  /** AC-005.6: the dates it carries, so a list can say them. */
+  dueOn: z.string().nullable(),
+  bringBackOn: z.string().nullable(),
   trashedWithProject: z.boolean(),
 });
 export type ListItem = z.infer<typeof listItem>;
@@ -156,6 +169,7 @@ export const countsResult = z.object({
   unsorted: z.number(),
   withOthers: z.number(),
   later: z.number(),
+  comingBack: z.number(),
   done: z.number(),
   trashed: z.number(),
 });
@@ -173,6 +187,8 @@ export const movedTask = z.object({
   trashedAt: z.string().nullable(),
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  dueOn: z.string().nullable(),
+  bringBackOn: z.string().nullable(),
 });
 export type MovedTask = z.infer<typeof movedTask>;
 
@@ -180,6 +196,8 @@ export type MovedTask = z.infer<typeof movedTask>;
 export const movedAnswer = movedTask.extend({
   hiddenIn: z.string().nullable(),
   leftProject: z.string().nullable(),
+  /** AC-005.8: a bring back day taken away by going to Ready or to someone. */
+  droppedBringBackOn: z.string().nullable(),
 });
 export type MovedAnswer = z.infer<typeof movedAnswer>;
 
@@ -198,8 +216,17 @@ export const taskDetail = z.object({
   /** AC-004.11: the project it is in, and its name, both null for a task in none. */
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  /** AC-005.6: its dates, if any. A Ready task whose day has come says none. */
+  dueOn: z.string().nullable(),
+  bringBackOn: z.string().nullable(),
 });
 export type TaskDetail = z.infer<typeof taskDetail>;
+
+/** AC-005.7: a save may take a bring back day away because the due date moved before it. */
+export const editedTask = taskDetail.extend({
+  droppedBringBackOn: z.string().nullable(),
+});
+export type EditedTask = z.infer<typeof editedTask>;
 
 export const restoreResult = z.object({
   ok: z.literal(true),
@@ -207,13 +234,28 @@ export const restoreResult = z.object({
   placeReplaced: z.boolean(),
   hiddenIn: z.string().nullable(),
   leftProject: z.string().nullable(),
+  /** AC-005.8: the day it waits for, if it is coming back. */
+  comingBackOn: z.string().nullable(),
+  /** AC-005.8: its day had come, so Trash put it in Unsorted instead. */
+  returned: z.boolean(),
 });
 export type RestoreResult = z.infer<typeof restoreResult>;
 
 export type ListState = "with_others" | "later" | "done" | "trashed";
 
+/** AC-005.5: everything waiting for a day, with where each will return. */
+export const comingBackItem = listItem.extend({ state: z.enum(["ready", "later"]) });
+export type ComingBackItem = z.infer<typeof comingBackItem>;
+
 export function listState(state: ListState, signal?: AbortSignal) {
   return request(`/api/tasks?state=${state}`, z.array(listItem), {
+    account: accountHeader(),
+    ...(signal ? { signal } : {}),
+  });
+}
+
+export function listComingBack(signal?: AbortSignal) {
+  return request("/api/tasks?state=coming_back", z.array(comingBackItem), {
     account: accountHeader(),
     ...(signal ? { signal } : {}),
   });
@@ -237,10 +279,13 @@ export function moveTask(input: {
   id: string;
   changeId: string;
   to: "ready" | "with_others" | "later" | "done" | "trashed";
+  openedAs?: TaskState;
   words?: string;
   placeId?: string;
   withWhom?: string;
   project?: CardProject;
+  dueOn?: string | null;
+  bringBackOn?: string | null;
 }) {
   return request(`/api/tasks/${encodeURIComponent(input.id)}/move`, movedAnswer, {
     method: "POST",
@@ -251,6 +296,9 @@ export function moveTask(input: {
       ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
       ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
       ...(input.project === undefined ? {} : { project: input.project }),
+      ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
+      ...(input.bringBackOn === undefined ? {} : { bringBackOn: input.bringBackOn }),
+      ...(input.openedAs === undefined ? {} : { openedAs: input.openedAs }),
     },
     account: accountHeader(),
   });
@@ -271,8 +319,11 @@ export function editTask(input: {
   note?: string;
   placeId?: string | null;
   projectId?: string | null;
+  dueOn?: string | null;
+  bringBackOn?: string | null;
+  openedAs?: TaskState;
 }) {
-  return request(`/api/tasks/${encodeURIComponent(input.id)}`, taskDetail, {
+  return request(`/api/tasks/${encodeURIComponent(input.id)}`, editedTask, {
     method: "PATCH",
     body: {
       changeId: input.changeId,
@@ -280,6 +331,9 @@ export function editTask(input: {
       ...(input.note === undefined ? {} : { note: input.note }),
       ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
       ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+      ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
+      ...(input.bringBackOn === undefined ? {} : { bringBackOn: input.bringBackOn }),
+      ...(input.openedAs === undefined ? {} : { openedAs: input.openedAs }),
     },
     account: accountHeader(),
   });

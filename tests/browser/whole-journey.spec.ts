@@ -6,7 +6,9 @@ import {
   moveByRequest,
   openSettings,
   placesOn,
+  setDates,
   signUpByHand,
+  todayOn,
 } from "./setup.ts";
 
 async function signUpHeretheDeviceWay(
@@ -502,4 +504,128 @@ test("AC-004.2 with 2,000 Ready steps over 100 projects, Ready still shows them 
   expect(shownIn).toBeLessThan(5_000);
   await expect(page.getByText("Step 2000")).toBeVisible();
   await expect(page.getByText("Project 100", { exact: true }).first()).toBeVisible();
+});
+
+test("AC-005.1 to AC-005.12 a whole journey with dates", async ({ page, use }) => {
+  await signUpByHand(page);
+  const today = await todayOn(page);
+  const computer = (await placesOn(page))[0];
+  if (!computer) throw new Error("the default places are missing");
+  const addDays = (day: string, days: number) => {
+    const date = new Date(`${day}T00:00:00.000Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
+
+  const withDate = await catchByRequest(page, "Renew the passport");
+  const putAway = await catchByRequest(page, "Ask about the fence");
+
+  // Sort the first with a due date and a day to come back, and file it.
+  await page.goto("/sort");
+  await use(page.getByRole("radio", { name: "Errands" }));
+  await use(page.getByRole("button", { name: "Add a date" }));
+  await page.getByLabel("Due", { exact: true }).fill(addDays(today, 30));
+  await page.getByLabel("Bring back on").fill(addDays(today, 7));
+  await use(page.getByRole("button", { name: "File it" }));
+  await expect(page.getByText(/Filed in Errands, back/)).toBeVisible();
+
+  // Put the second away for later, with a day of its own.
+  await use(page.getByRole("button", { name: "Add a date" }));
+  await page.getByLabel("Bring back on").fill(addDays(today, 7));
+  await use(page.getByRole("button", { name: "More actions" }));
+  await use(page.getByRole("button", { name: "Keep for later" }));
+  await expect(page.getByText(/Kept for later, back/)).toBeVisible();
+
+  // The first waits in Coming back rather than Ready.
+  await page.goto("/coming-back");
+  await expect(page.getByText("Renew the passport")).toBeVisible();
+  await page.goto("/later");
+  await expect(page.locator(`[data-list-task="${putAway}"] .list-meta`)).toContainText("back");
+
+  // Its day comes, and the next request puts it back in Unsorted.
+  await setDates(page, putAway, { bringBackOn: today });
+  await todayOn(page);
+  await page.goto("/unsorted");
+  await expect(page.getByText("Ask about the fence")).toBeVisible();
+
+  // Sort it again, then tick it in Ready and undo the tick.
+  await use(page.getByRole("link", { name: "Start sorting" }));
+  await page.getByRole("radio", { name: "Computer" }).check({ force: true });
+  await use(page.getByRole("button", { name: "File it" }));
+  await use(page.getByRole("link", { name: "Go to Ready" }));
+  const tickSaved = page.waitForResponse((response) =>
+    /\/done$/.test(new URL(response.url()).pathname),
+  );
+  await use(page.getByRole("checkbox", { name: "Tick Ask about the fence" }));
+  await tickSaved;
+  await use(page.getByRole("button", { name: "Undo" }));
+  await expect(page.getByRole("checkbox", { name: "Tick Ask about the fence" })).toBeVisible();
+  expect(withDate).not.toBe("");
+});
+
+test("AC-005.1 with 2,000 dated Ready tasks, the columns still show", async ({
+  page,
+}, testInfo) => {
+  if (testInfo.project.name !== "phone" && testInfo.project.name !== "desktop") return;
+  test.setTimeout(180_000);
+
+  await signUpByHand(page);
+  const today = await todayOn(page);
+  const places = await placesOn(page);
+  const computer = places[0];
+  if (!computer) throw new Error("the default places are missing");
+  const ids = Array.from({ length: 2000 }, () => uuidv7());
+  const changeIds = ids.map(() => uuidv7());
+  const session = (await (await page.request.get("/api/session")).json()) as {
+    account: { id: string };
+  };
+  const headers = {
+    origin: "https://127.0.0.1:4330",
+    "taskapp-account": session.account.id,
+  };
+  const dayAt = (days: number) => {
+    const date = new Date(`${today}T00:00:00.000Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
+
+  for (let at = 0; at < ids.length; at += 40) {
+    await Promise.all(
+      ids.slice(at, at + 40).map(async (id, index) => {
+        const words = `Dated thought ${at + index + 1}`;
+        const caught = await page.request.post("/api/tasks", {
+          headers,
+          data: { id, words, note: "" },
+        });
+        if (!caught.ok()) throw new Error(`catching answered ${caught.status()}`);
+        const sorted = await page.request.post(`/api/tasks/${id}/sort`, {
+          headers,
+          data: {
+            changeId: changeIds[at + index],
+            words,
+            placeId: computer.id,
+            // A mix of overdue, due today and later, as a full account would have.
+            dueOn: dayAt(((at + index) % 40) - 10),
+          },
+        });
+        if (!sorted.ok()) throw new Error(`sorting answered ${sorted.status()}`);
+      }),
+    );
+  }
+
+  const started = Date.now();
+  await page.goto("/ready");
+  await expect(page.locator("[data-ready-task]")).toHaveCount(2000, { timeout: 30_000 });
+  const shownIn = Date.now() - started;
+  testInfo.annotations.push({ type: "2,000 dated Ready shown in", description: `${shownIn} ms` });
+  const heading =
+    testInfo.project.name === "phone"
+      ? page.locator(".ready-band-button")
+      : page.locator(".ready-place-heading");
+  await expect(heading).toContainText("2000");
+  // Every dated row says so; a closed place on a phone also counts what is overdue.
+  expect(await page.locator(".date-overdue").count()).toBeGreaterThan(0);
+  if (testInfo.project.name === "phone") {
+    await expect(heading).toContainText("overdue");
+  }
 });

@@ -1,9 +1,20 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { shortDay } from "../../../shared/dates.ts";
 import { noteRuns } from "../../../shared/note-links.ts";
 import { hiddenInLater, leftProject } from "../../../shared/projects.ts";
 import { taskChanges } from "../../data/changes.ts";
+import {
+  checkDraft,
+  type DateDraft,
+  emptyDraft,
+  setBringBack,
+  setDue,
+  settle,
+} from "../../data/date-draft.ts";
 import type { TaskDetail, TaskState } from "../../data/tasks.ts";
+import { useToday } from "../../data/today.ts";
+import { useComingBack } from "../../data/use-coming-back.ts";
 import { usePlaces } from "../../data/use-places.ts";
 import { useProject } from "../../data/use-project.ts";
 import { useProjects } from "../../data/use-projects.ts";
@@ -12,6 +23,7 @@ import { useTask } from "../../data/use-task.ts";
 import { useTaskList } from "../../data/use-task-list.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
 import { Button } from "../../ui/button.tsx";
+import { type DateErrors, DateFields } from "../../ui/date-fields.tsx";
 import { NoteText } from "../../ui/note-text.tsx";
 import { PlaceButtons } from "../../ui/place-buttons.tsx";
 import { PlacePicker } from "../../ui/place-picker.tsx";
@@ -45,6 +57,14 @@ function plainDayWords(day: string | null): string {
     month: "short",
     timeZone: "UTC",
   }).format(new Date(`${day}T00:00:00.000Z`));
+}
+
+/** Only the date fields that have something to say, so no empty error is ever shown. */
+function dateErrorsOf(fields: { dueOn?: string; bringBackOn?: string }): DateErrors {
+  return {
+    ...(fields.dueOn ? { dueOn: fields.dueOn } : {}),
+    ...(fields.bringBackOn ? { bringBackOn: fields.bringBackOn } : {}),
+  };
 }
 
 /** Server field codes never reach the screen as they are. */
@@ -120,6 +140,18 @@ function OtherSiblings({ accountId, task }: { accountId: string; task: TaskDetai
   );
 }
 
+function ComingBackSiblings({ accountId, task }: { accountId: string; task: TaskDetail }) {
+  const coming = useComingBack(accountId);
+  return (
+    <SiblingLinks
+      title="Coming back"
+      items={coming.data ?? []}
+      currentId={task.id}
+      from="/coming-back"
+    />
+  );
+}
+
 function ProjectSiblings({
   accountId,
   task,
@@ -151,6 +183,12 @@ function Siblings({
   task: TaskDetail;
   from?: string | undefined;
 }) {
+  // AC-005.5: a task opened from Coming back closes to it, and lists its own side there.
+  if (from === "/coming-back") return <ComingBackSiblings accountId={accountId} task={task} />;
+  // A Ready task waiting for a day isn't in Ready, so its side list is Coming back instead.
+  if (task.state === "ready" && task.bringBackOn !== null) {
+    return <ComingBackSiblings accountId={accountId} task={task} />;
+  }
   const prefix = "/projects/";
   if (from?.startsWith(prefix)) {
     return (
@@ -179,10 +217,20 @@ function TaskForm({
   const places = usePlaces(accountId);
   const projects = useProjects(accountId);
   const navigate = useNavigate();
+  const today = useToday();
   const [words, setWords] = useState(task.words);
   const [note, setNote] = useState(task.note);
   const [placeId, setPlaceId] = useState(task.placeId);
   const [projectId, setProjectId] = useState(task.projectId);
+  // AC-005.6: the dates as typed, so a refusal keeps them and a save sends only what changed.
+  const [draft, setDraft] = useState<DateDraft>(() => ({
+    ...emptyDraft(),
+    due: task.dueOn ?? "",
+    bringBack: task.bringBackOn ?? "",
+  }));
+  const [dateErrors, setDateErrors] = useState<DateErrors>({});
+  const [openedAs, setOpenedAs] = useState<TaskState>(task.state);
+  const [cameBack, setCameBack] = useState(false);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<"idle" | "saved" | "not-saved">("idle");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -191,39 +239,93 @@ function TaskForm({
   const [askPlace, setAskPlace] = useState(false);
   const [askName, setAskName] = useState(false);
 
+  const allowDue = task.state !== "unsorted" && task.state !== "trashed";
+  const allowBringBack = task.state === "ready" || task.state === "later";
+  const bringBackHint =
+    task.state === "later"
+      ? "It comes back to Unsorted that day, to sort again."
+      : "It stays out of Ready until that day.";
+
   function close() {
-    void navigate(from ?? listPath[task.state], { state: { focusTask: task.id } });
+    // A Ready task waiting for a day is not in Ready, so it goes back to where it is shown.
+    const back =
+      from ??
+      (task.state === "ready" && task.bringBackOn !== null ? "/coming-back" : listPath[task.state]);
+    void navigate(back, { state: { focusTask: task.id } });
+  }
+
+  function focusDate(fields: DateErrors) {
+    const id = fields.dueOn ? "task-due" : fields.bringBackOn ? "task-bring-back" : null;
+    if (id) requestAnimationFrame(() => document.getElementById(id)?.focus());
   }
 
   async function save() {
     if (saving) return;
+    // AC-005.7: if settling now would take a bring back day away, say so and let the next press save.
+    const settled = settle(draft);
+    if (settled.bringBack !== draft.bringBack) {
+      setDraft(settled);
+      setStatus("idle");
+      return;
+    }
+    const dateFields = checkDraft(settled, { today, allowBringBack });
+    if (dateFields.dueOn || dateFields.bringBackOn) {
+      setDateErrors(dateErrorsOf(dateFields));
+      setStatus("idle");
+      focusDate(dateFields);
+      return;
+    }
+    setDateErrors({});
+
     const changed: {
       words?: string;
       note?: string;
       placeId?: string | null;
       projectId?: string | null;
+      dueOn?: string | null;
+      bringBackOn?: string | null;
+      openedAs?: TaskState;
     } = {};
     if (words !== task.words) changed.words = words;
     if (note !== task.note) changed.note = note;
     if (placeId !== task.placeId) changed.placeId = placeId;
     if (projectId !== task.projectId) changed.projectId = projectId;
+    const dueValue = settled.due === "" ? null : settled.due;
+    const bringValue = settled.bringBack === "" ? null : settled.bringBack;
+    if (allowDue && dueValue !== task.dueOn) changed.dueOn = dueValue;
+    if (allowBringBack && bringValue !== task.bringBackOn) changed.bringBackOn = bringValue;
     if (Object.keys(changed).length === 0) {
       setStatus("saved");
       return;
     }
+    changed.openedAs = openedAs;
     setSaving(true);
     setStatus("idle");
     setProblem(null);
     setFieldErrors({});
+    setCameBack(false);
     const answer = await taskChanges.edit({ id: task.id, ...changed });
     setSaving(false);
     if (answer.ok) {
       setStatus("saved");
+      setOpenedAs(answer.data.state);
+      setDraft({
+        ...emptyDraft(),
+        due: answer.data.dueOn ?? "",
+        bringBack: answer.data.bringBackOn ?? "",
+      });
       return;
     }
     setStatus("not-saved");
+    if (answer.code === "came_back") {
+      setCameBack(true);
+      setProblem("Its day came, so it's back in Unsorted. Nothing was saved.");
+      return;
+    }
     if (answer.code === "invalid" && answer.fields) {
       setFieldErrors(errorWords(answer.fields));
+      setDateErrors(dateErrorsOf(answer.fields));
+      focusDate(answer.fields);
     } else if (answer.code === "place_not_found") {
       setFieldErrors({ placeId: "That place is no longer there." });
     } else if (answer.code === "project_not_active") {
@@ -247,16 +349,32 @@ function TaskForm({
     setSaving(true);
     setProblem(null);
     setFieldErrors({});
-    const answer = await taskChanges.move({ id: task.id, to, ...extra });
+    const answer = await taskChanges.move({ id: task.id, to, openedAs, ...extra });
     setSaving(false);
     if (answer.ok) {
+      setOpenedAs(answer.data.state);
+      setDraft({
+        ...emptyDraft(),
+        due: answer.data.dueOn ?? "",
+        bringBack: answer.data.bringBackOn ?? "",
+      });
+      const dropped = answer.data.droppedBringBackOn;
       setNotice(
-        answer.data.hiddenIn
-          ? hiddenInLater(answer.data.hiddenIn)
-          : answer.data.leftProject
-            ? leftProject(answer.data.leftProject, task.state === "trashed" ? "trashed" : "done")
-            : "Saved",
+        dropped
+          ? to === "ready"
+            ? `It's ready now, so it won't come back on ${shortDay(dropped, today)}.`
+            : `It's with ${answer.data.withWhom ?? task.withWhom ?? "them"}, so it won't come back on ${shortDay(dropped, today)}.`
+          : answer.data.hiddenIn
+            ? hiddenInLater(answer.data.hiddenIn)
+            : answer.data.leftProject
+              ? leftProject(answer.data.leftProject, task.state === "trashed" ? "trashed" : "done")
+              : "Saved",
       );
+      return;
+    }
+    if (answer.code === "came_back") {
+      setCameBack(true);
+      setProblem("Its day came, so it's back in Unsorted. Nothing was saved.");
       return;
     }
     if (answer.code === "place_not_found") {
@@ -280,7 +398,17 @@ function TaskForm({
     const answer = await taskChanges.restore({ id: task.id, undoes: task.lastChangeId });
     setSaving(false);
     if (answer.ok) {
+      setOpenedAs(answer.data.task.state);
+      setDraft({
+        ...emptyDraft(),
+        due: answer.data.task.dueOn ?? "",
+        bringBack: answer.data.task.bringBackOn ?? "",
+      });
       const notes: string[] = [];
+      if (answer.data.returned) notes.push("Its day has come, so it's in Unsorted.");
+      else if (answer.data.comingBackOn) {
+        notes.push(`It's in Coming back until ${shortDay(answer.data.comingBackOn, today)}.`);
+      }
       if (answer.data.leftProject) notes.push(leftProject(answer.data.leftProject, "trashed"));
       if (answer.data.hiddenIn) notes.push(hiddenInLater(answer.data.hiddenIn));
       if (answer.data.placeReplaced) notes.push("Its place was gone, so it is in Anywhere.");
@@ -380,6 +508,30 @@ function TaskForm({
             error={fieldErrors["placeId"]}
           />
         )}
+        {allowDue || allowBringBack ? (
+          <DateFields
+            due={draft.due}
+            bringBack={draft.bringBack}
+            dueBad={draft.dueBad}
+            bringBackBad={draft.bringBackBad}
+            droppedBringBack={draft.droppedBringBack}
+            onDue={(value, bad) => setDraft(setDue(draft, value, bad))}
+            onBringBack={(value, bad) => setDraft(setBringBack(draft, value, bad))}
+            onDueBlur={(value, bad) => {
+              const typed = setDue(draft, value, bad);
+              const next = typed.due === draft.due && typed.dueBad === draft.dueBad ? draft : typed;
+              setDraft(settle(next));
+            }}
+            onRemoveDue={() => setDraft(setDue(draft, "", false))}
+            onRemoveBringBack={() => setDraft(setBringBack(draft, "", false))}
+            today={today}
+            allowDue={allowDue}
+            allowBringBack={allowBringBack}
+            bringBackHint={bringBackHint}
+            errors={dateErrors}
+            idPrefix="task"
+          />
+        ) : null}
         {task.state === "unsorted" || task.state === "trashed" ? null : (
           <ProjectSelect
             projects={projects.data ?? []}
@@ -422,6 +574,7 @@ function TaskForm({
             {problem}
           </p>
         ) : null}
+        {cameBack ? <Link to="/unsorted">Go to Unsorted</Link> : null}
         {notice ? <p role="status">{notice}</p> : null}
       </div>
 

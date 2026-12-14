@@ -1,0 +1,8 @@
+.date-words {
+  font-size: 0.9rem;
+}
+
+.date-overdue {
+  color: #a3271c;
+  font-weight: 700;
+}

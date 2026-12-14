@@ -1,8 +1,10 @@
 import type { Kysely } from "kysely";
+import { isComingBack } from "../../../shared/dates.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables, TaskState } from "../../db/tables.ts";
 import { anywherePlaceId, hasPlace } from "../places/index.ts";
 import { findProject } from "../projects/index.ts";
+import { bringBackDue } from "./bring-back.ts";
 import { lockTask, recordChange } from "./change.ts";
 import { type MovedTask, movedTaskOf } from "./move-task.ts";
 import { settleProject } from "./settle-project.ts";
@@ -14,6 +16,10 @@ export type RestoreResult =
       placeReplaced: boolean;
       hiddenIn: string | null;
       leftProject: string | null;
+      /** AC-005.8: the day it waits for, if it is coming back. */
+      comingBackOn: string | null;
+      /** AC-005.8: its day had come, so Trash put it in Unsorted instead. */
+      returned: boolean;
     }
   | { ok: false; code: "not_found" | "changed" | "place_not_found" };
 
@@ -26,6 +32,7 @@ export async function restoreTask(
   accountId: string,
   { id, changeId, undoes }: { id: string; changeId: string; undoes: string },
   now: Date,
+  today: string,
 ): Promise<RestoreResult> {
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
     const task = await lockTask(product, id);
@@ -38,6 +45,10 @@ export async function restoreTask(
         placeReplaced: false,
         hiddenIn: null,
         leftProject: null,
+        comingBackOn: isComingBack({ state: task.state, bringBackOn: task.bring_back_on }, today)
+          ? task.bring_back_on
+          : null,
+        returned: false,
       };
     }
     if (task.last_change_id !== undoes) return { ok: false, code: "changed" };
@@ -95,25 +106,48 @@ export async function restoreTask(
       .where("id", "=", id)
       .execute();
 
+    // AC-005.8: a Later task whose day has come goes straight back to Unsorted, once, here.
+    let returned = false;
+    if (target === "later" && task.bring_back_on !== null && task.bring_back_on <= today) {
+      const count = await bringBackDue(product, { today, now });
+      if (count > 0) {
+        returned = true;
+        // A restored task that returned takes the restore's change ID, so a retry isn't "changed".
+        await product
+          .updateTable("tasks")
+          .set({ last_change_id: changeId })
+          .where("id", "=", id)
+          .execute();
+      }
+    }
+
+    const saved = await product
+      .selectFrom("tasks")
+      .selectAll()
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    const comingBackOn = isComingBack(
+      { state: saved.state, bringBackOn: saved.bring_back_on },
+      today,
+    )
+      ? saved.bring_back_on
+      : null;
+
     return {
       ok: true,
       placeReplaced,
       hiddenIn: settle.hiddenIn,
       leftProject: settle.leftProject,
+      comingBackOn,
+      returned,
       task: {
         ...movedTaskOf(
-          task,
-          settle.projectId === task.project_id ? (project ?? undefined) : undefined,
+          saved,
+          saved.project_id
+            ? { name: project?.name ?? "", state: project?.state ?? "active" }
+            : undefined,
         ),
-        state: target,
-        placeId: keepsPlace ? placeId : null,
-        readySince: target === "ready" ? (task.ready_since ?? now) : null,
-        doneAt: target === "done" ? (task.done_at ?? now) : null,
-        withWhom: keepsName ? task.with_whom : null,
-        handedOverOn: keepsName ? task.handed_over_on : null,
         trashedAt: null,
-        projectId: settle.projectId,
-        projectName: settle.projectId ? (project?.name ?? null) : null,
       },
     };
   });

@@ -1,4 +1,6 @@
 import type { Kysely } from "kysely";
+import { checkDates, isComingBack } from "../../../shared/dates.ts";
+import { compareDays } from "../../../shared/day.ts";
 import { keepOriginal, oneLine } from "../../../shared/sort-card.ts";
 import { wordsLimit } from "../../../shared/split-thought.ts";
 import { countCharacters } from "../../../shared/text.ts";
@@ -30,6 +32,8 @@ export type MovedTask = {
   trashedAt: Date | null;
   projectId: string | null;
   projectName: string | null;
+  dueOn: string | null;
+  bringBackOn: string | null;
 };
 
 export type MoveFields = {
@@ -38,15 +42,25 @@ export type MoveFields = {
   withWhom?: "missing" | "too_long";
   note?: "too_long";
   projectName?: "missing" | "too_long";
+  dueOn?: "not_a_day";
+  bringBackOn?: "not_a_day" | "not_future" | "after_due" | "not_allowed";
 };
 
 export type MoveResult =
-  | { ok: true; task: MovedTask; hiddenIn: string | null; leftProject: string | null }
+  | {
+      ok: true;
+      task: MovedTask;
+      hiddenIn: string | null;
+      leftProject: string | null;
+      /** AC-005.8: a bring back day taken away by moving to Ready or to someone. */
+      droppedBringBackOn: string | null;
+    }
   | { ok: false; code: "not_found" }
   | { ok: false; code: "place_not_found" }
   | { ok: false; code: "project_not_found" }
   | { ok: false; code: "project_not_active" }
   | { ok: false; code: "wrong_state" }
+  | { ok: false; code: "came_back" }
   | { ok: false; code: "invalid"; fields: MoveFields };
 
 export function movedTaskOf(
@@ -61,6 +75,8 @@ export function movedTaskOf(
     done_at: Date | null;
     trashed_at: Date | null;
     project_id: string | null;
+    due_on: string | null;
+    bring_back_on: string | null;
   },
   project?: ProjectNameAndState,
 ): MovedTask {
@@ -76,6 +92,8 @@ export function movedTaskOf(
     trashedAt: task.trashed_at,
     projectId: task.project_id,
     projectName: task.project_id ? (project?.name ?? null) : null,
+    dueOn: task.due_on,
+    bringBackOn: task.bring_back_on,
   };
 }
 
@@ -95,15 +113,21 @@ export async function moveTask(
     withWhom,
     today,
     project,
+    dueOn,
+    bringBackOn,
+    openedAs,
   }: {
     id: string;
     changeId: string;
     to: MoveTarget;
+    openedAs?: TaskState;
     words?: string;
     placeId?: string;
     withWhom?: string;
     today: string;
     project?: CardProject;
+    dueOn?: string | null;
+    bringBackOn?: string | null;
   },
   now: Date,
 ): Promise<MoveResult> {
@@ -124,6 +148,10 @@ export async function moveTask(
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
     const task = await lockTask(product, id);
     if (!task) return { ok: false, code: "not_found" };
+    // AC-005.12: it became a loose end while the screen had it open, so nothing is saved.
+    if (openedAs !== undefined && openedAs !== "unsorted" && task.state === "unsorted") {
+      return { ok: false, code: "came_back" };
+    }
     const currentProject = task.project_id ? await findProject(product, task.project_id) : null;
     const projectOf = currentProject
       ? { name: currentProject.name, state: currentProject.state }
@@ -154,14 +182,31 @@ export async function moveTask(
           ),
           hiddenIn: null,
           leftProject: null,
+          droppedBringBackOn: null,
         };
       }
-      return { ok: true, task: movedTaskOf(task, projectOf), hiddenIn: null, leftProject: null };
+      return {
+        ok: true,
+        task: movedTaskOf(task, projectOf),
+        hiddenIn: null,
+        leftProject: null,
+        droppedBringBackOn: null,
+      };
     }
     if (task.state === "trashed" || task.state === to) {
       return { ok: false, code: "wrong_state" };
     }
     const fromCard = task.state === "unsorted";
+    // AC-005.2: a card carries dates only for a loose end, and Delete ignores them.
+    const keepsDates = fromCard && to !== "trashed";
+    if (keepsDates) {
+      const dates = checkDates({ dueOn: dueOn ?? null, bringBackOn: bringBackOn ?? null, today });
+      if (Object.keys(dates).length > 0) return { ok: false, code: "invalid", fields: dates };
+      const handedToSomeone = to === "with_others" || (to === "done" && name !== null);
+      if (handedToSomeone && bringBackOn !== null && bringBackOn !== undefined) {
+        return { ok: false, code: "invalid", fields: { bringBackOn: "not_allowed" } };
+      }
+    }
 
     // AC-004.4: a card's quick buttons can join or make a project; Delete ignores it.
     let joined: { id: string; name: string } | null = null;
@@ -211,6 +256,7 @@ export async function moveTask(
         task: { ...movedTaskOf(task, projectOf), state: "trashed", trashedAt: now },
         hiddenIn: null,
         leftProject: null,
+        droppedBringBackOn: null,
       };
     }
 
@@ -220,6 +266,25 @@ export async function moveTask(
       : { ok: true as const, note: task.note };
     if (!note.ok) return { ok: false, code: "invalid", fields: { note: "too_long" } };
 
+    // AC-005.8: Ready now, and with someone, are not "coming back", so an ahead day is dropped.
+    // Later keeps a day only while it is ahead; an old one would return it at once.
+    const movingNow = to === "ready" || to === "with_others";
+    const droppedBringBackOn =
+      !keepsDates &&
+      movingNow &&
+      task.bring_back_on !== null &&
+      compareDays(task.bring_back_on, today) > 0
+        ? task.bring_back_on
+        : null;
+    const keptBringBackOn = keepsDates
+      ? (bringBackOn ?? null)
+      : movingNow
+        ? null
+        : to === "later"
+          ? isComingBack({ state: "later", bringBackOn: task.bring_back_on }, today)
+            ? task.bring_back_on
+            : null
+          : task.bring_back_on;
     const keepName = to === "done" && name === null ? task.with_whom : name;
     const keepDay = to === "done" && name === null ? task.handed_over_on : name ? today : null;
     const readySince = to === "ready" ? (task.ready_since ?? now) : null;
@@ -238,6 +303,9 @@ export async function moveTask(
         state_before_trash: null,
         trashed_at: null,
         project_id: joined ? joined.id : settle.projectId,
+        ...(keepsDates
+          ? { due_on: dueOn ?? null, bring_back_on: bringBackOn ?? null }
+          : { bring_back_on: keptBringBackOn }),
         words_before_sort: fromCard ? task.words : null,
         note_before_sort: fromCard ? task.note : null,
         ...recordChange(changeId, now),
@@ -263,9 +331,12 @@ export async function moveTask(
           : settle.projectId
             ? (currentProject?.name ?? null)
             : null,
+        dueOn: keepsDates ? (dueOn ?? null) : task.due_on,
+        bringBackOn: keepsDates ? (bringBackOn ?? null) : keptBringBackOn,
       },
       hiddenIn: settle.hiddenIn,
       leftProject: settle.leftProject,
+      droppedBringBackOn,
     };
   });
 }

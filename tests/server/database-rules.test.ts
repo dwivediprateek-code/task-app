@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createTestDatabase, refuseRealDatabase, type TestDatabase } from "../test-database.ts";
 import { brokenPrivacyRules } from "./database-rules.ts";
 
@@ -87,4 +88,147 @@ test.each(["accounts", "product"] as const)("the %s role can't create tables", a
 
 test.each(["taskapp_preview", "taskapp_live", "test_", ""])("tests refuse to use %j", (name) => {
   expect(() => refuseRealDatabase(name)).toThrow(/only use databases named test_/);
+});
+
+describe("R-009 the database keeps due and bring back dates to real days", () => {
+  let accountId: string;
+  const at = new Date("2026-12-14T09:00:00Z");
+
+  beforeAll(async () => {
+    accountId = randomUUID();
+    await real
+      .as("owner")
+      .insertInto("accounts")
+      .values({
+        id: accountId,
+        email: "dates@example.com",
+        email_key: "dates@example.com",
+        password_hash: "scrypt$17$8$1$a$b",
+        time_zone: "Europe/London",
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+  });
+
+  function dated(over: {
+    state?: "later" | "unsorted" | "with_others";
+    due_on?: string | null;
+    bring_back_on?: string | null;
+  }) {
+    return real
+      .as("owner")
+      .insertInto("tasks")
+      .values({
+        id: randomUUID(),
+        account_id: accountId,
+        words: "A dated task",
+        note: "",
+        state: over.state ?? "later",
+        place_id: null,
+        ready_since: null,
+        done_at: null,
+        last_change_id: null,
+        words_before_sort: null,
+        note_before_sort: null,
+        with_whom: over.state === "with_others" ? "Sam" : null,
+        handed_over_on: over.state === "with_others" ? "2026-12-14" : null,
+        state_before_trash: null,
+        trashed_at: null,
+        project_id: null,
+        trashed_with_project: false,
+        due_on: over.due_on ?? null,
+        bring_back_on: over.bring_back_on ?? null,
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+  }
+
+  test("a task saved without dates has none", async () => {
+    const id = randomUUID();
+    await real
+      .as("owner")
+      .insertInto("tasks")
+      .values({
+        id,
+        account_id: accountId,
+        words: "No dates",
+        note: "",
+        state: "unsorted",
+        place_id: null,
+        ready_since: null,
+        done_at: null,
+        last_change_id: null,
+        words_before_sort: null,
+        note_before_sort: null,
+        with_whom: null,
+        handed_over_on: null,
+        state_before_trash: null,
+        trashed_at: null,
+        project_id: null,
+        trashed_with_project: false,
+        due_on: null,
+        bring_back_on: null,
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+    const row = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["due_on", "bring_back_on"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(row).toEqual({ due_on: null, bring_back_on: null });
+  });
+
+  test("a due date is a real day in 2000 to 2099", async () => {
+    for (const day of ["2000-01-01", "2099-12-31", "2028-02-29"]) {
+      await dated({ due_on: day });
+    }
+    for (const day of ["1999-12-31", "2100-01-01", "2027-02-29"]) {
+      await expect(dated({ due_on: day })).rejects.toThrow(/due_on_fits|date\/time field/);
+    }
+  });
+
+  test("a bring back date is a real day in 2000 to 2099", async () => {
+    for (const day of ["2000-01-01", "2099-12-31", "2028-02-29"]) {
+      await dated({ bring_back_on: day });
+    }
+    for (const day of ["1999-12-31", "2100-01-01", "2027-02-29"]) {
+      await expect(dated({ bring_back_on: day })).rejects.toThrow(
+        /bring_back_on_fits|date\/time field/,
+      );
+    }
+  });
+
+  test("a loose end has no dates, because Unsorted is where a task that lost them goes", async () => {
+    await expect(dated({ state: "unsorted", due_on: "2026-12-20" })).rejects.toThrow(
+      /unsorted_has_no_dates/,
+    );
+    await expect(dated({ state: "unsorted", bring_back_on: "2026-12-20" })).rejects.toThrow(
+      /unsorted_has_no_dates/,
+    );
+  });
+
+  test("a task with someone has a due date but never a bring back date", async () => {
+    await dated({ state: "with_others", due_on: "2026-12-20" });
+    await expect(dated({ state: "with_others", bring_back_on: "2026-12-20" })).rejects.toThrow(
+      /with_others_has_no_bring_back/,
+    );
+  });
+
+  test("the product role may change only the two dates", async () => {
+    const granted = await sql<{ due: boolean; bring_back: boolean }>`
+      select has_column_privilege('taskapp_product', 'tasks', 'due_on', 'update') as due,
+        has_column_privilege('taskapp_product', 'tasks', 'bring_back_on', 'update') as bring_back
+    `.execute(real.as("owner"));
+    expect(granted.rows).toEqual([{ due: true, bring_back: true }]);
+
+    const accounts = await sql<{ allowed: boolean }>`
+      select has_column_privilege('taskapp_accounts', 'tasks', 'due_on', 'select') as allowed
+    `.execute(real.as("owner"));
+    expect(accounts.rows).toEqual([{ allowed: false }]);
+  });
 });

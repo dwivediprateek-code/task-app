@@ -3,6 +3,7 @@ import { firstOfLastDays, localDay } from "../../../shared/day.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables, ProjectRow, TaskRow } from "../../db/tables.ts";
 import { projectsById, projectsIn } from "../projects/index.ts";
+import { comingBackRows } from "./list-coming-back.ts";
 import { laterProjectIds } from "./project-tasks.ts";
 
 export type ListState = "with_others" | "later" | "done" | "trashed";
@@ -22,6 +23,9 @@ export type ListItem = {
   daysLeft: number | null;
   projectId: string | null;
   projectName: string | null;
+  /** AC-005.6: the dates it carries, so a list can say them. */
+  dueOn: string | null;
+  bringBackOn: string | null;
   /** AC-004.10: Trash took this task along with its project, so it can say so. */
   trashedWithProject: boolean;
 };
@@ -120,6 +124,8 @@ function itemOf(row: TaskRow, state: ListState, now: Date, projectName: string |
         : null,
     projectId: row.project_id,
     projectName,
+    dueOn: row.due_on,
+    bringBackOn: row.bring_back_on,
     trashedWithProject: row.trashed_with_project,
   };
 }
@@ -142,6 +148,8 @@ function projectItemOf(project: ProjectRow, state: ListState, now: Date): ListIt
         : null,
     projectId: null,
     projectName: null,
+    dueOn: null,
+    bringBackOn: null,
     trashedWithProject: false,
   };
 }
@@ -212,6 +220,7 @@ export type Counts = {
   unsorted: number;
   withOthers: number;
   later: number;
+  comingBack: number;
   done: number;
   trashed: number;
 };
@@ -232,6 +241,7 @@ export async function countStates(
   accountId: string,
   now: Date,
   timeZone: string,
+  today: string,
 ): Promise<Counts> {
   return withAccount(accountId, async (product) => {
     const unsorted = Number(
@@ -244,6 +254,7 @@ export async function countStates(
       )?.count ?? 0,
     );
     const withOthers = await countRows(product, "with_others", now, timeZone);
+    const comingBack = (await comingBackRows(product, today)).length;
     const later = await countRows(product, "later", now, timeZone);
     const done = await countRows(product, "done", now, timeZone);
     const trashed = await countRows(product, "trashed", now, timeZone);
@@ -251,6 +262,7 @@ export async function countStates(
     return {
       unsorted,
       withOthers,
+      comingBack,
       later: later + (await projectRowsFor(product, "later", now, timeZone)).length,
       done: done + (await projectRowsFor(product, "done", now, timeZone)).length,
       trashed: trashed + (await projectRowsFor(product, "trashed", now, timeZone)).length,

@@ -1,0 +1,29 @@
+.date-fields {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.date-fields legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+}
+
+.date-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.date-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.date-message {
+  margin: 0;
+  font-weight: 700;
+}

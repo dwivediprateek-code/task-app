@@ -12,6 +12,7 @@ import {
   getTask,
   isChangeId,
   isTaskId,
+  listComingBack,
   listReady,
   listState,
   listUnsorted,
@@ -22,6 +23,7 @@ import {
   undoFinish,
 } from "../features/tasks/index.ts";
 import { requiresSignIn } from "./signed-in.ts";
+import { startsToday } from "./today.ts";
 
 export type TaskDeps = { database: Database; config: Config; now: () => Date };
 
@@ -42,15 +44,20 @@ const sortBody = z.object({
   placeId: z.string().optional(),
   withWhom: z.string().optional(),
   project: cardProjectBody.optional(),
+  dueOn: z.string().nullable().optional(),
+  bringBackOn: z.string().nullable().optional(),
 });
 
 const moveBody = z.object({
   changeId: z.string(),
   to: z.enum(["ready", "with_others", "later", "done", "trashed"]),
+  openedAs: z.enum(["unsorted", "ready", "with_others", "later", "done", "trashed"]).optional(),
   words: z.string().optional(),
   placeId: z.string().optional(),
   withWhom: z.string().optional(),
   project: cardProjectBody.optional(),
+  dueOn: z.string().nullable().optional(),
+  bringBackOn: z.string().nullable().optional(),
 });
 
 const undoBody = z.object({
@@ -66,6 +73,9 @@ const editBody = z.object({
   note: z.string().optional(),
   placeId: z.string().nullable().optional(),
   projectId: z.string().nullable().optional(),
+  dueOn: z.string().nullable().optional(),
+  bringBackOn: z.string().nullable().optional(),
+  openedAs: z.enum(["unsorted", "ready", "with_others", "later", "done", "trashed"]).optional(),
 });
 
 function accountOf(request: FastifyRequest): string | null {
@@ -74,15 +84,19 @@ function accountOf(request: FastifyRequest): string | null {
 
 export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): void {
   const guard = requiresSignIn(deps);
+  const today = startsToday(deps);
 
   // AC-001.5: the list says only which thoughts have a note; the note loads when opened.
-  server.get("/api/tasks", { preHandler: guard }, async (request, reply) => {
+  server.get("/api/tasks", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
     const state = (request.query as Record<string, unknown> | undefined)?.["state"];
     if (state === "unsorted") return listUnsorted(deps.database.withAccount, accountId);
-    if (state === "ready") return listReady(deps.database.withAccount, accountId);
+    if (state === "ready") return listReady(deps.database.withAccount, accountId, request.today);
+    if (state === "coming_back") {
+      return listComingBack(deps.database.withAccount, accountId, request.today);
+    }
     if (state === "with_others" || state === "later" || state === "done" || state === "trashed") {
       const now = deps.now();
       const timeZone = await accountTimeZone(deps.database.accounts, accountId);
@@ -91,26 +105,26 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     return reply.code(422).send({ code: "invalid", fields: {} });
   });
 
-  server.get("/api/tasks/counts", { preHandler: guard }, async (request, reply) => {
+  server.get("/api/tasks/counts", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
     const now = deps.now();
     const timeZone = await accountTimeZone(deps.database.accounts, accountId);
-    return countStates(deps.database.withAccount, accountId, now, timeZone);
+    return countStates(deps.database.withAccount, accountId, now, timeZone, request.today);
   });
 
-  server.get("/api/tasks/:id", { preHandler: guard }, async (request, reply) => {
+  server.get("/api/tasks/:id", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
     const id = (request.params as { id?: string }).id ?? "";
-    const task = await getTask(deps.database.withAccount, accountId, id);
+    const task = await getTask(deps.database.withAccount, accountId, id, request.today);
     if (!task) return reply.code(404).send({ code: "not_found" });
     return task;
   });
 
   // AC-003.8: only the fields someone changed, so two devices don't overwrite each other.
-  server.patch("/api/tasks/:id", { preHandler: guard }, async (request, reply) => {
+  server.patch("/api/tasks/:id", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -133,6 +147,10 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         ...(body.data.note === undefined ? {} : { note: body.data.note }),
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
         ...(body.data.projectId === undefined ? {} : { projectId: body.data.projectId }),
+        ...(body.data.dueOn === undefined ? {} : { dueOn: body.data.dueOn }),
+        ...(body.data.bringBackOn === undefined ? {} : { bringBackOn: body.data.bringBackOn }),
+        ...(body.data.openedAs === undefined ? {} : { openedAs: body.data.openedAs }),
+        today: request.today,
       },
       deps.now(),
     );
@@ -147,12 +165,13 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       if (result.code === "project_not_active") {
         return reply.code(409).send({ code: "project_not_active" });
       }
+      if (result.code === "came_back") return reply.code(409).send({ code: "came_back" });
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
-    return result.task;
+    return { ...result.task, droppedBringBackOn: result.droppedBringBackOn };
   });
 
-  server.post("/api/tasks", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -177,7 +196,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
   });
 
   // AC-002.1 to AC-002.3: the card's one save, carrying the change ID made on the device.
-  server.post("/api/tasks/:id/sort", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks/:id/sort", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -203,6 +222,8 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
         ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
         ...(body.data.project === undefined ? {} : { project: body.data.project }),
+        ...(body.data.dueOn === undefined ? {} : { dueOn: body.data.dueOn }),
+        ...(body.data.bringBackOn === undefined ? {} : { bringBackOn: body.data.bringBackOn }),
       },
       now,
     );
@@ -223,7 +244,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
   });
 
   // AC-003.2: the three quick actions on a card, all or nothing.
-  server.post("/api/tasks/:id/move", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks/:id/move", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -250,6 +271,9 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
         ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
         ...(body.data.project === undefined ? {} : { project: body.data.project }),
+        ...(body.data.dueOn === undefined ? {} : { dueOn: body.data.dueOn }),
+        ...(body.data.bringBackOn === undefined ? {} : { bringBackOn: body.data.bringBackOn }),
+        ...(body.data.openedAs === undefined ? {} : { openedAs: body.data.openedAs }),
       },
       now,
     );
@@ -261,16 +285,25 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       ) {
         return reply.code(404).send({ code: result.code });
       }
-      if (result.code === "wrong_state" || result.code === "project_not_active") {
+      if (
+        result.code === "wrong_state" ||
+        result.code === "project_not_active" ||
+        result.code === "came_back"
+      ) {
         return reply.code(409).send({ code: result.code });
       }
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
-    return { ...result.task, hiddenIn: result.hiddenIn, leftProject: result.leftProject };
+    return {
+      ...result.task,
+      hiddenIn: result.hiddenIn,
+      leftProject: result.leftProject,
+      droppedBringBackOn: result.droppedBringBackOn,
+    };
   });
 
   // AC-003.7: putting a trashed task back where it was.
-  server.post("/api/tasks/:id/restore", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks/:id/restore", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -289,6 +322,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       accountId,
       { id, changeId: body.data.changeId, undoes: body.data.undoes },
       deps.now(),
+      request.today,
     );
     if (!result.ok) {
       if (result.code === "not_found" || result.code === "place_not_found") {
@@ -302,11 +336,13 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       placeReplaced: result.placeReplaced,
       hiddenIn: result.hiddenIn,
       leftProject: result.leftProject,
+      comingBackOn: result.comingBackOn,
+      returned: result.returned,
     };
   });
 
   // AC-002.9: ticking, and undoing it while the task is still on screen.
-  server.post("/api/tasks/:id/done", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks/:id/done", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -332,62 +368,71 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     return result.task;
   });
 
-  server.post("/api/tasks/:id/undo-done", { preHandler: guard }, async (request, reply) => {
-    const accountId = accountOf(request);
-    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+  server.post(
+    "/api/tasks/:id/undo-done",
+    { preHandler: [guard, today] },
+    async (request, reply) => {
+      const accountId = accountOf(request);
+      if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
-    const id = (request.params as { id?: string }).id ?? "";
-    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+      const id = (request.params as { id?: string }).id ?? "";
+      if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
 
-    const body = undoBody.safeParse(request.body);
-    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
-    const fields: Record<string, string> = {};
-    if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
-    if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
-    if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
+      const body = undoBody.safeParse(request.body);
+      if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+      const fields: Record<string, string> = {};
+      if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
+      if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
+      if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
 
-    const result = await undoFinish(
-      deps.database.withAccount,
-      accountId,
-      { id, changeId: body.data.changeId, undoes: body.data.undoes },
-      deps.now(),
-    );
-    if (!result.ok) {
-      if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
-      return reply.code(409).send({ code: "changed" });
-    }
-    return { ...result.task, hiddenIn: result.hiddenIn, leftProject: result.leftProject };
-  });
+      const result = await undoFinish(
+        deps.database.withAccount,
+        accountId,
+        { id, changeId: body.data.changeId, undoes: body.data.undoes },
+        deps.now(),
+        request.today,
+      );
+      if (!result.ok) {
+        if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
+        return reply.code(409).send({ code: "changed" });
+      }
+      return { ...result.task, hiddenIn: result.hiddenIn, leftProject: result.leftProject };
+    },
+  );
 
   // AC-002.5 and AC-003.3: undo puts the loose end back exactly as it was.
-  server.post("/api/tasks/:id/undo-card", { preHandler: guard }, async (request, reply) => {
-    const accountId = accountOf(request);
-    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+  server.post(
+    "/api/tasks/:id/undo-card",
+    { preHandler: [guard, today] },
+    async (request, reply) => {
+      const accountId = accountOf(request);
+      if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
-    const id = (request.params as { id?: string }).id ?? "";
-    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+      const id = (request.params as { id?: string }).id ?? "";
+      if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
 
-    const body = undoBody.safeParse(request.body);
-    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
-    const fields: Record<string, string> = {};
-    if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
-    if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
-    if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
+      const body = undoBody.safeParse(request.body);
+      if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+      const fields: Record<string, string> = {};
+      if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
+      if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
+      if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
 
-    const result = await undoCard(
-      deps.database.withAccount,
-      accountId,
-      { id, changeId: body.data.changeId, undoes: body.data.undoes },
-      deps.now(),
-    );
-    if (!result.ok) {
-      if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
-      return reply.code(409).send({ code: "changed" });
-    }
-    return {
-      ...result.task,
-      project: result.project,
-      projectKept: result.projectKept,
-    };
-  });
+      const result = await undoCard(
+        deps.database.withAccount,
+        accountId,
+        { id, changeId: body.data.changeId, undoes: body.data.undoes },
+        deps.now(),
+      );
+      if (!result.ok) {
+        if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
+        return reply.code(409).send({ code: "changed" });
+      }
+      return {
+        ...result.task,
+        project: result.project,
+        projectKept: result.projectKept,
+      };
+    },
+  );
 }

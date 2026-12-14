@@ -27,7 +27,7 @@ One server program sends the screens and answers their requests. There are no ot
 | `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
 | `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
 | `src/web/ui` | Buttons, fields, colours, and the rows shared by more than one screen | `shared` |
-| `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card, ticks, projects and the "What's next" queue | `shared` |
+| `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card, ticks, projects, the "What's next" queue, the account's day and the date fields | `shared` |
 | `src/web/features/<area>` | Screens | `shared`, `web/ui`, `web/data` |
 | `src/web/app` | Menu, addresses, shortcuts | Everything in `web` |
 | `migrations` | Numbered SQL files | |
@@ -41,7 +41,8 @@ One server program sends the screens and answers their requests. There are no ot
 | Everything that matters | PostgreSQL |
 | Unsent thoughts, last loaded lists | The device, kept apart by account (feature 010) |
 | A half-filled card | Memory only. Leaving asks first |
-| Stuck, overdue, order, counts | Worked out when shown, never stored |
+| Stuck, overdue, coming back, order, counts | Worked out when shown, never stored |
+| The day it is, and the account's time zone | The server works it out and sends it with every answer (`taskapp-today`); the browser keeps it for the screens |
 | A tick's five seconds, and a filed card's undo | Memory only, until the next change or leaving |
 | Which projects Ready has asked "What's next?" about | Memory only, for that visit of Ready |
 
@@ -81,8 +82,9 @@ Tests use throwaway databases named `test_…` and refuse to run against any oth
 
 ## Time and clean-up
 
-- Moments are in UTC, and days are worked out in the account's time zone.
-- "Bring back on" for a Later task is applied when that account's lists are next loaded. It gives the same result however often it runs, and works if the computer was off that day.
+- Moments are in UTC, and days are worked out in the account's time zone. A due date or a "bring back on" day is a plain day, with no time and no time zone, and compares as text.
+- The server sends the day it is with every task and project answer, so a device set to another time zone never decides which day it is.
+- "Bring back on" for a Later task is applied when that account's lists are next loaded. It gives the same result however often it runs, and works if the computer was off that day. A Later project's tasks wait for the project instead.
 - At server start and once a day, the server removes Trash older than 30 days in small batches. Old sessions are removed at start and every hour.
 
 ## Changes sent by a device

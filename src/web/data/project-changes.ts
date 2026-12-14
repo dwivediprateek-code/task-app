@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { uuidv7 } from "uuidv7";
-import type { ProjectState, ProjectView, RestoreProjectResult } from "./projects.ts";
+import type { MovedProject, ProjectState, ProjectView, RestoreProjectResult } from "./projects.ts";
 import { addStep, createProject, editProject, moveProject, restoreProject } from "./projects.ts";
 import { queryClient } from "./query-client.ts";
 import { refreshAfterChange } from "./refresh.ts";
@@ -22,7 +22,7 @@ type StepInput = { projectId: string; id: string; words: string; placeId: string
 export type ProjectChanges = {
   create: (input: CreateInput) => Promise<Answer<ProjectView>>;
   edit: (input: EditInput) => Promise<Answer<ProjectView>>;
-  move: (input: MoveInput) => Promise<Answer<ProjectView>>;
+  move: (input: MoveInput) => Promise<Answer<MovedProject>>;
   restore: (input: RestoreInput) => Promise<Answer<RestoreProjectResult>>;
   addStep: (input: StepInput) => Promise<Answer<TaskDetail>>;
   forget: () => void;
@@ -53,7 +53,7 @@ export function createProjectChanges({
   makeId: () => string;
   create: (input: CreateInput & { changeId: string }) => Promise<Answer<ProjectView>>;
   edit: (input: EditInput & { changeId: string }) => Promise<Answer<ProjectView>>;
-  move: (input: MoveInput & { changeId: string }) => Promise<Answer<ProjectView>>;
+  move: (input: MoveInput & { changeId: string }) => Promise<Answer<MovedProject>>;
   restore: (input: RestoreInput & { changeId: string }) => Promise<Answer<RestoreProjectResult>>;
   addStep: (input: StepInput & { changeId: string }) => Promise<Answer<TaskDetail>>;
 }): ProjectChanges {

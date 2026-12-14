@@ -5,12 +5,12 @@ import { refreshAfterChange } from "./refresh.ts";
 import type { Answer } from "./request.ts";
 import { pageAccountNow } from "./session.ts";
 import {
+  type EditedTask,
   editTask,
   type MovedAnswer,
   moveTask,
   type RestoreResult,
   restoreTask,
-  type TaskDetail,
 } from "./tasks.ts";
 
 type MoveTo = "ready" | "with_others" | "later" | "done" | "trashed";
@@ -18,6 +18,7 @@ type MoveTo = "ready" | "with_others" | "later" | "done" | "trashed";
 type MoveInput = {
   id: string;
   to: MoveTo;
+  openedAs?: "unsorted" | "ready" | "with_others" | "later" | "done" | "trashed";
   words?: string;
   placeId?: string;
   withWhom?: string;
@@ -29,12 +30,15 @@ type EditInput = {
   note?: string;
   placeId?: string | null;
   projectId?: string | null;
+  dueOn?: string | null;
+  bringBackOn?: string | null;
+  openedAs?: "unsorted" | "ready" | "with_others" | "later" | "done" | "trashed";
 };
 
 export type TaskChanges = {
   move: (input: MoveInput) => Promise<Answer<MovedAnswer>>;
   restore: (input: RestoreInput) => Promise<Answer<RestoreResult>>;
-  edit: (input: EditInput) => Promise<Answer<TaskDetail>>;
+  edit: (input: EditInput) => Promise<Answer<EditedTask>>;
   forget: () => void;
 };
 
@@ -56,7 +60,7 @@ export function createTaskChanges({
   makeId: () => string;
   move: (input: MoveInput & { changeId: string }) => Promise<Answer<MovedAnswer>>;
   restore: (input: RestoreInput & { changeId: string }) => Promise<Answer<RestoreResult>>;
-  edit: (input: EditInput & { changeId: string }) => Promise<Answer<TaskDetail>>;
+  edit: (input: EditInput & { changeId: string }) => Promise<Answer<EditedTask>>;
 }): TaskChanges {
   const changeIds = new Map<string, string>();
   const running = new Map<string, Promise<unknown>>();
@@ -121,7 +125,8 @@ export function createTaskChanges({
         (answer) => {
           const account = accountId();
           if (!account) return;
-          client.setQueryData(["task", account, input.id], answer);
+          const { droppedBringBackOn: _dropped, ...task } = answer;
+          client.setQueryData(["task", account, input.id], task);
         },
       );
     },

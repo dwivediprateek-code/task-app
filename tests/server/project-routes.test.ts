@@ -170,7 +170,7 @@ describe("AC-004.1 adding and editing a project", () => {
     const list = await listHere(browser);
     expect(list.statusCode).toBe(200);
     expect(list.json()).toEqual([
-      { id, name: "Move house", ready: 0, withOthers: 0, lastChangeId: changeId },
+      { id, name: "Move house", ready: 0, withOthers: 0, comingBack: 0, lastChangeId: changeId },
     ]);
   });
 
@@ -317,6 +317,7 @@ describe("AC-004.1 and AC-004.5 the Projects list", () => {
         name: "beetle",
         ready: 0,
         withOthers: 0,
+        comingBack: 0,
         lastChangeId: stuckBeetle.changeId,
       },
       {
@@ -324,6 +325,7 @@ describe("AC-004.1 and AC-004.5 the Projects list", () => {
         name: "Zebra",
         ready: 0,
         withOthers: 0,
+        comingBack: 0,
         lastChangeId: stuckZebra.changeId,
       },
       {
@@ -331,6 +333,7 @@ describe("AC-004.1 and AC-004.5 the Projects list", () => {
         name: "Apple",
         ready: 1,
         withOthers: 0,
+        comingBack: 0,
         lastChangeId: movingApple.changeId,
       },
       {
@@ -338,6 +341,7 @@ describe("AC-004.1 and AC-004.5 the Projects list", () => {
         name: "Cherry",
         ready: 2,
         withOthers: 1,
+        comingBack: 0,
         lastChangeId: movingCherry.changeId,
       },
     ]);
@@ -520,6 +524,8 @@ describe("AC-004.2 adding a step", () => {
         readySince: clock.toISOString(),
         projectId: id,
         projectName: "Move house",
+        dueOn: null,
+        bringBackOn: null,
       },
     ]);
   });
@@ -1047,6 +1053,7 @@ describe("AC-004.10 deleting and restoring a project", () => {
     expect(restored.json()).toEqual({
       project: expect.objectContaining({ id, state: "active" }),
       placesReplaced: 0,
+      returned: 0,
     });
 
     const body = (await projectHere(browser, id)).json() as {

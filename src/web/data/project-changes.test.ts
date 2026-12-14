@@ -33,6 +33,8 @@ function detail(): TaskDetail {
     lastChangeId: null,
     projectId,
     projectName: "Move house",
+    dueOn: null,
+    bringBackOn: null,
   };
 }
 

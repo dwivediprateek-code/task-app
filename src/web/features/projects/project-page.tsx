@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { bringBackWords } from "../../../shared/dates.ts";
 import {
   checkProject,
   deleteQuestion,
@@ -10,9 +11,11 @@ import {
 import { projectChanges } from "../../data/project-changes.ts";
 import type { ProjectState, ProjectTask } from "../../data/projects.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
+import { useToday } from "../../data/today.ts";
 import { useProject } from "../../data/use-project.ts";
 import { Button } from "../../ui/button.tsx";
 import { ChoiceDialog } from "../../ui/choice-dialog.tsx";
+import { DueWords } from "../../ui/date-words.tsx";
 import { TickRow } from "../../ui/tick-row.tsx";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { AddStep } from "./add-step.tsx";
@@ -41,7 +44,15 @@ function TaskWords({ task, from }: { task: ProjectTask; from: string }) {
 }
 
 /** AC-004.3: a task that isn't ready still belongs on its project's page, with where it is. */
-function TaskMeta({ task }: { task: ProjectTask }) {
+function TaskMeta({ task, today }: { task: ProjectTask; today: string }) {
+  if (task.group === "coming_back" && task.bringBackOn) {
+    return (
+      <span className="project-task-meta">
+        {bringBackWords(task.bringBackOn, today)},{" "}
+        {task.state === "ready" ? "in Ready" : "to sort again"}
+      </span>
+    );
+  }
   if (task.state === "with_others") {
     return (
       <span className="project-task-meta">
@@ -50,7 +61,14 @@ function TaskMeta({ task }: { task: ProjectTask }) {
       </span>
     );
   }
-  if (task.state === "later") return <span className="project-task-meta">Later</span>;
+  if (task.state === "later") {
+    return (
+      <span className="project-task-meta">
+        Later
+        {task.bringBackOn ? ` · ${bringBackWords(task.bringBackOn, today)}` : ""}
+      </span>
+    );
+  }
   return null;
 }
 
@@ -59,6 +77,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
   const project = useProject(accountId, id);
   const at = useLocation();
   const navigate = useNavigate();
+  const today = useToday();
   const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
   const ticked = useTicked();
   const from = `/projects/${id}`;
@@ -225,6 +244,9 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
         handedOverOn: null,
         readySince: entry.task.readySince,
         doneAt: null,
+        dueOn: entry.task.dueOn,
+        bringBackOn: null,
+        group: "ready",
         lastChangeId: null,
       });
     }
@@ -235,7 +257,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
     state: "active" as const,
     ready: shown.filter((task) => task.state === "ready").length,
     withOthers: shown.filter((task) => task.state === "with_others").length,
-    comingBack: 0,
+    comingBack: project.data?.tasks.filter((task) => task.group === "coming_back").length ?? 0,
   };
   const stuck = project.data?.state === "active" && isStuck(line);
 
@@ -370,48 +392,66 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
             </form>
           ) : null}
 
-          {shown.length > 0 ? (
-            <ul className="ready-tasks project-tasks">
-              {shown.map((task) => {
-                if (task.state !== "ready") {
-                  return (
-                    <li className="project-task" data-project-task={task.id} key={task.id}>
-                      <TaskWords task={task} from={from} />
-                      <TaskMeta task={task} />
-                    </li>
-                  );
-                }
-                const entry = tickMap.get(task.id);
-                return (
-                  <TickRow
-                    key={task.id}
-                    task={task}
-                    done={done.has(task.id)}
-                    entry={entry}
-                    linkState={{ from }}
-                    dataName="project-task"
-                    onTick={() => {
-                      setAnnouncement("Done");
-                      void ticking.tick({
-                        id: task.id,
-                        words: task.words,
-                        placeId: task.placeId ?? "",
-                        readySince: task.readySince ?? new Date().toISOString(),
-                        projectId: id,
-                        projectName: project.data?.name ?? null,
-                      });
-                    }}
-                    onUndo={() => {
-                      setAnnouncement("Undone");
-                      void ticking.undo(task.id);
-                    }}
-                    onRetry={() => void ticking.retry(task.id)}
-                    onHold={(held, kind) => ticking.hold(task.id, kind, held)}
-                  />
-                );
-              })}
-            </ul>
-          ) : null}
+          {(
+            [
+              ["ready", "Ready"],
+              ["with_others", "With others"],
+              ["coming_back", "Coming back"],
+              ["later", "Later"],
+            ] as const
+          ).map(([group, title]) => {
+            const inside = shown.filter((task) => task.group === group);
+            if (inside.length === 0) return null;
+            return (
+              <section className="project-group" key={group}>
+                <h2>{title}</h2>
+                <ul className="ready-tasks project-tasks">
+                  {inside.map((task) => {
+                    if (group === "ready") {
+                      const entry = tickMap.get(task.id);
+                      return (
+                        <TickRow
+                          key={task.id}
+                          task={task}
+                          done={done.has(task.id)}
+                          entry={entry}
+                          linkState={{ from }}
+                          dataName="project-task"
+                          under={<DueWords dueOn={task.dueOn} today={today} />}
+                          onTick={() => {
+                            setAnnouncement("Done");
+                            void ticking.tick({
+                              id: task.id,
+                              words: task.words,
+                              placeId: task.placeId ?? "",
+                              readySince: task.readySince ?? new Date().toISOString(),
+                              dueOn: task.dueOn,
+                              bringBackOn: task.bringBackOn,
+                              projectId: id,
+                              projectName: project.data?.name ?? null,
+                            });
+                          }}
+                          onUndo={() => {
+                            setAnnouncement("Undone");
+                            void ticking.undo(task.id);
+                          }}
+                          onRetry={() => void ticking.retry(task.id)}
+                          onHold={(held, kind) => ticking.hold(task.id, kind, held)}
+                        />
+                      );
+                    }
+                    return (
+                      <li className="project-task" data-project-task={task.id} key={task.id}>
+                        <TaskWords task={task} from={from} />
+                        <TaskMeta task={task} today={today} />
+                        <DueWords dueOn={task.dueOn} today={today} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
 
           {project.data.state === "active" ? (
             <AddStep accountId={accountId} projectId={id} />

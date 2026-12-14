@@ -46,6 +46,9 @@ const task = {
   handedOverOn: null,
   readySince: "2026-12-13T09:00:00.000Z",
   doneAt: null,
+  dueOn: null,
+  bringBackOn: null,
+  group: "ready",
   trashedAt: null,
   lastChangeId: "018f0000-0000-7000-8000-000000000004",
   projectId: project.id,
@@ -54,13 +57,29 @@ const task = {
 
 test("the Projects list is asked for on its own", async () => {
   const mock = fakeFetch([
-    { id: project.id, name: project.name, ready: 2, withOthers: 1, lastChangeId: "c" },
+    {
+      id: project.id,
+      name: project.name,
+      ready: 2,
+      withOthers: 1,
+      comingBack: 0,
+      lastChangeId: "c",
+    },
   ]);
   const answer = await listProjects();
   expect(mock.mock.calls[0]).toEqual(["/api/projects", expect.objectContaining({ method: "GET" })]);
   expect(answer).toEqual({
     ok: true,
-    data: [{ id: project.id, name: project.name, ready: 2, withOthers: 1, lastChangeId: "c" }],
+    data: [
+      {
+        id: project.id,
+        name: project.name,
+        ready: 2,
+        withOthers: 1,
+        comingBack: 0,
+        lastChangeId: "c",
+      },
+    ],
   });
 });
 
@@ -144,8 +163,8 @@ test("a needed choice comes back with its counts", async () => {
 });
 
 test("restoring a project says how many places were replaced", async () => {
-  const mock = fakeFetch({ project, placesReplaced: 2 });
+  const mock = fakeFetch({ project, placesReplaced: 2, returned: 0 });
   const answer = await restoreProject({ id: project.id, changeId: "change-5" });
   expect(mock.mock.calls[0]?.[0]).toBe(`/api/projects/${project.id}/restore`);
-  expect(answer).toEqual({ ok: true, data: { project, placesReplaced: 2 } });
+  expect(answer).toEqual({ ok: true, data: { project, placesReplaced: 2, returned: 0 } });
 });

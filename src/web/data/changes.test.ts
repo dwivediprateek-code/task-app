@@ -20,8 +20,11 @@ function moved(words = "Task"): MovedAnswer {
     trashedAt: null,
     projectId: null,
     projectName: null,
+    dueOn: null,
+    bringBackOn: null,
     hiddenIn: null,
     leftProject: null,
+    droppedBringBackOn: null,
   };
 }
 
@@ -40,6 +43,8 @@ function detail(words = "Task"): TaskDetail {
     lastChangeId: null,
     projectId: null,
     projectName: null,
+    dueOn: null,
+    bringBackOn: null,
   };
 }
 

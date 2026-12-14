@@ -1,10 +1,14 @@
-import { hiddenInLater, leftProject } from "../../../shared/projects.ts";
+import { shortDay } from "../../../shared/dates.ts";
+import { hiddenInLater, leftProject, returnedWords } from "../../../shared/projects.ts";
 import { taskChanges } from "../../data/changes.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import type { ListItem } from "../../data/tasks.ts";
+import { useToday } from "../../data/today.ts";
+import { dueText } from "../../ui/date-words.tsx";
 import { type ListAction, ListScreen } from "./list-screen.tsx";
 
 export function Trash({ accountId }: { accountId: string }) {
+  const today = useToday();
   function actionsFor(task: ListItem): ListAction[] {
     if (task.kind === "project") {
       return [
@@ -13,13 +17,15 @@ export function Trash({ accountId }: { accountId: string }) {
           async run() {
             const answer = await projectChanges.restore({ id: task.id });
             if (!answer.ok) return { ok: false, code: answer.code };
+            const notices: string[] = [];
             if (answer.data.placesReplaced > 0) {
-              return {
-                ok: true,
-                notice: "Restored. Some places were gone, so those tasks are in Anywhere.",
-              };
+              notices.push("Some places were gone, so those tasks are in Anywhere.");
             }
-            return { ok: true, notice: "Restored." };
+            if (answer.data.returned > 0) notices.push(returnedWords(answer.data.returned));
+            return {
+              ok: true,
+              notice: notices.length > 0 ? `Restored. ${notices.join(" ")}` : "Restored.",
+            };
           },
         },
       ];
@@ -33,6 +39,10 @@ export function Trash({ accountId }: { accountId: string }) {
           if (!answer.ok) return { ok: false, code: answer.code };
 
           const notices: string[] = [];
+          if (answer.data.returned) notices.push("Its day has come, so it's in Unsorted.");
+          else if (answer.data.comingBackOn) {
+            notices.push(`It's in Coming back until ${shortDay(answer.data.comingBackOn, today)}.`);
+          }
           if (answer.data.leftProject)
             notices.push(leftProject(answer.data.leftProject, "trashed"));
           if (answer.data.hiddenIn) notices.push(hiddenInLater(answer.data.hiddenIn));
@@ -52,13 +62,14 @@ export function Trash({ accountId }: { accountId: string }) {
       title="Trash"
       empty="Trash is empty."
       emptyLink={{ to: "/unsorted", label: "Go to Unsorted" }}
-      metaFor={(task) =>
-        task.kind === "project"
-          ? "Project"
-          : task.trashedWithProject && task.projectName
-            ? `Deleted with ${task.projectName}`
-            : ""
-      }
+      metaFor={(task) => {
+        if (task.kind === "project") return "Project";
+        const deleted =
+          task.trashedWithProject && task.projectName ? `Deleted with ${task.projectName}` : "";
+        // AC-005.8: Trash never calls a task overdue.
+        const due = dueText(task.dueOn, today, { allowOverdue: false });
+        return [deleted, due].filter(Boolean).join(" · ");
+      }}
       actionsFor={actionsFor}
     />
   );

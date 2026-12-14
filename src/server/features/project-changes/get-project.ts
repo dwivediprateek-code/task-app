@@ -9,10 +9,11 @@ export async function getProject(
   withAccount: Database["withAccount"],
   accountId: string,
   id: string,
+  today: string,
 ): Promise<ProjectDetail | null> {
   return withAccount(accountId, async (product) => {
     const project = await findProject(product, id);
     if (!project) return null;
-    return { ...projectViewOf(project), tasks: await projectTasks(product, id) };
+    return { ...projectViewOf(project), tasks: await projectTasks(product, id, today) };
   });
 }

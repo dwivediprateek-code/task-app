@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { request } from "./request.ts";
+import { forgetToday, todayNow } from "./today.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -48,4 +49,22 @@ test("AC-001.7 no answer in 10 seconds is a failure, not a wait forever", async 
   expect(timeout).toHaveBeenCalledWith(10_000);
   controller.abort();
   await expect(answer).resolves.toEqual({ ok: false, status: 0, code: "unreachable" });
+});
+
+test("AC-005.11 every answer tells the screen which day the server thinks it is", async () => {
+  forgetToday();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "content-type": "application/json", "taskapp-today": "2026-12-15" },
+        }),
+    ),
+  );
+
+  await request("/api/tasks?state=ready", z.object({ ok: z.boolean() }));
+  expect(todayNow()).toBe("2026-12-15");
+  forgetToday();
 });

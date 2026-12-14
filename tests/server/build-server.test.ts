@@ -59,3 +59,18 @@ test("a screen is never cached", async () => {
   }
   await server.close();
 });
+
+// The browser tests need two routes the product must never have (design, "Tests and the calendar").
+test("the product server has no test-only route", async () => {
+  const server = await build(true);
+  for (const url of ["/test/dates", "/test/time-zone"]) {
+    const response = await server.inject({
+      method: "POST",
+      url,
+      headers: { origin: "http://127.0.0.1:4310" },
+      payload: {},
+    });
+    expect(response.statusCode).toBe(404);
+  }
+  await server.close();
+});

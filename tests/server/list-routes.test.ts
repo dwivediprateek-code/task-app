@@ -271,7 +271,14 @@ describe("AC-003.4 to AC-003.7 the lists' order and fields", () => {
       headers: headersOf(browser),
     });
     expect(counts.statusCode).toBe(200);
-    expect(counts.json()).toEqual({ unsorted: 1, withOthers: 1, later: 1, done: 1, trashed: 1 });
+    expect(counts.json()).toEqual({
+      unsorted: 1,
+      withOthers: 1,
+      later: 1,
+      comingBack: 0,
+      done: 1,
+      trashed: 1,
+    });
   });
 
   test("a second account's lists and counts are empty", async () => {
@@ -291,6 +298,13 @@ describe("AC-003.4 to AC-003.7 the lists' order and fields", () => {
       url: "/api/tasks/counts",
       headers: headersOf(theirs),
     });
-    expect(counts.json()).toEqual({ unsorted: 0, withOthers: 0, later: 0, done: 0, trashed: 0 });
+    expect(counts.json()).toEqual({
+      unsorted: 0,
+      withOthers: 0,
+      later: 0,
+      comingBack: 0,
+      done: 0,
+      trashed: 0,
+    });
   });
 });

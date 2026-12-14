@@ -1,6 +1,6 @@
 # 005 Dates
 
-Status: Approved
+Status: Done
 Implements: R-005 (dates), R-006 (due order and words), R-007 (a coming back task keeps a project moving), R-008 (dates in lists and on a task), R-009, R-002, N-002
 Devices: phone, desktop
 

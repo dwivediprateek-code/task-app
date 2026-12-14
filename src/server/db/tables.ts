@@ -77,6 +77,9 @@ export type TaskRow = {
   project_id: string | null;
   /** True when Trash took it along with its project, so restoring the project brings it back (0005). */
   trashed_with_project: boolean;
+  /** Plain days, in the account's time zone, with no time and no time zone (0006). */
+  due_on: string | null;
+  bring_back_on: string | null;
   created_at: Date;
   updated_at: Date;
 };

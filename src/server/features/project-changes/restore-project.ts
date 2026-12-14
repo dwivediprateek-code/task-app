@@ -1,12 +1,12 @@
 import type { Database } from "../../db/open-database.ts";
 import { takeTurn } from "../../db/take-turn.ts";
 import { findProject, type ProjectView, projectViewOf } from "../projects/index.ts";
-import { restoreProjectTasks } from "../tasks/index.ts";
+import { bringBackDue, countDueBackForProject, restoreProjectTasks } from "../tasks/index.ts";
 
 const day = 24 * 60 * 60 * 1000;
 
 export type RestoreProjectResult =
-  | { ok: true; project: ProjectView; placesReplaced: number }
+  | { ok: true; project: ProjectView; placesReplaced: number; returned: number }
   | { ok: false; code: "not_found" | "changed" };
 
 /**
@@ -18,13 +18,14 @@ export async function restoreProject(
   accountId: string,
   { id, changeId }: { id: string; changeId: string },
   now: Date,
+  today: string,
 ): Promise<RestoreProjectResult> {
   return withAccount(accountId, async (product) => {
     await takeTurn(product);
     const project = await findProject(product, id);
     if (!project) return { ok: false, code: "not_found" };
     if (project.last_change_id === changeId) {
-      return { ok: true, project: projectViewOf(project), placesReplaced: 0 };
+      return { ok: true, project: projectViewOf(project), placesReplaced: 0, returned: 0 };
     }
     if (
       project.state !== "trashed" ||
@@ -38,6 +39,9 @@ export async function restoreProject(
     }
 
     const placesReplaced = await restoreProjectTasks(product, id, changeId, now);
+    // AC-005.10: a restored project that is active lets its waiting tasks return at once.
+    const becomingActive = project.state_before_trash === "active";
+    const returned = becomingActive ? await countDueBackForProject(product, id, today) : 0;
     const saved = await product
       .updateTable("projects")
       .set({
@@ -50,6 +54,7 @@ export async function restoreProject(
       .where("id", "=", id)
       .returningAll()
       .executeTakeFirstOrThrow();
-    return { ok: true, project: projectViewOf(saved), placesReplaced };
+    if (becomingActive) await bringBackDue(product, { today, now });
+    return { ok: true, project: projectViewOf(saved), placesReplaced, returned };
   });
 }

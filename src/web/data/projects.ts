@@ -12,6 +12,8 @@ export const projectSummary = z.object({
   name: z.string(),
   ready: z.number(),
   withOthers: z.number(),
+  /** AC-005.9: tasks waiting for a day, so the project isn't called stuck. */
+  comingBack: z.number(),
   lastChangeId: z.string(),
 });
 export type ProjectSummary = z.infer<typeof projectSummary>;
@@ -36,6 +38,11 @@ export const projectTask = z.object({
   handedOverOn: z.string().nullable(),
   readySince: z.string().nullable(),
   doneAt: z.string().nullable(),
+  /** AC-005.1: a due date, in the words and order its own list uses. */
+  dueOn: z.string().nullable(),
+  bringBackOn: z.string().nullable(),
+  /** AC-005.9: the group its page shows it in, so a waiting task shows once. */
+  group: z.enum(["ready", "with_others", "coming_back", "later", "done"]),
   lastChangeId: z.string().nullable(),
 });
 export type ProjectTask = z.infer<typeof projectTask>;
@@ -43,9 +50,16 @@ export type ProjectTask = z.infer<typeof projectTask>;
 export const projectDetail = projectView.extend({ tasks: z.array(projectTask) });
 export type ProjectDetail = z.infer<typeof projectDetail>;
 
+export const movedProject = projectView.extend({
+  /** AC-005.10: how many tasks went to Unsorted, which the screen says. */
+  returned: z.number(),
+});
+export type MovedProject = z.infer<typeof movedProject>;
+
 export const restoreProjectResult = z.object({
   project: projectView,
   placesReplaced: z.number(),
+  returned: z.number(),
 });
 export type RestoreProjectResult = z.infer<typeof restoreProjectResult>;
 
@@ -134,7 +148,7 @@ export function moveProject(input: {
   to: ProjectState;
   tasks?: "finish" | "keep" | "delete";
 }) {
-  return request(`/api/projects/${encodeURIComponent(input.id)}/move`, projectView, {
+  return request(`/api/projects/${encodeURIComponent(input.id)}/move`, movedProject, {
     method: "POST",
     body: {
       changeId: input.changeId,

@@ -59,6 +59,8 @@ export async function undoCard(
         done_at: null,
         with_whom: null,
         handed_over_on: null,
+        due_on: null,
+        bring_back_on: null,
         state_before_trash: null,
         trashed_at: null,
         project_id: null,

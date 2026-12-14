@@ -119,6 +119,8 @@ describe("AC-002.1 the quickest path", () => {
       readySince: "2026-12-13T09:00:00.000Z",
       projectId: null,
       projectName: null,
+      dueOn: null,
+      bringBackOn: null,
     });
 
     const task = await taskInDatabase(id);
@@ -449,6 +451,8 @@ describe("AC-002.7 and AC-002.12 places and Ready", () => {
         readySince: "2026-12-13T09:00:00.000Z",
         projectId: null,
         projectName: null,
+        dueOn: null,
+        bringBackOn: null,
       },
       {
         id: later,
@@ -457,6 +461,8 @@ describe("AC-002.7 and AC-002.12 places and Ready", () => {
         readySince: "2026-12-13T09:00:02.000Z",
         projectId: null,
         projectName: null,
+        dueOn: null,
+        bringBackOn: null,
       },
     ]);
   });
@@ -582,6 +588,8 @@ describe("AC-002.9 ticking and undoing", () => {
       readySince: readySince?.toISOString(),
       projectId: null,
       projectName: null,
+      dueOn: null,
+      bringBackOn: null,
       hiddenIn: null,
       leftProject: null,
     });

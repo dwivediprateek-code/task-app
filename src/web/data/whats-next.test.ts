@@ -11,19 +11,22 @@ function taskOf(projectId: string | null): ReadyItem {
     readySince: "2026-12-13T09:00:00.000Z",
     projectId,
     projectName: projectId,
+    dueOn: null,
+    bringBackOn: null,
   };
 }
 
 function projectOf(
   id: string,
   name: string,
-  counts: { ready?: number; withOthers?: number } = {},
+  counts: { ready?: number; withOthers?: number; comingBack?: number } = {},
 ): ProjectSummary {
   return {
     id,
     name,
     ready: counts.ready ?? 0,
     withOthers: counts.withOthers ?? 0,
+    comingBack: counts.comingBack ?? 0,
     lastChangeId: "change",
   };
 }

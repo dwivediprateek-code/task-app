@@ -4,6 +4,18 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Dates
+
+- Give a task a due date, and it says so in Ready: "overdue since 4 Dec", "due today", "due tomorrow", "due Friday" or "due 12 Jan". Overdue is bold red and always says "overdue".
+- Ready is in due order: overdue first, then due today, then later days, then tasks without a date.
+- Add a date while sorting, or on a task's page. A real day between 2000 and 2099 is taken, and a half-typed day is refused rather than saved as no day. Remove either date whenever you like.
+- Give a Ready or Later task a day to come back. Until that day it stays out of Ready and its counts, and waits in a new Coming back list on More. On the day it returns to Ready, or to Unsorted if it was kept for later; when that happens the first line of its note says what it lost, such as "Was due 20 Jan 2027, in project Garden fence".
+- A day to come back must be after today, and not after a due date that is today or ahead. Moving a due date before it says so, then takes the later day away. Making a task ready or handing it to someone does the same.
+- Tasks in Later show the day they come back, and Done and Trash never call a task overdue. Restoring from Trash brings both dates back and says where the task went.
+- A project whose only open task is waiting for a day says "1 coming back" instead of "Stuck", and Ready doesn't ask "What's next?". Making a Later project active says how many tasks went back to Unsorted.
+- The day is the account's, not the device's, so a phone set to another country still shows the right day. A list left open over midnight moves to the new day within a minute and keeps anything half typed.
+- "File it", "Keep for later" and "Already done" save the card's dates. Undo reopens the card with them, and a message says when someone else will have the task instead.
+
 ### Projects
 
 - Projects live on their own screen, stuck ones first, each with one line saying "Stuck: no next step", "2 ready" or "1 with others". Add one with a name, and a "Done when" if you want it.
