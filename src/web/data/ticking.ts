@@ -6,6 +6,7 @@ import { refreshAfterChange } from "./refresh.ts";
 import { pageAccountNow } from "./session.ts";
 import { finishTask, type ReadyItem, undoFinish } from "./tasks.ts";
 import { createTickList, type TickOutcome, type TickSnapshot } from "./tick-list.ts";
+import { whatsNext } from "./whats-next.ts";
 
 function readyKey(accountId: string) {
   return ["tasks", "ready", accountId] as const;
@@ -54,6 +55,20 @@ const list = createTickList({
       return [...ready, task].sort(compareReady);
     });
     void refreshAfterChange(queryClient, accountId);
+  },
+  onSettled(task) {
+    if (!task.projectId) return;
+    // AC-004.6: another ticked task of the project keeps its Undo, so let that one settle last.
+    const otherTicked = list
+      .getSnapshot()
+      .tasks.some(
+        (entry) =>
+          entry.status === "ticked" &&
+          entry.task.id !== task.id &&
+          entry.task.projectId === task.projectId,
+      );
+    if (otherTicked) return;
+    void whatsNext.settled(task, false);
   },
 });
 

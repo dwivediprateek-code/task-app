@@ -8,10 +8,12 @@ import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { usePlaces } from "../../data/use-places.ts";
 import { useReady } from "../../data/use-ready.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
+import { whatsNext } from "../../data/whats-next.ts";
 import { Button } from "../../ui/button.tsx";
 import { TickRow } from "../../ui/tick-row.tsx";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { useMedia } from "../../ui/use-media.ts";
+import { WhatsNext } from "./whats-next.tsx";
 import "./ready.css";
 
 const rememberedKey = "taskapp-open-place";
@@ -113,6 +115,12 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
 
   // AC-002.9: leaving Ready ends the chance to undo; a save in flight carries on.
   useEffect(() => () => ticking.leave(), []);
+
+  // AC-004.6: a question belongs to this visit of Ready; leaving it ends the queue too.
+  useEffect(() => {
+    whatsNext.start(accountId);
+    return () => whatsNext.stop();
+  }, [accountId]);
 
   // AC-003.8: closing a task returns focus to its row, once for that visit.
   useFocusOnce(at.key, !!focusTask && !!ready.data, () => {
@@ -278,6 +286,13 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
           })}
         </div>
       ) : null}
+
+      <WhatsNext
+        accountId={accountId}
+        places={places.data ?? []}
+        onPlacesGone={() => void places.refetch()}
+        announce={setAnnouncement}
+      />
     </section>
   );
 }

@@ -56,6 +56,7 @@ export function createTickList({
   undoFinish,
   onSaved,
   onUndone,
+  onSettled,
 }: {
   now: () => Date;
   makeId: () => string;
@@ -63,6 +64,8 @@ export function createTickList({
   undoFinish: (taskId: string, changeId: string, undoes: string) => Promise<TickOutcome>;
   onSaved?: (task: ReadyItem) => void;
   onUndone?: (task: ReadyItem) => void;
+  /** AC-004.6: the five seconds ran out with Undo unused. Undo, leaving and a failed save never get here. */
+  onSettled?: (task: ReadyItem) => void;
 }): TickList {
   let entries: Internal[] = [];
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -99,12 +102,18 @@ export function createTickList({
     notify();
   }
 
+  /** AC-004.6: only the clock running out counts as settled; removing the row is the last step. */
+  function settle(entry: Internal): void {
+    remove(entry.task.id);
+    onSettled?.(entry.task);
+  }
+
   function schedule(entry: Internal): void {
     clearTimer(entry.task.id);
     if (entry.status !== "ticked" || entry.holds.size > 0) return;
     const left = entry.finishAt - now().getTime();
     if (left <= 0) {
-      remove(entry.task.id);
+      settle(entry);
       return;
     }
     timers.set(
@@ -122,7 +131,7 @@ export function createTickList({
       schedule(entry);
       return;
     }
-    remove(id);
+    settle(entry);
   }
 
   async function start(entry: Internal): Promise<void> {

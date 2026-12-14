@@ -28,9 +28,11 @@ type UndoFinish = (taskId: string, changeId: string, undoes: string) => Promise<
 function listOf({
   finish = vi.fn<Finish>(async () => ({ ok: true })),
   undoFinish = vi.fn<UndoFinish>(async () => ({ ok: true })),
+  onSettled,
 }: {
   finish?: Mock<Finish>;
   undoFinish?: Mock<UndoFinish>;
+  onSettled?: (task: ReadyItem) => void;
 } = {}) {
   return {
     finish,
@@ -40,6 +42,7 @@ function listOf({
       makeId: () => uuidv7(),
       finish,
       undoFinish,
+      ...(onSettled ? { onSettled } : {}),
     }),
   };
 }
@@ -209,5 +212,67 @@ describe("AC-002.9 undo, leaving and a fresh list", () => {
     const task = taskOf("Moved elsewhere");
     await list.tick(task);
     expect(list.getSnapshot().tasks).toEqual([]);
+  });
+});
+
+describe("AC-004.6 a tick settling", () => {
+  test("settles when the five seconds run out, with the task it was", async () => {
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const { list } = listOf({ onSettled });
+    const task = taskOf("Last step");
+    await list.tick(task);
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(onSettled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(onSettled.mock.calls[0]?.[0].id).toBe(task.id);
+  });
+
+  test("a slow save settles as soon as its answer arrives, because the time had passed", async () => {
+    const answer = deferred<TickOutcome>();
+    const finish = vi.fn<Finish>(() => answer.promise);
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const { list } = listOf({ finish, onSettled });
+    const task = taskOf("Slow save");
+    const ticked = list.tick(task);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(onSettled).not.toHaveBeenCalled();
+    answer.resolve({ ok: true });
+    await ticked;
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
+
+  test("undo, leaving Ready and a failed save never settle", async () => {
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const undone = listOf({ onSettled }).list;
+    const task = taskOf("Undo me");
+    await undone.tick(task);
+    await undone.undo(task.id);
+    expect(onSettled).not.toHaveBeenCalled();
+
+    const left = listOf({ onSettled }).list;
+    const leaving = taskOf("Leave me");
+    await left.tick(leaving);
+    left.leave();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(onSettled).not.toHaveBeenCalled();
+
+    const finish = vi.fn<Finish>(async () => ({ ok: false, code: "failed" }));
+    const failed = listOf({ finish, onSettled }).list;
+    await failed.tick(taskOf("Save me"));
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+
+  test("a hold delays the settle until it is released", async () => {
+    const onSettled = vi.fn<(task: ReadyItem) => void>();
+    const { list } = listOf({ onSettled });
+    const task = taskOf("Hold the undo");
+    await list.tick(task);
+    list.hold(task.id, "focus", true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(onSettled).not.toHaveBeenCalled();
+    list.hold(task.id, "focus", false);
+    expect(onSettled).toHaveBeenCalledTimes(1);
   });
 });
