@@ -156,3 +156,10 @@
     display: none;
   }
 }
+
+/* AC-004.1: a new project says in words that nothing is moving it yet. */
+.project-stuck {
+  margin: 0 0 1rem;
+  color: #a3271c;
+  font-weight: 700;
+}

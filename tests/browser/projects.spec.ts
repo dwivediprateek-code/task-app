@@ -967,3 +967,24 @@ test("AC-004.4 on a phone File it stays in reach with a new project", async ({
   await use(file);
   await expect(page.getByText("All sorted")).toBeVisible();
 });
+
+test("AC-004.1 a new project says it is stuck on its own page, and stops when a step is added", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const project = await createProjectByRequest(page, "Garden fence");
+  await page.goto(`/projects/${project.id}`);
+
+  // On a desktop the list beside it says so too, so look at this page's own line.
+  await expect(page.locator(".project-stuck")).toHaveText("Stuck: no next step");
+  await use(page.getByRole("button", { name: "Add a step" }));
+  await page.getByLabel("Step").fill("Order the panels");
+  const place = (await placesOn(page))[0];
+  if (!place) throw new Error("the default places are missing");
+  await page.getByRole("radio", { name: place.name }).check({ force: true });
+  await use(page.getByRole("button", { name: "Add step" }));
+
+  await expect(page.getByText("Order the panels")).toBeVisible();
+  await expect(page.locator(".project-stuck")).toHaveCount(0);
+});

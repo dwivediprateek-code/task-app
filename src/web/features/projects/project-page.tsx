@@ -1,6 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { checkProject, deleteQuestion, finishQuestion } from "../../../shared/projects.ts";
+import {
+  checkProject,
+  deleteQuestion,
+  finishQuestion,
+  isStuck,
+  projectLine,
+} from "../../../shared/projects.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import type { ProjectState, ProjectTask } from "../../data/projects.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
@@ -224,6 +230,15 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
     }
   }
 
+  // AC-004.1 and AC-004.5: on a phone the list is another page, so this one says it is stuck too.
+  const line = {
+    state: "active" as const,
+    ready: shown.filter((task) => task.state === "ready").length,
+    withOthers: shown.filter((task) => task.state === "with_others").length,
+    comingBack: 0,
+  };
+  const stuck = project.data?.state === "active" && isStuck(line);
+
   return (
     <section className="project-page">
       <p className="visually-hidden" role="status" aria-live="polite">
@@ -263,6 +278,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
           {project.data.doneWhen ? (
             <p className="project-done-when">Done when: {project.data.doneWhen}</p>
           ) : null}
+          {stuck ? <p className="project-stuck">{projectLine(line)}</p> : null}
 
           {editing ? null : project.data.state === "active" ? (
             <div className="project-actions">
