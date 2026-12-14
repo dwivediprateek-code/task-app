@@ -158,3 +158,13 @@
 .ready-projects .projects-items {
   margin-bottom: 1rem;
 }
+
+/* AC-005.1: a closed place on a phone says what is overdue or due today, beside its count. */
+.ready-mark {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ready-mark:empty {
+  display: none;
+}

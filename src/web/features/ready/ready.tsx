@@ -1,10 +1,12 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { dueMark } from "../../../shared/dates.ts";
 import { hiddenInLater, leftProject, orderProjects } from "../../../shared/projects.ts";
 import { compareReady, groupByPlace } from "../../../shared/ready.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
 import type { TickNotice } from "../../data/tick-list.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
+import { useToday } from "../../data/today.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { usePlaces } from "../../data/use-places.ts";
@@ -13,6 +15,7 @@ import { useReady } from "../../data/use-ready.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
 import { whatsNext } from "../../data/whats-next.ts";
 import { Button } from "../../ui/button.tsx";
+import { DueWords } from "../../ui/date-words.tsx";
 import { ProjectRow } from "../../ui/project-row.tsx";
 import { TickRow } from "../../ui/tick-row.tsx";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
@@ -65,6 +68,7 @@ function Tasks({
   focusMemory: RefObject<{ taskId: string; ids: string[] } | null>;
   announce: (text: string) => void;
 }) {
+  const today = useToday();
   const ticked = useTicked();
   const tickMap = new Map(ticked.tasks.map((entry) => [entry.task.id, entry]));
   const done = new Map(
@@ -86,9 +90,12 @@ function Tasks({
             done={shownDone}
             entry={entry}
             under={
-              task.projectName ? (
-                <span className="ready-project">{task.projectName}</span>
-              ) : undefined
+              <>
+                {task.projectName ? (
+                  <span className="ready-project">{task.projectName}</span>
+                ) : null}
+                <DueWords dueOn={task.dueOn} today={today} />
+              </>
             }
             onFocus={() => {
               focusMemory.current = { taskId: task.id, ids };
@@ -122,6 +129,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const queue = useUnsavedThoughts(unsaved);
   const ticked = useTicked();
   const wide = useMedia("(min-width: 720px)");
+  const today = useToday();
   const at = useLocation();
   const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
   const [openPlace, setOpenPlace] = useState(() => rememberedPlace(accountId));
@@ -305,6 +313,14 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
                       aria-hidden="true"
                     />
                     <span>{group.place.name}</span>
+                    <span className="ready-mark">
+                      {dueMark(
+                        group.tasks
+                          .filter((task) => !done.has(task.id))
+                          .map((task) => ({ dueOn: task.dueOn })),
+                        today,
+                      )}
+                    </span>
                     <span className="ready-count">
                       {group.tasks.filter((task) => !done.has(task.id)).length}
                     </span>
