@@ -83,7 +83,9 @@ test("AC-006.8 ending without counting says so and names no week", async ({ page
   await use(page.locator("button").filter({ hasText: "End without counting" }));
 
   await waitForHeading(page, "Reset ended");
-  await expect(page.getByText("It doesn't count, because you skipped a step.")).toBeVisible();
+  await expect(
+    page.getByText("It doesn't count, because you skipped Look at last week and next week."),
+  ).toBeVisible();
   expect((await resetViewOn(page)).week.counted).toBe(false);
 });
 

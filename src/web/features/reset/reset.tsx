@@ -158,6 +158,7 @@ export function Reset({
   const [ending, setEnding] = useState<Ending | null>(null);
   const [answerNotice, setAnswerNotice] = useState<AnswerNotice | null>(null);
   const lastStep = useRef<{ resetId: string; step: string } | null>(null);
+  const skippedTitles = useRef<string[]>([]);
 
   useEffect(() => {
     const current = view.data?.reset?.id ?? null;
@@ -174,6 +175,7 @@ export function Reset({
   // The last card of step 1 is read from the sort snapshot here before the session is closed.
   const stepNow = view.data?.reset?.at ?? null;
   const openResetId = view.data?.reset?.id ?? null;
+  const resetResults = view.data?.reset?.results;
   useEffect(() => {
     const last = lastStep.current;
     if (openResetId === null) {
@@ -187,6 +189,9 @@ export function Reset({
       lastStep.current = null;
       return;
     }
+    skippedTitles.current = (resetResults ?? []).flatMap((result, index) =>
+      result === "skipped" ? [stepTitles[index] as string] : [],
+    );
     const key = { resetId: openResetId, step: String(stepNow) };
     if (!last || last.resetId !== openResetId) {
       lastStep.current = key;
@@ -200,7 +205,7 @@ export function Reset({
       }
     }
     lastStep.current = key;
-  }, [openResetId, stepNow]);
+  }, [openResetId, stepNow, resetResults]);
 
   if (view.isPending && !view.data) {
     return (
@@ -266,7 +271,7 @@ export function Reset({
         sortCard={resetHandlers && renderSort ? renderSort(resetHandlers) : null}
       />
     ) : ending ? (
-      <ResetFinish view={data} ending={ending} />
+      <ResetFinish view={data} ending={ending} skipped={skippedTitles.current} />
     ) : ranOut ? (
       <ResetRanOut onStart={start} />
     ) : null;

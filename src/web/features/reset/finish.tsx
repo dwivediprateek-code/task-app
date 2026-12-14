@@ -8,12 +8,20 @@ import { useToday } from "../../data/today.ts";
  * AC-006.8: what a finished reset says. It names the week it counted for and the next reset day,
  * and claims only what is true now: new loose ends and stuck projects get their own links.
  */
+function titlesWords(titles: readonly string[]): string {
+  if (titles.length === 0) return "a step";
+  if (titles.length === 1) return titles[0] as string;
+  return `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}`;
+}
+
 export function ResetFinish({
   view,
   ending,
+  skipped = [],
 }: {
   view: ResetView;
   ending: NonNullable<ResetView["ended"]>;
+  skipped?: readonly string[];
 }) {
   const today = useToday();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -29,7 +37,7 @@ export function ResetFinish({
       </h2>
 
       {week === null ? (
-        <p>It doesn't count, because you skipped a step.</p>
+        <p>It doesn't count, because you skipped {titlesWords(skipped)}.</p>
       ) : ending.alreadyCounted ? (
         <p>You're reset. The week of {weekdayDay(week, today)} was already counted.</p>
       ) : (
