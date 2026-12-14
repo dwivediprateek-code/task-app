@@ -5,6 +5,7 @@ export {
   type ProjectView,
   projectViewOf,
 } from "./project.ts";
+export { purgeProjects } from "./purge-projects.ts";
 export {
   findProject,
   type ProjectNameAndState,

@@ -35,7 +35,6 @@ export {
   type ProjectCounts,
   type ProjectTask,
   projectTasks,
-  purgeProjects,
   releaseProjectTasks,
   restoreProjectTasks,
   trashProjectTasks,

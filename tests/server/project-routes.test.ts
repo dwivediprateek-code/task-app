@@ -1243,6 +1243,7 @@ function moveHere(
     changeId?: string;
     to: string;
     placeId?: string;
+    withWhom?: string;
     project?: { id: string; name?: string };
   },
 ) {
@@ -1254,6 +1255,7 @@ function moveHere(
       changeId: move.changeId ?? uuidv7(),
       to: move.to,
       ...(move.placeId === undefined ? {} : { placeId: move.placeId }),
+      ...(move.withWhom === undefined ? {} : { withWhom: move.withWhom }),
       ...(move.project === undefined ? {} : { project: move.project }),
     },
   });
@@ -1293,6 +1295,30 @@ describe("AC-004.4 a card's project", () => {
     });
     expect(ready.json()).toEqual([
       expect.objectContaining({ id: taskId, projectId, projectName: "Move house" }),
+    ]);
+  });
+
+  test("a card for someone else can join a project too", async () => {
+    const browser = await newAccount("card-someone@example.com");
+    const { id: projectId } = await aProject(browser, "Move house");
+    const taskId = await aLooseEnd(browser, "Ask the landlord");
+
+    // AC-004.4: the Project field is on the card for Me and for Someone else alike.
+    const handedOver = await moveHere(browser, taskId, {
+      to: "with_others",
+      withWhom: "Sam",
+      project: { id: projectId },
+    });
+    expect(handedOver.statusCode).toBe(200);
+
+    const project = await server.inject({
+      method: "GET",
+      url: `/api/projects/${projectId}`,
+      headers: headersOf(browser),
+    });
+    const detail = project.json<{ tasks: { id: string; state: string }[] }>();
+    expect(detail.tasks.map((task) => `${task.state}:${task.id}`)).toEqual([
+      `with_others:${taskId}`,
     ]);
   });
 
@@ -1385,13 +1411,28 @@ describe("AC-004.4 a card's project", () => {
     const placeId = await aPlace(browser);
     const laterTask = await aLooseEnd(browser, "Keep this");
     const laterProject = uuidv7();
+    const keptChange = uuidv7();
     const kept = await moveHere(browser, laterTask, {
+      changeId: keptChange,
       to: "later",
       placeId,
       project: { id: laterProject, name: "Later project" },
     });
     expect(kept.statusCode).toBe(200);
     expect(kept.json()).toMatchObject({ projectId: laterProject });
+
+    // A repeat of the same change answers the same, project name and all (AC-004.4).
+    const keptAgain = await moveHere(browser, laterTask, {
+      changeId: keptChange,
+      to: "later",
+      placeId,
+      project: { id: laterProject, name: "Later project" },
+    });
+    expect(keptAgain.statusCode).toBe(200);
+    expect(keptAgain.json()).toMatchObject({
+      projectId: laterProject,
+      projectName: "Later project",
+    });
 
     const doneTask = await aLooseEnd(browser, "Finish this");
     const doneProject = uuidv7();

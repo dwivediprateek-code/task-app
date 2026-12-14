@@ -13,9 +13,12 @@ function readyKey(accountId: string) {
 }
 
 function outcomeOf(
-  answer: { ok: true } | { ok: false; status: number; code: string },
+  answer: { ok: true; data: object } | { ok: false; status: number; code: string },
 ): TickOutcome {
-  if (answer.ok) return { ok: true };
+  if (answer.ok) {
+    const said = answer.data as { hiddenIn?: string | null; leftProject?: string | null };
+    return { ok: true, hiddenIn: said.hiddenIn ?? null, leftProject: said.leftProject ?? null };
+  }
   if (answer.code === "changed") return { ok: false, code: "changed" };
   if (answer.status === 404 || answer.code === "not_found") return { ok: false, code: "not_found" };
   return { ok: false, code: "failed" };
@@ -44,16 +47,20 @@ const list = createTickList({
     );
     void refreshAfterChange(queryClient, accountId);
   },
-  onUndone(task) {
+  onUndone(task, notice) {
     const accountId = pageAccountNow()?.id;
     if (!accountId) return;
-    const key = readyKey(accountId);
-    void queryClient.cancelQueries({ queryKey: key });
-    queryClient.setQueryData<ReadyItem[]>(key, (ready) => {
-      if (!ready) return ready;
-      if (ready.some((item) => item.id === task.id)) return ready;
-      return [...ready, task].sort(compareReady);
-    });
+    // AC-004.9: a task whose project moved to Later, or finished, is not in Ready, so it must
+    // not be put back into the cached list even for a moment.
+    if (!notice.hiddenIn && !notice.leftProject) {
+      const key = readyKey(accountId);
+      void queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData<ReadyItem[]>(key, (ready) => {
+        if (!ready) return ready;
+        if (ready.some((item) => item.id === task.id)) return ready;
+        return [...ready, task].sort(compareReady);
+      });
+    }
     void refreshAfterChange(queryClient, accountId);
   },
   onSettled(task) {

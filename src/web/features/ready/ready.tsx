@@ -1,8 +1,9 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { orderProjects } from "../../../shared/projects.ts";
+import { hiddenInLater, leftProject, orderProjects } from "../../../shared/projects.ts";
 import { compareReady, groupByPlace } from "../../../shared/ready.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
+import type { TickNotice } from "../../data/tick-list.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
@@ -47,6 +48,14 @@ function rememberPlace(accountId: string, placeId: string): void {
   }
 }
 
+/** AC-004.9: an undo says when the task went somewhere a person can't see in Ready. */
+function undoWords(notice: TickNotice | null): string {
+  if (!notice) return "Undone";
+  if (notice.hiddenIn) return hiddenInLater(notice.hiddenIn);
+  if (notice.leftProject) return leftProject(notice.leftProject, "done");
+  return "Undone";
+}
+
 function Tasks({
   tasks,
   focusMemory,
@@ -89,11 +98,14 @@ function Tasks({
               void ticking.tick(task);
             }}
             onUndo={() => {
-              announce("Undone");
-              void ticking.undo(task.id);
+              void ticking.undo(task.id).then((notice) => announce(undoWords(notice)));
             }}
             // A tick that failed untickes itself; trying again uses the same change ID.
-            onRetry={() => void ticking.retry(task.id)}
+            onRetry={() => {
+              void ticking.retry(task.id).then((notice) => {
+                if (notice) announce(undoWords(notice));
+              });
+            }}
             onHold={(held, kind) => ticking.hold(task.id, kind, held)}
           />
         );

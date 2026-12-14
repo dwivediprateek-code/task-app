@@ -491,6 +491,10 @@ test("AC-004.2 with 2,000 Ready steps over 100 projects, Ready still shows them 
     type: "2,000 Ready steps over 100 projects shown in",
     description: `${shownIn} ms`,
   });
+  // A gross regression guard only: the same page takes 0.5 seconds on a phone and 1 to 2 seconds
+  // on a desktop depending on how busy the machine is, so a tighter bound would be flaky and
+  // would still not prove the 1-second target (validation.md, "Not verified").
+  expect(shownIn).toBeLessThan(5_000);
   await expect(page.getByText("Step 2000")).toBeVisible();
   await expect(page.getByText("Project 100", { exact: true }).first()).toBeVisible();
 });

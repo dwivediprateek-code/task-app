@@ -1,6 +1,11 @@
 import type { ReadyItem } from "./tasks.ts";
 
-export type TickOutcome = { ok: true } | { ok: false; code: "failed" | "changed" | "not_found" };
+/** AC-004.9: an undo may leave the task hidden in a Later project, or out of a finished one. */
+export type TickNotice = { hiddenIn: string | null; leftProject: string | null };
+
+export type TickOutcome =
+  | ({ ok: true } & Partial<TickNotice>)
+  | { ok: false; code: "failed" | "changed" | "not_found" };
 
 export type TickStatus = "saving" | "ticked" | "not-saved" | "undoing";
 
@@ -21,8 +26,8 @@ export type TickList = {
   /** AC-002.9: the task stays struck through while the save and its 5 seconds pass. */
   tick: (task: ReadyItem) => Promise<void>;
   /** Unticking the box and pressing Undo are the same. During a save, it waits for the answer. */
-  undo: (id: string) => Promise<void>;
-  retry: (id: string) => Promise<void>;
+  undo: (id: string) => Promise<TickNotice | null>;
+  retry: (id: string) => Promise<TickNotice | null>;
   /** The 5 seconds wait while the keyboard focus or the mouse pointer is on Undo (D-061). */
   hold: (id: string, reason: string, held: boolean) => void;
   /** Leaving Ready ends the chance to undo, but a save in flight carries on. */
@@ -63,7 +68,7 @@ export function createTickList({
   finish: (taskId: string, changeId: string) => Promise<TickOutcome>;
   undoFinish: (taskId: string, changeId: string, undoes: string) => Promise<TickOutcome>;
   onSaved?: (task: ReadyItem) => void;
-  onUndone?: (task: ReadyItem) => void;
+  onUndone?: (task: ReadyItem, notice: TickNotice) => void;
   /** AC-004.6: the five seconds ran out with Undo unused. Undo, leaving and a failed save never get here. */
   onSettled?: (task: ReadyItem) => void;
 }): TickList {
@@ -162,28 +167,33 @@ export function createTickList({
     notify();
   }
 
-  async function startUndo(entry: Internal): Promise<void> {
+  async function startUndo(entry: Internal): Promise<TickNotice | null> {
     entry.status = "undoing";
     entry.retry = "undo";
     entry.undoChangeId ??= makeId();
     notify();
     const outcome = await undoFinish(entry.task.id, entry.undoChangeId, entry.finishChangeId);
     const still = find(entry.task.id);
-    if (!still || still !== entry) return;
+    if (!still || still !== entry) return null;
     if (outcome.ok) {
-      onUndone?.(entry.task);
+      const notice = {
+        hiddenIn: outcome.hiddenIn ?? null,
+        leftProject: outcome.leftProject ?? null,
+      };
+      onUndone?.(entry.task, notice);
       remove(entry.task.id);
-      return;
+      return notice;
     }
     if (outcome.code === "changed" || outcome.code === "not_found") {
       // It changed on another device, so undo does nothing (AC-002.9).
       remove(entry.task.id);
-      return;
+      return null;
     }
     // It stays struck through, with the same words and a Try again.
     still.status = "not-saved";
     still.retry = "undo";
     notify();
+    return null;
   }
 
   return {
@@ -210,32 +220,31 @@ export function createTickList({
     },
     async undo(id) {
       const entry = find(id);
-      if (!entry) return;
+      if (!entry) return null;
       if (entry.status === "saving" || entry.status === "undoing") {
         entry.undoAfterSave = true;
-        return;
+        return null;
       }
       if (entry.status === "not-saved") {
         if (entry.retry === "finish") {
           // The tick never saved, so there is nothing on the server to undo.
           remove(id);
-          return;
+          return null;
         }
-        await startUndo(entry);
-        return;
+        return startUndo(entry);
       }
-      await startUndo(entry);
+      return startUndo(entry);
     },
     async retry(id) {
       const entry = find(id);
-      if (entry?.status !== "not-saved") return;
+      if (entry?.status !== "not-saved") return null;
       if (entry.retry === "finish") {
         entry.status = "saving";
         notify();
         await start(entry);
-        return;
+        return null;
       }
-      await startUndo(entry);
+      return startUndo(entry);
     },
     hold(id, reason, held) {
       const entry = find(id);
@@ -260,7 +269,8 @@ export function createTickList({
     dropGone(ids) {
       const present = new Set(ids);
       // A tick that is already saved keeps its five seconds. A failed one that has gone from a
-      // fresh list did save after all, so it goes now (design, "When a tick fails").
+      // fresh list did save after all, so it goes now (design, "When a tick fails"), and it
+      // settles like any other tick: its project may now need a next step (AC-004.6).
       const kept = entries.filter(
         (entry) => entry.status === "ticked" || present.has(entry.task.id),
       );
@@ -268,8 +278,10 @@ export function createTickList({
       for (const entry of entries) {
         if (!kept.includes(entry)) clearTimer(entry.task.id);
       }
+      const saved = entries.filter((entry) => !kept.includes(entry) && entry.retry === "finish");
       entries = kept;
       notify();
+      for (const entry of saved) onSettled?.(entry.task);
     },
     clear() {
       for (const entry of entries) clearTimer(entry.task.id);

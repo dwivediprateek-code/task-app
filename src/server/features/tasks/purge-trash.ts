@@ -2,7 +2,7 @@ import type { Kysely } from "kysely";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables } from "../../db/tables.ts";
 import { takeTurn } from "../../db/take-turn.ts";
-import { purgeProjects } from "./project-tasks.ts";
+import { purgeProjects } from "../projects/index.ts";
 
 const day = 24 * 60 * 60 * 1000;
 const batch = 500;

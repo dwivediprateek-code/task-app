@@ -988,3 +988,36 @@ test("AC-004.1 a new project says it is stuck on its own page, and stops when a 
   await expect(page.getByText("Order the panels")).toBeVisible();
   await expect(page.locator(".project-stuck")).toHaveCount(0);
 });
+
+test("AC-004.9 Undo after another device moved the project to Later says it is hidden", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const project = await createProjectByRequest(page, "Garden fence");
+  const places = await placesOn(page);
+  const place = places[0];
+  if (!place) throw new Error("the default places are missing");
+  const step = await addStepByRequest(page, project.id, "Order the panels", place.id);
+
+  await page.goto("/ready");
+  const saved = page.waitForResponse((response) =>
+    /\/done$/.test(new URL(response.url()).pathname),
+  );
+  await use(page.getByRole("checkbox", { name: `Tick ${step.words}` }));
+  await saved;
+
+  // Another device moves the project to Later while the five seconds still run.
+  await moveProjectByRequest(page, project.id, "active", "later");
+  await use(page.getByRole("button", { name: "Undo" }));
+
+  await expect(
+    page.getByText(
+      "It's in Garden fence, which is in Later, so it's hidden until you make that active.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Order the panels")).toHaveCount(0);
+  expect((await getProjectByRequest(page, project.id)).tasks.map((task) => task.id)).toContain(
+    step.id,
+  );
+});

@@ -143,9 +143,15 @@ export async function moveTask(
         if (previousProjectId && previousProjectId !== resolved.projectId) {
           await removeCardProject(product, previousProjectId, changeId);
         }
+        // The repeat answers the same as the first attempt, project name and all (AC-004.4).
         return {
           ok: true,
-          task: movedTaskOf(saved),
+          task: movedTaskOf(
+            saved,
+            resolved.projectId && resolved.projectName
+              ? { name: resolved.projectName, state: "active" }
+              : undefined,
+          ),
           hiddenIn: null,
           leftProject: null,
         };
