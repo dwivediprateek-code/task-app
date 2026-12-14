@@ -4,6 +4,17 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Weekly reset
+
+- A new Weekly reset on More leads through five short steps: sort loose ends, look at last week and next week, give every stuck project a next step, chase what's with others, and look through Later. Stop at any point and carry on within 7 days, on any device.
+- Start only begins a reset when you press Start. Each step clears itself when there is nothing left, and you can skip any step; a skipped step keeps the reset from counting until you do it with "Do them now". Finishing counts once for the reset week it ends in, in the account's time zone, and says which week that was and when the next reset day is.
+- Steps 1 to 5 use the same card, project form, place picker and messages as the rest of the app. Undo, dates, projects and the keys work as they do in sorting. Hand a stuck project's step to someone with "Someone else", or move the project to Later or finish it.
+- Steps 4 and 5 ask one item at a time and show how many are left. Keeping something or putting it in Later counts as looking at it today, so the next reset asks about different things; at most 10 Later things are asked about in one reset. Taking a task back or making one ready asks for a place when it has none, and deleting a Later project asks about its tasks.
+- When an answer leaves an active project stuck, the reset asks "What's next for (project)?" before the next item, with "Project finished" and "Not now". "Not now" never stops the reset counting.
+- A line on Ready, above the places, says "Time for your weekly reset" or "Carry on with your weekly reset" until that week counts or you choose "Not this week". It first appears on the first reset day after you signed up.
+- Settings shows "Resets finished: 4 of the last 6 weeks", counted from the week you first sorted a loose end. It stays even if that first task is later deleted.
+- W opens the weekly reset on a desktop.
+
 ### Dates
 
 - Give a task a due date, and it says so in Ready: "overdue since 4 Dec", "due today", "due tomorrow", "due Friday" or "due 12 Jan". Overdue is bold red and always says "overdue".

@@ -27,7 +27,7 @@ One server program sends the screens and answers their requests. There are no ot
 | `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
 | `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
 | `src/web/ui` | Buttons, fields, colours, and the rows shared by more than one screen | `shared` |
-| `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card, ticks, projects, the "What's next" queue, the account's day and the date fields | `shared` |
+| `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card, ticks, projects, the "What's next" queue, the account's day, the date fields and the weekly reset | `shared` |
 | `src/web/features/<area>` | Screens | `shared`, `web/ui`, `web/data` |
 | `src/web/app` | Menu, addresses, shortcuts | Everything in `web` |
 | `migrations` | Numbered SQL files | |
@@ -45,6 +45,9 @@ One server program sends the screens and answers their requests. There are no ot
 | The day it is, and the account's time zone | The server works it out and sends it with every answer (`taskapp-today`); the browser keeps it for the screens |
 | A tick's five seconds, and a filed card's undo | Memory only, until the next change or leaving |
 | Which projects Ready has asked "What's next?" about | Memory only, for that visit of Ready |
+| A reset's progress, its fixed items for steps 4 and 5, the first week sorted in, dismissed weeks, last looks | PostgreSQL |
+| Which reset this device is showing, so its ending appears | Memory only, until the page is reloaded |
+| Which stuck projects step 3 skipped, and what happened to the last answer | Memory only, for that visit of the step |
 
 ## How accounts are kept apart (R-002)
 

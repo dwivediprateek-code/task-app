@@ -30,7 +30,9 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Catch | `catchThought()` | | capture, collect, quick add |
 | Sort, File it | `sortTask()` | | process, triage |
 | Weekly reset | `Reset` | `resets` | review |
-| Reset week | `resetWeek` | `week_starts_on` | |
+| Reset week | `resetWeek`, `weekStartsOn` | `week_starts_on` | |
+| Last look | `lastLookedAt` | `last_looked_at` | viewed, seen |
+| First week | `firstWeek`, `firstWeekStartsOn` | `first_week_starts_on` | |
 | Account | `Account` | `accounts` | user, member |
 | Session | `Session` | `sessions` | login, token |
 | Unsent thought | `UnsavedThoughts` | never stored | queue, outbox |

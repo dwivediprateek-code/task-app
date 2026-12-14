@@ -53,7 +53,7 @@ Each task is one small commit that leaves the check green. Write the test first.
 - [x] 18. **A project that stops** (AC-006.11). Browser tests: done, delete and make active each ask, Not now, finished, not asked if it was stuck before.
 - [x] 19. **Finishing** (AC-006.8). Browser tests: the week named, already counted, do them now, end without counting, new loose ends and a stuck project with links, seen on a second browser.
 - [x] 20. **Ready and Settings** (AC-006.9, AC-006.10). `reset-line.tsx`, `ready.tsx`, `settings.tsx`. Browser tests: each wording, dismissed on both browsers, gone once counted, beside an empty Ready, the measure, nothing shown if it can't load.
-- [ ] 21. **Everything together.** Extend `whole-journey.spec.ts` with a full reset, stopped on one browser and finished on another, and time each step with 2,000 tasks. Update `CHANGELOG.md`, `specs/architecture.md` (the two areas, and what `tasks` may call) and the [glossary](../../glossary.md) ("Last look", `last_looked_at`; "First week", `first_week_starts_on`).
+- [x] 21. **Everything together.** Extend `whole-journey.spec.ts` with a full reset, stopped on one browser and finished on another, and time each step with 2,000 tasks. Update `CHANGELOG.md`, `specs/architecture.md` (the two areas, and what `tasks` may call) and the [glossary](../../glossary.md) ("Last look", `last_looked_at`; "First week", `first_week_starts_on`).
 
 ## Test strategy
 
