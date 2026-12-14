@@ -20,6 +20,7 @@ import { ProjectRow } from "../../ui/project-row.tsx";
 import { TickRow } from "../../ui/tick-row.tsx";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { useMedia } from "../../ui/use-media.ts";
+import { ResetLine } from "./reset-line.tsx";
 import { WhatsNext } from "./whats-next.tsx";
 import "./ready.css";
 
@@ -216,6 +217,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
       <h1 ref={heading} tabIndex={-1}>
         Ready
       </h1>
+      <ResetLine accountId={accountId} />
       <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}
       </p>
