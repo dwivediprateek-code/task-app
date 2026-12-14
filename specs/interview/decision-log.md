@@ -801,7 +801,16 @@ After the spec is frozen, change notes go here too.
 
 - **Question:** How is feature 006 built?
 - **Answer:** As in its `plan.md` and `design.md`. The main choices: an answer is the same change to the task as on its own list, and only "still waiting" and "keep" are saved by the reset. Progress is one result for each step. The server decides when a step is clear and which week counts, and reading never moves a reset. The first week and a dismissed reminder have their own small table, because the part of the server that handles tasks can't read accounts.
-- **Decided by:** Agent default, awaiting the owner's agreement
+- **Decided by:** Agent default, agreed by the owner in D-086
 - **Why:** The database change, its undo, each rule and five starts at the same moment were tried on this computer on 2026-12-14. Saving answers twice would let the reset and the task disagree. No new packages, and no one-way doors.
 - **Date:** 2026-12-14
 - **Affects:** feature 006, data model, architecture, adding a step
+
+## D-086 · Scope · Cheap
+
+- **Question:** Is the plan for feature 006 agreed?
+- **Answer:** Yes, as in D-085, and the build may start.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "next" to the approach and its risks. There are no one-way doors.
+- **Date:** 2026-12-14
+- **Affects:** feature 006, plan and design
