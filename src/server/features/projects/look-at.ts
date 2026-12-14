@@ -18,3 +18,17 @@ export async function laterProjectsNotLookedAt(
     )
     .execute();
 }
+
+/** AC-006.7: keeping a Later project counts as looking at it. One that left Later stays as it is. */
+export async function lookAtLaterProject(
+  product: Kysely<ProductTables>,
+  id: string,
+  now: Date,
+): Promise<void> {
+  await product
+    .updateTable("projects")
+    .set({ last_looked_at: now })
+    .where("id", "=", id)
+    .where("state", "=", "later")
+    .execute();
+}

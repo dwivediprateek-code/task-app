@@ -8,12 +8,15 @@ export function PlacePicker({
   open,
   places,
   title = "Choose a place",
+  problem = null,
   onChoose,
   onCancel,
 }: {
   open: boolean;
   places: readonly PlaceOption[];
   title?: string;
+  /** Said beside the places, such as when the chosen one has gone. */
+  problem?: string | null;
   onChoose: (placeId: string) => void;
   onCancel: () => void;
 }) {
@@ -37,7 +40,14 @@ export function PlacePicker({
       }}
     >
       <h2 id="place-picker-title">{title}</h2>
-      <PlaceButtons places={places} value={null} onChange={onChoose} name="place-picker" />
+      <PlaceButtons
+        places={places}
+        value={null}
+        onChange={onChoose}
+        name="place-picker"
+        error={problem ?? undefined}
+        errorId="place-picker-error"
+      />
       <div className="place-picker-row">
         <Button type="button" variant="quiet" onClick={onCancel}>
           Cancel

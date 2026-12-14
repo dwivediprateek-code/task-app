@@ -6,6 +6,7 @@ import { projectChanges } from "../data/project-changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { refreshAfterChange } from "../data/refresh.ts";
 import { resetChanges } from "../data/reset-changes.ts";
+import { forgetSeenReset } from "../data/reset-session.ts";
 import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
 import { stepDrafts } from "../data/step-drafts.ts";
@@ -66,6 +67,9 @@ export function App() {
       sorting.close();
     }
     wasAt.current = now;
+    // AC-006.8: a finish screen lasts until its person goes elsewhere. A task or project opened
+    // from the reset comes back to it, so those don't count as leaving.
+    if (!/^\/(reset|tasks|projects)(\/|$)/.test(at.pathname)) forgetSeenReset();
   }, [at.pathname]);
   const { state, tryAgain } = useSession();
   const becomeAccount = useSignedIn();

@@ -850,3 +850,21 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" to the summary, which listed the removal and the three changes to the frozen spec.
 - **Date:** 2026-12-15
 - **Affects:** feature 007, R-001, R-003, privacy, data model
+
+## D-091 · UX · Cheap
+
+- **Question:** What do "Stop" and "Carry on" do on a desktop, where the step was already beside the list and both did nothing?
+- **Answer:** The same as on a phone. "Stop" closes the step and leaves the list. "Carry on" opens the step again, beside the list. While a step is open, the list has no "Carry on". Opening Weekly reset shows the list first on both. The step also gets more room beside the list, because the sort card was squashed.
+- **Decided by:** Default
+- **Why:** AC-006.1 says opening it offers "Carry on", on any device. One rule for both devices is easier to learn than a button that only moves focus. The cost is one more press on a desktop.
+- **Date:** 2026-12-15
+- **Affects:** feature 006, AC-006.1, R-010
+
+## D-092 · Scope · Cheap
+
+- **Question:** Which points from the later review of feature 006 by Gemini 4 Neon and Carbon are fixed, and which are left?
+- **Answer:** Nine bugs are fixed, each with a test: a retry that could delete a project or another item, due tasks hidden by a bring back day already past, failures that said nothing, no "Skip this step" while sorting a card, no word when another device moved the reset, dead desktop buttons, no way back from a project on a desktop, and a start that told one account that another's reset ID was taken. Left as they are: the layout changes by window width but the step list by kind of pointer, two resets can be made by two presses at once when there's nothing to do, and a finished project's page has no "Reopen".
+- **Decided by:** Default
+- **Why:** The ones left lose nothing and mislead nobody. Two empty resets in a week still count once.
+- **Date:** 2026-12-15
+- **Affects:** feature 006, AC-006.1 to AC-006.4, AC-006.6 to AC-006.9, AC-006.11 to AC-006.13, AC-006.15

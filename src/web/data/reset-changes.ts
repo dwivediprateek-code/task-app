@@ -3,7 +3,13 @@ import { uuidv7 } from "uuidv7";
 import { queryClient } from "./query-client.ts";
 import { refreshResetSummary } from "./refresh.ts";
 import type { Answer } from "./request.ts";
-import { forgetSeenReset } from "./reset-session.ts";
+import {
+  forgetAllLeaving,
+  forgetLeaving,
+  forgetSeenReset,
+  noteLeaving,
+  type StepPlace,
+} from "./reset-session.ts";
 import {
   answerResetItem,
   type ClearAnswer,
@@ -70,18 +76,46 @@ export function createResetChanges({
   const running = new Map<string, Promise<unknown>>();
   let startId: string | null = null;
 
-  function putView(view: ResetView): void {
+  /** Cancelling first keeps a view asked for before this change from replacing it. */
+  async function putView(view: ResetView): Promise<void> {
     const account = accountId();
-    if (account) client.setQueryData(resetViewKey(account), view);
+    if (!account) return;
+    await client.cancelQueries({ queryKey: resetViewKey(account) });
+    client.setQueryData(resetViewKey(account), view);
   }
 
-  async function run<T>(key: string, send: () => Promise<Answer<T>>, saved: (data: T) => void) {
+  /**
+   * Remembers that this device asked to leave a step, before sending, so a view read meanwhile
+   * isn't taken for another device's. A refusal, or a step that didn't move, takes it back. A lost
+   * answer keeps it, because the server may have done it.
+   */
+  async function leave<T>(
+    id: string,
+    step: StepPlace,
+    send: () => Promise<Answer<T>>,
+    moved: (data: T) => boolean,
+  ): Promise<Answer<T>> {
+    noteLeaving(id, step);
+    const answer = await send();
+    if (answer.ok ? !moved(answer.data) : !keepForRetry(answer)) forgetLeaving(id, step);
+    return answer;
+  }
+
+  function movedFrom(id: string, step: StepPlace) {
+    return (view: ResetView) => view.reset?.id !== id || view.reset.at !== step;
+  }
+
+  async function run<T>(
+    key: string,
+    send: () => Promise<Answer<T>>,
+    saved: (data: T) => void | Promise<void>,
+  ) {
     if (running.has(key)) return running.get(key) as Promise<Answer<T>>;
 
     const promise = (async () => {
       const answer = await send();
       if (answer.ok) {
-        saved(answer.data);
+        await saved(answer.data);
         const account = accountId();
         if (account) await refreshResetSummary(client, account);
       }
@@ -112,22 +146,36 @@ export function createResetChanges({
     clear(input) {
       return run(
         `clear:${input.id}:${input.step}`,
-        async () => {
-          const answer = await clear(input);
-          if (answer.ok) putView(answer.data.view);
-          return answer;
-        },
-        () => undefined,
+        () =>
+          leave(
+            input.id,
+            input.step,
+            () => clear(input),
+            ({ movedOn }) => !movedOn,
+          ),
+        ({ view }) => putView(view),
       );
     },
     answer(input) {
-      return run(`answer:${input.id}:${input.step}:${input.itemId}`, () => answer(input), putView);
+      return run(
+        `answer:${input.id}:${input.step}:${input.itemId}`,
+        () => leave(input.id, input.step, () => answer(input), movedFrom(input.id, input.step)),
+        putView,
+      );
     },
     redo(input) {
-      return run(`redo:${input.id}`, () => redo(input), putView);
+      return run(
+        `redo:${input.id}`,
+        () => leave(input.id, "skipped", () => redo(input), movedFrom(input.id, "skipped")),
+        putView,
+      );
     },
     end(input) {
-      return run(`end:${input.id}`, () => end(input), putView);
+      return run(
+        `end:${input.id}`,
+        () => leave(input.id, "skipped", () => end(input), movedFrom(input.id, "skipped")),
+        putView,
+      );
     },
     dismiss() {
       return run("dismiss", dismiss, (summary) => {
@@ -139,6 +187,7 @@ export function createResetChanges({
       startId = null;
       running.clear();
       forgetSeenReset();
+      forgetAllLeaving();
     },
   };
 }

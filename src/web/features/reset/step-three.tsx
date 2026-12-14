@@ -6,12 +6,13 @@ import { checkCard } from "../../../shared/sort-card.ts";
 import { checkWithWhom } from "../../../shared/with-whom.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
-import type { ResetView } from "../../data/resets.ts";
+import type { ResetView, StuckProject } from "../../data/resets.ts";
 import { sendableStep, stepDrafts, useStepDraft } from "../../data/step-drafts.ts";
 import { usePlaces } from "../../data/use-places.ts";
 import { Button } from "../../ui/button.tsx";
 import { ChoiceDialog } from "../../ui/choice-dialog.tsx";
 import { StepForm, type StepProblems } from "../../ui/step-form.tsx";
+import { answeredElsewhere, type ResetNotice } from "./notice.ts";
 import "./reset.css";
 
 /**
@@ -22,12 +23,12 @@ export function ResetStepThree({
   accountId,
   view,
   reload,
-  onAnswered,
+  onNotice,
 }: {
   accountId: string;
   view: ResetView;
   reload: () => void;
-  onAnswered: (notice: { text: string; id: string; kind: "task" | "project" }) => void;
+  onNotice: (notice: ResetNotice) => void;
 }) {
   const reset = view.reset;
   const projects = reset?.projects ?? [];
@@ -38,7 +39,7 @@ export function ResetStepThree({
   const [moving, setMoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [choice, setChoice] = useState<{
-    projectId: string;
+    target: StuckProject;
     counts: { tasks: number; done: number };
     chosen: "finish" | "keep" | null;
   } | null>(null);
@@ -48,7 +49,35 @@ export function ResetStepThree({
   const retriedNotClear = useRef(false);
   const [clearProblem, setClearProblem] = useState(false);
 
-  const project = projects.find((one) => !skipped.has(one.id)) ?? null;
+  // The project in front stays there until it's answered or skipped, whatever else becomes stuck.
+  const [front, setFront] = useState<string | null>(null);
+  const open = projects.filter((one) => !skipped.has(one.id));
+  const project = open.find((one) => one.id === front) ?? open[0] ?? null;
+  const projectKey = project?.id ?? null;
+  const projectIds = projects.map((one) => one.id).join(" ");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shownProject = useRef<string | null>(null);
+  const answeredProject = useRef<string | null>(null);
+
+  // AC-006.13: the project in front stopped being stuck without an answer from here.
+  useEffect(() => {
+    const before = shownProject.current;
+    shownProject.current = projectKey;
+    setFront(projectKey);
+    if (before === null || before === projectKey || before === answeredProject.current) return;
+    setFields({});
+    setProblem(null);
+    if (projectIds.split(" ").includes(before)) return;
+    setChoice(null);
+    setChoiceProblem(null);
+    onNotice({ text: answeredElsewhere });
+  }, [projectKey, projectIds, onNotice]);
+
+  // Focus goes to the heading of each new project, never to a button that does something.
+  useEffect(() => {
+    if (projectKey !== null) heading.current?.focus();
+  }, [projectKey]);
+
   const draft = useStepDraft(project?.id ?? "reset-step-three");
   const someone = draft.who === "someone";
 
@@ -94,6 +123,12 @@ export function ResetStepThree({
     };
   }
 
+  function elsewhere(projectId: string) {
+    answeredProject.current = projectId;
+    onNotice({ text: answeredElsewhere });
+    reload();
+  }
+
   async function addStep() {
     if (!project || saving) return;
     const found: StepProblems = {};
@@ -114,6 +149,7 @@ export function ResetStepThree({
       return;
     }
 
+    answeredProject.current = project.id;
     const id = newId.current?.projectId === project.id ? newId.current.id : uuidv7();
     newId.current = { projectId: project.id, id };
     setSaving(true);
@@ -128,7 +164,7 @@ export function ResetStepThree({
       newId.current = null;
       setFields({});
       stepDrafts.clear(project.id);
-      onAnswered({
+      onNotice({
         text: someone
           ? `Handed over: ${draft.withWhom.trim()} has the next step in ${project.name}.`
           : `The next step is in ${project.name}.`,
@@ -137,6 +173,8 @@ export function ResetStepThree({
       });
       return;
     }
+    // A lost answer may have been saved, so only a refusal makes the project unanswered again.
+    if (answer.status !== 0) answeredProject.current = null;
     if (answer.code === "invalid") {
       setFields(wordsForFields(answer.fields as Record<string, string> | undefined));
       return;
@@ -146,24 +184,21 @@ export function ResetStepThree({
       void places.refetch();
       return;
     }
-    if (answer.code === "project_not_active") {
-      setProblem("That project isn't active any more.");
-      return;
-    }
-    if (answer.code === "not_found") {
-      setProblem("That project is gone.");
+    if (answer.code === "project_not_active" || answer.code === "not_found") {
+      elsewhere(project.id);
       return;
     }
     setProblem("Not saved. What you typed is still here.");
   }
 
-  async function moveTo(to: "later" | "finished", tasks?: "finish" | "keep") {
-    if (!project || moving) return;
+  async function moveTo(target: StuckProject, to: "later" | "finished", tasks?: "finish" | "keep") {
+    if (moving) return;
+    answeredProject.current = target.id;
     setMoving(true);
     setProblem(null);
     setChoiceProblem(null);
     const answer = await projectChanges.move({
-      id: project.id,
+      id: target.id,
       from: "active",
       to,
       ...(tasks ? { tasks } : {}),
@@ -171,19 +206,21 @@ export function ResetStepThree({
     setMoving(false);
     if (answer.ok) {
       setChoice(null);
-      onAnswered({
-        text: to === "later" ? `${project.name} is in Later.` : `${project.name} is finished.`,
-        id: project.id,
+      onNotice({
+        text: to === "later" ? `${target.name} is in Later.` : `${target.name} is finished.`,
+        id: target.id,
         kind: "project",
       });
       return;
     }
+    if (answer.status !== 0) answeredProject.current = null;
     if (answer.code === "choose" && answer.counts) {
-      setChoice({ projectId: project.id, counts: answer.counts, chosen: null });
+      setChoice({ target, counts: answer.counts, chosen: null });
       return;
     }
     if (answer.code === "changed" || answer.code === "not_found") {
-      setProblem("That project changed somewhere else.");
+      setChoice(null);
+      elsewhere(target.id);
       return;
     }
     if (choice) setChoiceProblem("Not saved. Nothing changed.");
@@ -197,11 +234,11 @@ export function ResetStepThree({
     setProblem(null);
   }
 
-  const asked = choice ? (projects.find((one) => one.id === choice.projectId) ?? null) : null;
-
   return (
     <div className="reset-step-body">
-      {project === null ? (
+      {project === null && projects.length === 0 ? (
+        <p className="reset-hint">Every project has a next step.</p>
+      ) : project === null ? (
         <div className="reset-step-body">
           <h3>
             {projects.length === 1
@@ -217,7 +254,9 @@ export function ResetStepThree({
         </div>
       ) : (
         <>
-          <h3>{project.name}</h3>
+          <h3 ref={heading} tabIndex={-1}>
+            {project.name}
+          </h3>
           {project.doneWhen ? <p className="reset-hint">Done when {project.doneWhen}</p> : null}
 
           <StepForm
@@ -246,22 +285,30 @@ export function ResetStepThree({
           />
 
           <div className="reset-step-actions">
-            <Button type="button" variant="quiet" disabled={moving || saving} onClick={skipProject}>
+            <Button
+              type="button"
+              variant="quiet"
+              aria-label={`Skip this project, ${project.name}`}
+              disabled={moving || saving}
+              onClick={skipProject}
+            >
               Skip this project
             </Button>
             <Button
               type="button"
               variant="quiet"
+              aria-label={`Move to Later, ${project.name}`}
               disabled={moving || saving}
-              onClick={() => void moveTo("later")}
+              onClick={() => void moveTo(project, "later")}
             >
               Move to Later
             </Button>
             <Button
               type="button"
               variant="quiet"
+              aria-label={`Finish it, ${project.name}`}
               disabled={moving || saving}
-              onClick={() => void moveTo("finished")}
+              onClick={() => void moveTo(project, "finished")}
             >
               Finish it
             </Button>
@@ -269,7 +316,7 @@ export function ResetStepThree({
         </>
       )}
 
-      {choice && asked ? (
+      {choice ? (
         <ChoiceDialog
           open
           title="Finish this project?"
@@ -283,10 +330,10 @@ export function ResetStepThree({
           onChoose={(value) => {
             const tasks = value as "finish" | "keep";
             setChoice({ ...choice, chosen: tasks });
-            void moveTo("finished", tasks);
+            void moveTo(choice.target, "finished", tasks);
           }}
           onRetry={() => {
-            if (choice.chosen) void moveTo("finished", choice.chosen);
+            if (choice.chosen) void moveTo(choice.target, "finished", choice.chosen);
           }}
           onCancel={() => {
             setChoice(null);

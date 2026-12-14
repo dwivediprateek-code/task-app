@@ -20,17 +20,11 @@ export const test = base.extend<Helpers & { watch: undefined }>({
     });
   },
 
-  expectAccessible: async ({ page, browserName }, provide) => {
+  expectAccessible: async ({ page }, provide) => {
     await provide(async () => {
-      // axe-core crashes Playwright's Firefox on a reset step (a known engine fault, not a page
-      // fault: the same markup and axe pass on Chromium). The size and overflow checks still run.
-      const resetStepOnFirefox =
-        browserName === "firefox" && (await page.locator(".app-reset-step").count()) > 0;
-      if (!resetStepOnFirefox) {
-        const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-        const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
-        expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`)).toEqual([]);
-      }
+      const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+      const { violations } = await new AxeBuilder({ page }).withTags(tags).analyze();
+      expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`)).toEqual([]);
 
       const controls = page.locator("button, a[href], input, select, textarea, [role=button]");
       for (const control of await controls.filter({ visible: true }).all()) {

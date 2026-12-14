@@ -574,6 +574,25 @@ describe("AC-006.15 another account's reset answers nothing", () => {
     const mineView = (await viewHere(mine)).json();
     expect(mineView.reset.results[0]).toBe("to_do");
   });
+
+  test("starting one with an ID someone else has used says not found, and starts nothing", async () => {
+    const mine = await newAccount("start-mine@example.com");
+    const theirs = await newAccount("start-theirs@example.com");
+    await catchHere(mine, "A loose end");
+    await catchHere(theirs, "Their loose end");
+    const id = (await startHere(mine)).json().reset.id as string;
+
+    const answer = await server.inject({
+      method: "POST",
+      url: "/api/resets",
+      headers: headersOf(theirs),
+      payload: { id },
+    });
+    expect(answer.statusCode).toBe(404);
+    expect(answer.json()).toEqual({ code: "not_found" });
+    expect((await viewHere(theirs)).json().reset).toBeNull();
+    expect((await viewHere(mine)).json().reset.id).toBe(id);
+  });
 });
 
 function summaryHere(browser: Browser) {

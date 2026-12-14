@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uuidv7 } from "uuidv7";
 import { messages } from "../../../shared/messages.ts";
 import { finishQuestion } from "../../../shared/projects.ts";
@@ -10,6 +10,7 @@ import { usePlaces } from "../../data/use-places.ts";
 import { Button } from "../../ui/button.tsx";
 import { ChoiceDialog } from "../../ui/choice-dialog.tsx";
 import { StepForm, type StepProblems } from "../../ui/step-form.tsx";
+import { answeredElsewhere, type ResetNotice } from "./notice.ts";
 import "./reset.css";
 
 /**
@@ -20,12 +21,12 @@ export function ProjectQuestion({
   accountId,
   project,
   onDone,
-  onAnswered,
+  onNotice,
 }: {
   accountId: string;
   project: { id: string; name: string };
   onDone: () => void;
-  onAnswered: (notice: { text: string; id: string; kind: "task" | "project" }) => void;
+  onNotice: (notice: ResetNotice) => void;
 }) {
   const places = usePlaces(accountId);
   const draft = useStepDraft(`question:${project.id}`);
@@ -39,7 +40,12 @@ export function ProjectQuestion({
     chosen: "finish" | "keep" | null;
   } | null>(null);
   const newId = useRef<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const who = draft.who === "someone";
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
 
   async function add() {
     if (saving) return;
@@ -70,7 +76,7 @@ export function ProjectQuestion({
     if (answer.ok) {
       newId.current = null;
       stepDrafts.clear(`question:${project.id}`);
-      onAnswered({
+      onNotice({
         text: who
           ? `Handed over: ${draft.withWhom.trim()} has the next step in ${project.name}.`
           : `The next step is in ${project.name}.`,
@@ -94,6 +100,7 @@ export function ProjectQuestion({
     }
     if (answer.code === "place_not_found") {
       setFields({ placeId: "That place is no longer there." });
+      void places.refetch();
       return;
     }
     setProblem("Not saved. What you typed is still here.");
@@ -112,7 +119,7 @@ export function ProjectQuestion({
     setFinishing(false);
     if (answer.ok) {
       setChoice(null);
-      onAnswered({ text: `${project.name} is finished.`, id: project.id, kind: "project" });
+      onNotice({ text: `${project.name} is finished.`, id: project.id, kind: "project" });
       onDone();
       return;
     }
@@ -121,6 +128,7 @@ export function ProjectQuestion({
       return;
     }
     if (answer.code === "changed" || answer.code === "not_found") {
+      onNotice({ text: answeredElsewhere });
       onDone();
       return;
     }
@@ -128,8 +136,10 @@ export function ProjectQuestion({
   }
 
   return (
-    <section className="reset-question" aria-labelledby="reset-question-title">
-      <h3 id="reset-question-title">{`What's next for ${project.name}?`}</h3>
+    <section className="reset-question" aria-label={`What's next for ${project.name}?`}>
+      <h3 ref={heading} tabIndex={-1}>
+        {`What's next for ${project.name}?`}
+      </h3>
       <StepForm
         words={draft.words}
         placeId={draft.placeId}
@@ -162,10 +172,10 @@ export function ProjectQuestion({
           Not now
         </Button>
       </div>
-      {finishProblem ? (
+      {finishProblem && !choice ? (
         <div className="reset-problem" role="alert">
           <p>{finishProblem}</p>
-          <Button type="button" onClick={() => void finish(choice?.chosen ?? undefined)}>
+          <Button type="button" onClick={() => void finish()}>
             Try again
           </Button>
         </div>
@@ -180,7 +190,7 @@ export function ProjectQuestion({
             { value: "keep", label: "Keep them without a project" },
           ]}
           busy={finishing}
-          problem={null}
+          problem={finishProblem}
           onChoose={(value) => {
             const tasks = value === "keep" ? "keep" : "finish";
             setChoice({ ...choice, chosen: tasks });
@@ -189,7 +199,10 @@ export function ProjectQuestion({
           onRetry={() => {
             if (choice.chosen) void finish(choice.chosen);
           }}
-          onCancel={() => setChoice(null)}
+          onCancel={() => {
+            setChoice(null);
+            setFinishProblem(null);
+          }}
         />
       ) : null}
     </section>

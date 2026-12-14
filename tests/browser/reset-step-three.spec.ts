@@ -14,7 +14,7 @@ test("AC-006.5 each answer gives a stuck project its next step, and Open comes b
   page,
   use,
   expectAccessible,
-}, testInfo) => {
+}) => {
   await signUpByHand(page);
   const place = (await placesOn(page))[0];
   if (!place) throw new Error("the default places are missing");
@@ -48,11 +48,7 @@ test("AC-006.5 each answer gives a stuck project its next step, and Open comes b
   await use(page.locator("a").filter({ hasText: "Open" }).first());
   await expect(page.locator("h1").filter({ hasText: "Aaa stuck" })).toBeVisible();
   expect(aaa.id).toBeTruthy();
-  if (testInfo.project.name.startsWith("phone")) {
-    await use(page.locator("a").filter({ hasText: "Back" }).first());
-  } else {
-    await page.goBack();
-  }
+  await use(page.locator("a").filter({ hasText: /^Back$/ }));
   await waitForHeading(page, "Give every project a next step");
 
   // Handing over needs a name, said beside it.
@@ -66,7 +62,7 @@ test("AC-006.5 each answer gives a stuck project its next step, and Open comes b
   await expect(page.getByText("Handed over: Sam has the next step in Bbb stuck.")).toBeVisible();
 
   // Moving a project to Later resolves it here, and it appears in step 5 later.
-  await expect(page.getByText("Ccc stuck", { exact: true })).toBeVisible();
+  await expect(page.locator("h3").filter({ hasText: "Ccc stuck" })).toBeFocused();
   await use(page.locator("button").filter({ hasText: "Move to Later" }));
   await expect(page.getByText("Ccc stuck is in Later.")).toBeVisible();
 

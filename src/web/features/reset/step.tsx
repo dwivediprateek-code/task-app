@@ -4,6 +4,7 @@ import { stepTitles } from "../../../shared/reset-steps.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
 import type { ResetView } from "../../data/resets.ts";
 import { Button } from "../../ui/button.tsx";
+import type { ResetNotice } from "./notice.ts";
 import { ResetStepFour } from "./step-four.tsx";
 import { ResetStepOne } from "./step-one.tsx";
 import { ResetStepThree } from "./step-three.tsx";
@@ -20,13 +21,13 @@ export function ResetStep({
   view,
   sortCard,
   reload,
-  onAnswered,
+  onNotice,
 }: {
   accountId: string;
   view: ResetView;
   sortCard?: ReactNode;
   reload: () => void;
-  onAnswered: (notice: { text: string; id: string; kind: "task" | "project" }) => void;
+  onNotice: (notice: ResetNotice) => void;
 }) {
   const reset = view.reset;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -52,49 +53,45 @@ export function ResetStep({
     setSaving(true);
     setProblem(false);
     void resetChanges.clear({ id: reset.id, step: reset.at, result: "skipped" }).then((answer) => {
-      if (!answer.ok) setProblem(true);
       setSaving(false);
+      if (answer.ok) return;
+      if (answer.code === "ran_out" || answer.code === "ended") reload();
+      else setProblem(true);
     });
   }
 
   if (reset.at === "skipped") {
-    return <SkippedQuestion view={view} />;
+    return <SkippedQuestion view={view} reload={reload} />;
   }
 
   const step = reset.at;
   return (
-    <section className="reset-step" aria-labelledby="reset-step-title">
+    <section className="reset-step" aria-label={stepTitles[step - 1]}>
       <p className="reset-step-top">
         <Button type="button" variant="quiet" onClick={() => void navigate("/reset")}>
           Stop
         </Button>
       </p>
-      <h2 id="reset-step-title" ref={heading} tabIndex={-1}>
+      <h2 ref={heading} tabIndex={-1}>
         {stepTitles[step - 1]}
       </h2>
 
       {step === 1 ? <ResetStepOne view={view} sortCard={sortCard} /> : null}
       {step === 2 ? <ResetStepTwo view={view} reload={reload} /> : null}
       {step === 3 ? (
-        <ResetStepThree accountId={accountId} view={view} reload={reload} onAnswered={onAnswered} />
+        <ResetStepThree accountId={accountId} view={view} reload={reload} onNotice={onNotice} />
       ) : null}
       {step === 4 ? (
-        <ResetStepFour accountId={accountId} view={view} reload={reload} onAnswered={onAnswered} />
+        <ResetStepFour accountId={accountId} view={view} reload={reload} onNotice={onNotice} />
       ) : null}
       {step === 5 ? (
-        <ResetStepFour
-          accountId={accountId}
-          view={view}
-          last
-          reload={reload}
-          onAnswered={onAnswered}
-        />
+        <ResetStepFour accountId={accountId} view={view} last reload={reload} onNotice={onNotice} />
       ) : null}
 
       {problem ? (
         <div className="reset-problem" role="alert">
           <p>Not saved. Your place is still here.</p>
-          <Button type="button" onClick={skip}>
+          <Button type="button" onClick={skip} disabled={saving}>
             Try again
           </Button>
         </div>
@@ -111,11 +108,11 @@ export function ResetStep({
 }
 
 /** AC-006.8: only skipped steps remain, so it asks whether to do them or end without counting. */
-function SkippedQuestion({ view }: { view: ResetView }) {
+function SkippedQuestion({ view, reload }: { view: ResetView; reload: () => void }) {
   const reset = view.reset;
   const heading = useRef<HTMLHeadingElement>(null);
   const [saving, setSaving] = useState<"redo" | "end" | null>(null);
-  const [problem, setProblem] = useState(false);
+  const [problem, setProblem] = useState<"redo" | "end" | null>(null);
   useEffect(() => {
     heading.current?.focus();
   }, []);
@@ -125,29 +122,21 @@ function SkippedQuestion({ view }: { view: ResetView }) {
     result === "skipped" ? [stepTitles[index] as string] : [],
   );
 
-  function redo() {
-    if (!reset) return;
-    setSaving("redo");
-    setProblem(false);
-    void resetChanges.redo({ id: reset.id }).then((answer) => {
-      if (!answer.ok) setProblem(true);
-      setSaving(null);
-    });
-  }
-
-  function end() {
-    if (!reset) return;
-    setSaving("end");
-    setProblem(false);
-    void resetChanges.end({ id: reset.id }).then((answer) => {
-      if (!answer.ok) setProblem(true);
-      setSaving(null);
-    });
+  async function send(what: "redo" | "end") {
+    if (!reset || saving !== null) return;
+    setSaving(what);
+    setProblem(null);
+    const answer = await resetChanges[what]({ id: reset.id });
+    setSaving(null);
+    if (answer.ok) return;
+    if (answer.code === "ran_out" || answer.code === "ended" || answer.code === "not_clear")
+      reload();
+    else setProblem(what);
   }
 
   return (
-    <section className="reset-step" aria-labelledby="reset-step-title">
-      <h2 id="reset-step-title" ref={heading} tabIndex={-1}>
+    <section className="reset-step" aria-label="Skipped steps">
+      <h2 ref={heading} tabIndex={-1}>
         {view.week.counted ? "This week is counted" : "The steps you skipped"}
       </h2>
       <p>
@@ -155,16 +144,24 @@ function SkippedQuestion({ view }: { view: ResetView }) {
         . Do them now and this reset counts.
       </p>
       <div className="reset-actions">
-        <Button type="button" onClick={redo} disabled={saving !== null}>
+        <Button type="button" onClick={() => void send("redo")} disabled={saving !== null}>
           Do them now
         </Button>
-        <Button type="button" variant="quiet" onClick={end} disabled={saving !== null}>
+        <Button
+          type="button"
+          variant="quiet"
+          onClick={() => void send("end")}
+          disabled={saving !== null}
+        >
           End without counting
         </Button>
       </div>
       {problem ? (
         <div className="reset-problem" role="alert">
           <p>Not saved. Nothing has changed.</p>
+          <Button type="button" onClick={() => void send(problem)} disabled={saving !== null}>
+            Try again
+          </Button>
         </div>
       ) : null}
     </section>

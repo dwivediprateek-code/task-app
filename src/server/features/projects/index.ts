@@ -1,6 +1,6 @@
 export { type CreateProjectResult, createProject } from "./create-project.ts";
 export { type EditProjectResult, editProject } from "./edit-project.ts";
-export { laterProjectsNotLookedAt } from "./look-at.ts";
+export { laterProjectsNotLookedAt, lookAtLaterProject } from "./look-at.ts";
 export {
   isProjectId,
   type ProjectView,

@@ -138,7 +138,8 @@
     margin-top: 0;
   }
 
-  .project-back {
+  /* The list beside it is the way back, except to a reset, which isn't on the screen. */
+  .project-back:not(.project-back-reset) {
     display: none;
   }
 }

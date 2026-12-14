@@ -188,10 +188,10 @@ Rows for `groupTwoWeeks` leave out every unfinished task in a Later project.
 
 | Address | Phone | Desktop |
 |---|---|---|
-| `/reset` | The list of steps, with "Start", "Carry on" or the finish screen. Menu, no catch box | The list beside the current step |
-| `/reset/step` | The current step, filling the screen, with no menu | The same as `/reset` |
+| `/reset` | The list of steps, with "Start", "Carry on" or the finish screen. Menu, no catch box | The same list, with the catch box |
+| `/reset/step` | The current step, filling the screen, with no menu | The list beside the current step |
 
-Pressing "Start" or "Carry on" on a phone opens `/reset/step`. "Stop" and Back return to `/reset`.
+Pressing "Start" or "Carry on" opens `/reset/step`. "Stop" returns to `/reset`, and so does Back on a phone. Beside an open step the list has no "Carry on" (D-091).
 
 | File in `src/web` | Job |
 |---|---|
@@ -202,13 +202,14 @@ Pressing "Start" or "Carry on" on a phone opens `/reset/step`. "Stop" and Back r
 | `app/app.tsx` | Puts the sort card into step 1. **Screens can't import each other** (`.dependency-cruiser.cjs`), so `WeeklyReset` takes it as a prop |
 
 - **Clearing.** When the view says `left: 0` in steps 1, 3, 4 or 5, and no question is open and nothing is saving, the screen sends `clear`. On `not_clear` it loads the view again and carries on. If it fails, it says "Not saved" with "Try again". Never send it from `/reset` on a phone, from Ready, or while the page is hidden.
-- **Step 1.** `Sorting` gains one optional prop, `reset: { onStop, onSkipStep, onAllSorted }`. With it, the heading is the step's title, "Stop" calls `onStop`, and the ending has "Sort the rest" (`sortMore`) and "Skip this step", with no link to Ready. `onAllSorted` fires only with no card, nothing left, nothing waiting to save and nothing saving. Without the prop nothing changes. `app.tsx` closes the sort session when the address leaves both `/sort` and `/reset…`, and also when it goes from one to the other.
+- **Step 1.** `Sorting` gains one optional prop, `reset: { onStop, onSkipStep, onAllSorted }`. With it, the heading is the step's title, "Stop" calls `onStop`, and the ending has "Sort the rest" (`sortRest`) and "Skip this step", with no link to Ready. "Skip this step" is also under the open card's fields, and asks first if the card changed. `onAllSorted` fires only with no card, nothing left, nothing waiting to save and nothing saving. Without the prop nothing changes. `app.tsx` closes the sort session when the address leaves both `/sort` and `/reset…`, and also when it goes from one to the other.
 - **Step 3.** `ui/step-form.tsx` gains an optional "Who", with Me and Someone else as on the sort card, which swaps the place for a name and the label for "What you're waiting for". `step-drafts.ts` keeps both sides, and never sends the hidden one. Skipped projects are remembered only while the step is open.
 - **Steps 4 and 5.** One item at a time, with the first one left shown. Actions reuse `taskChanges`, `projectChanges`, `PlacePicker` and `ChoiceDialog`, and the same messages as With others and Later. `wrong_state`, `changed` and `not_found` mean it was answered elsewhere: say so and load the view.
 - **What's next (AC-006.11).** Don't reuse Ready's panel, which is built to wait its turn and ignore early presses. After an answer on an item with a project, or a project made active, load the projects afresh. If `becameStuck`, show the step 3 form with "Project finished" and "Not now" before the next item. Use the item's `projectStuck` as `before`.
-- **What happened (AC-006.12).** One line with `role="status"`, kept until the next answer: "Call Sam is done. Open". Links pass `state: { from: "/reset/step" }`, or `/reset` on a desktop. `task-page.tsx` already closes to `from`. `project-page.tsx` must use it too, for its Back link and after finishing or deleting. For the last card of step 1, add `lastFiled: { id, words } | null` to the sort snapshot and read it before the session closes.
-- **Finish screen.** Show it when the view's reset goes from the one on screen to null and `ended.id` is that one, so a second device shows it too. Opened later, `/reset` shows the start screen.
-- **Moved on elsewhere.** If the step changes and this screen didn't ask for it, say "This reset moved on somewhere else."
+- **What happened (AC-006.12).** One line with `role="status"`, kept until the next answer: "Call Sam is done. Open". Links pass `state: { from: "/reset/step" }`. `task-page.tsx` already closes to `from`. `project-page.tsx` must use it too, for its Back link and after finishing or deleting. For the last card of step 1, add `lastFiled: { id, words } | null` to the sort snapshot and read it before the session closes.
+- **Finish screen.** Show it when the view's reset goes from the one on screen to null and `ended.id` is that one, so a second device shows it too. Opened later, or after going anywhere but a task or project, `/reset` shows the start screen.
+- **Moved on elsewhere.** If the step changes and this screen didn't ask for it, say "This reset moved on somewhere else." If the item or project in front goes without an answer from here, say "It was answered somewhere else. Here the step is now." and close any question about it.
+- **Try again** always sends the same answer, about the same item. It goes when that item is no longer in front.
 - **Focus** goes to the heading of each new step and each new item, never to a button that does something.
 
 ## Words
@@ -229,6 +230,9 @@ Pressing "Start" or "Carry on" on a phone opens `/reset/step`. "Stop" and Back r
 | Finished, week already counted | You're reset. The week of Sunday 13 December was already counted. |
 | Ended without counting | Reset ended. It doesn't count, because you skipped (titles). |
 | Finished, but not everything | 1 new loose end. · 1 project is stuck. (each a link) |
+| Start failed | Not started. Nothing has changed. **Try again** |
+| Not this week failed | Not saved. The line is still here. **Try again** |
+| Place gone | That place is no longer there. Choose another. |
 | Ran out | This reset ran out, because it started more than 7 days ago. **Start** |
 | Ready | Time for your weekly reset · Carry on with your weekly reset · button **Not this week** |
 

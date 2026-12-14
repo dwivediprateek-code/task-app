@@ -18,6 +18,8 @@ test("AC-005.11 a list left open moves to the new day, and keeps a half-typed th
   page,
 }) => {
   await signUpByHand(page);
+  // A new account starts in this computer's zone, which can be a day away from UTC.
+  await changeTimeZone(page, "UTC");
   const base = await todayOn(page);
   const place = (await placesOn(page))[0];
   if (!place) throw new Error("the default places are missing");

@@ -62,8 +62,8 @@ test("AC-006.3 skipped loose ends offer Sort the rest and Skip this step, and no
   await waitForHeading(page, "Sort every loose end");
   await expect(page.getByLabel("First step")).toBeVisible();
 
-  await use(page.getByRole("button", { name: "Skip" }));
-  await use(page.getByRole("button", { name: "Skip" }));
+  await use(page.getByRole("button", { name: "Skip", exact: true }));
+  await use(page.getByRole("button", { name: "Skip", exact: true }));
   await expect(page.getByRole("button", { name: "Sort the rest" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Skip this step" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to Ready" })).toHaveCount(0);

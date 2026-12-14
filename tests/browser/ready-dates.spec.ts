@@ -79,6 +79,8 @@ test("AC-005.1 a closed place on a phone says what is overdue or due today", asy
 
 test("AC-005.3 a task waiting for a day appears in Ready on that day", async ({ page }) => {
   await signUpByHand(page);
+  // A new account starts in this computer's zone, which can be a day away from UTC.
+  await changeTimeZone(page, "UTC");
   const base = await todayOn(page);
   const computer = (await placesOn(page))[0];
   if (!computer) throw new Error("the default places are missing");

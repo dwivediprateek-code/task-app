@@ -77,8 +77,8 @@ export function ResetStepTwo({ view, reload }: { view: ResetView; reload: () => 
 
   return (
     <div className="reset-step-body">
-      <section aria-labelledby="reset-overdue">
-        <h3 id="reset-overdue">Overdue</h3>
+      <section aria-label="Overdue">
+        <h3>Overdue</h3>
         {weeks.overdue.length === 0 ? (
           <p className="reset-hint">Nothing overdue.</p>
         ) : (
@@ -90,8 +90,8 @@ export function ResetStepTwo({ view, reload }: { view: ResetView; reload: () => 
         )}
       </section>
 
-      <section aria-labelledby="reset-ahead">
-        <h3 id="reset-ahead">The week ahead</h3>
+      <section aria-label="The week ahead">
+        <h3>The week ahead</h3>
         {aheadByDay.size === 0 ? (
           <p className="reset-hint">Nothing in the next week.</p>
         ) : (
@@ -108,8 +108,8 @@ export function ResetStepTwo({ view, reload }: { view: ResetView; reload: () => 
         )}
       </section>
 
-      <section aria-labelledby="reset-done" className="reset-week-done">
-        <h3 id="reset-done">Done</h3>
+      <section aria-label="Done" className="reset-week-done">
+        <h3>Done</h3>
         <Button
           type="button"
           variant="quiet"

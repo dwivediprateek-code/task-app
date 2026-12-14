@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, test, vi } from "vitest";
 import type { Answer } from "./request.ts";
 import { createResetChanges } from "./reset-changes.ts";
+import { askedToLeave } from "./reset-session.ts";
 import type { ClearAnswer, ResetSummary, ResetView } from "./resets.ts";
 
 const account = "account-1";
@@ -129,5 +130,59 @@ describe("one reset change at a time", () => {
     const { changes, client } = changesOf();
     await changes.dismiss();
     expect(client.getQueryData(["resets", account, "summary"])).toEqual(summary());
+  });
+});
+
+describe("AC-006.13 which steps this device asked to leave", () => {
+  test("a step it cleared was its own doing", async () => {
+    const { changes } = changesOf();
+    await changes.clear({ id: "own", step: 1, result: "clear" });
+    expect(askedToLeave("own", 1)).toBe(true);
+  });
+
+  test("a step another device had already moved wasn't", async () => {
+    const clear = vi.fn(async () => ({ ok: true, data: { view: view("moved"), movedOn: true } }));
+    const { changes } = changesOf({ clear });
+    await changes.clear({ id: "moved", step: 1, result: "clear" });
+    expect(askedToLeave("moved", 1)).toBe(false);
+  });
+
+  test("a refused clear isn't, but a lost answer may have been saved", async () => {
+    const clear = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 409, code: "not_clear" })
+      .mockResolvedValueOnce({ ok: false, status: 0, code: "unreachable" });
+    const { changes } = changesOf({ clear });
+    await changes.clear({ id: "lost", step: 1, result: "clear" });
+    expect(askedToLeave("lost", 1)).toBe(false);
+    await changes.clear({ id: "lost", step: 1, result: "clear" });
+    expect(askedToLeave("lost", 1)).toBe(true);
+  });
+
+  test("forget drops them with the account", async () => {
+    const { changes } = changesOf();
+    await changes.clear({ id: "gone", step: 1, result: "clear" });
+    changes.forget();
+    expect(askedToLeave("gone", 1)).toBe(false);
+  });
+});
+
+test("a view asked for before a change can't replace the one the change answered with", async () => {
+  const { changes, client } = changesOf();
+  let answerOld!: (old: ResetView) => void;
+  const old = client
+    .fetchQuery({
+      queryKey: ["resets", account, "view"],
+      queryFn: () =>
+        new Promise<ResetView>((done) => {
+          answerOld = done;
+        }),
+    })
+    .catch(() => undefined);
+  await changes.clear({ id: "reset-1", step: 1, result: "clear" });
+  answerOld(view("old"));
+  await old;
+  expect(client.getQueryData(["resets", account, "view"])).toMatchObject({
+    reset: { id: "cleared" },
   });
 });

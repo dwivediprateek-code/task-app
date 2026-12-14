@@ -113,6 +113,7 @@ const session = createSortSession({
         queryClient.setQueryData<ThoughtItem[]>(looseKey, (list) =>
           list ? list.filter((thought) => thought.id !== input.id) : list,
         );
+        void refreshAfterChange(queryClient, accountId);
       }
     }
     return outcome;
