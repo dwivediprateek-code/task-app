@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { shortDay } from "../../../shared/dates.ts";
 import { deleteQuestion } from "../../../shared/projects.ts";
+import { becameStuck } from "../../../shared/reset-steps.ts";
 import { taskChanges } from "../../data/changes.ts";
 import { projectChanges } from "../../data/project-changes.ts";
+import { listProjects } from "../../data/projects.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
 import type { ResetItem, ResetView } from "../../data/resets.ts";
 import { useToday } from "../../data/today.ts";
@@ -11,6 +13,7 @@ import { usePlaces } from "../../data/use-places.ts";
 import { Button } from "../../ui/button.tsx";
 import { ChoiceDialog } from "../../ui/choice-dialog.tsx";
 import { PlacePicker } from "../../ui/place-picker.tsx";
+import { ProjectQuestion } from "./project-question.tsx";
 import "./reset.css";
 
 type Retrying = {
@@ -64,19 +67,50 @@ export function ResetStepFour({
     chosen: "delete" | "keep" | null;
   } | null>(null);
   const [retry, setRetry] = useState<Retrying | null>(null);
+  const [askingProject, setAskingProject] = useState<{ id: string; name: string } | null>(null);
+  const [checking, setChecking] = useState(false);
   const clearing = useRef(false);
 
   // AC-006.2: when the last item has an answer, the screen tells the server.
   useEffect(() => {
     if (reset?.left !== 0 || clearing.current) return;
-    if (saving || askPlace !== null || asking !== null) return;
+    if (saving || checking || askPlace !== null || asking !== null || askingProject !== null)
+      return;
     clearing.current = true;
     void resetChanges.clear({ id: reset.id, step, result: "clear" }).finally(() => {
       clearing.current = false;
     });
-  }, [reset, saving, askPlace, asking, step]);
+  }, [reset, saving, checking, askPlace, asking, askingProject, step]);
 
   if (!reset) return null;
+
+  /** AC-006.11: after an answer, ask whether an active project just lost its last next step. */
+  async function maybeAsk(projectId: string | null, beforeStuck: boolean) {
+    if (!projectId) return;
+    const answer = await listProjects();
+    if (!answer.ok) return;
+    const after = answer.data.find((project) => project.id === projectId);
+    if (!after) return;
+    const before = {
+      state: "active" as const,
+      ready: beforeStuck ? 0 : 1,
+      withOthers: 0,
+      comingBack: 0,
+    };
+    if (
+      becameStuck({
+        before,
+        after: {
+          state: "active",
+          ready: after.ready,
+          withOthers: after.withOthers,
+          comingBack: after.comingBack,
+        },
+      })
+    ) {
+      setAskingProject({ id: after.id, name: after.name });
+    }
+  }
 
   function elsewhere() {
     setProblem("It was answered somewhere else. Here the step is now.");
@@ -118,70 +152,82 @@ export function ResetStepFour({
 
   async function moveTask(to: "done" | "ready" | "trashed", placeId?: string) {
     if (!item) return;
-    setSaving(true);
-    setProblem(null);
-    const answer = await taskChanges.move({
-      id: item.id,
-      to,
-      ...(placeId ? { placeId } : {}),
-    });
-    setSaving(false);
-    if (answer.ok) {
-      setNotice({
-        text:
-          to === "done"
-            ? `${item.words} is done.`
-            : to === "ready"
-              ? `${item.words} is ready again.`
-              : `${item.words} is in Trash.`,
+    setChecking(true);
+    try {
+      setSaving(true);
+      setProblem(null);
+      const answer = await taskChanges.move({
         id: item.id,
-        kind: "task",
+        to,
+        ...(placeId ? { placeId } : {}),
       });
-      return;
+      setSaving(false);
+      if (answer.ok) {
+        setNotice({
+          text:
+            to === "done"
+              ? `${item.words} is done.`
+              : to === "ready"
+                ? `${item.words} is ready again.`
+                : `${item.words} is in Trash.`,
+          id: item.id,
+          kind: "task",
+        });
+        await maybeAsk(item.projectId, item.projectStuck);
+        return;
+      }
+      if (
+        answer.code === "not_found" ||
+        answer.code === "wrong_state" ||
+        answer.code === "place_not_found"
+      ) {
+        elsewhere();
+        return;
+      }
+      setRetry({ action: to === "done" ? "done" : to === "ready" ? "back" : "delete" });
+      setProblem("Not saved. Nothing has changed.");
+    } finally {
+      setChecking(false);
     }
-    if (
-      answer.code === "not_found" ||
-      answer.code === "wrong_state" ||
-      answer.code === "place_not_found"
-    ) {
-      elsewhere();
-      return;
-    }
-    setRetry({ action: to === "done" ? "done" : to === "ready" ? "back" : "delete" });
-    setProblem("Not saved. Nothing has changed.");
   }
 
   async function moveProject(to: "active" | "trashed", tasks?: "delete" | "keep") {
     if (!item) return;
-    setSaving(true);
-    setProblem(null);
-    const answer = await projectChanges.move({
-      id: item.id,
-      from: "later",
-      to,
-      ...(tasks ? { tasks } : {}),
-    });
-    setSaving(false);
-    if (answer.ok) {
-      setAsking(null);
-      setRetry(null);
-      setNotice({
-        text: to === "active" ? `${item.words} is active.` : `${item.words} is in Trash.`,
+    setChecking(true);
+    try {
+      setSaving(true);
+      setProblem(null);
+      const answer = await projectChanges.move({
         id: item.id,
-        kind: "project",
+        from: "later",
+        to,
+        ...(tasks ? { tasks } : {}),
       });
-      return;
+      setSaving(false);
+      if (answer.ok) {
+        setAsking(null);
+        setRetry(null);
+        setNotice({
+          text: to === "active" ? `${item.words} is active.` : `${item.words} is in Trash.`,
+          id: item.id,
+          kind: "project",
+        });
+        if (to === "active") await maybeAsk(item.id, false);
+        return;
+      }
+      if (answer.code === "choose" && answer.counts) {
+        setAsking({ counts: answer.counts, chosen: null });
+        return;
+      }
+      if (answer.code === "changed" || answer.code === "not_found") {
+        elsewhere();
+        return;
+      }
+      setRetry({ action: "delete" });
+      setProblem("Not saved. Nothing has changed.");
+    } finally {
+      setChecking(false);
     }
-    if (answer.code === "choose" && answer.counts) {
-      setAsking({ counts: answer.counts, chosen: null });
-      return;
-    }
-    if (answer.code === "changed" || answer.code === "not_found") {
-      elsewhere();
-      return;
-    }
-    setRetry({ action: "delete" });
-    setProblem("Not saved. Nothing has changed.");
   }
 
   function retryLast() {
@@ -224,7 +270,18 @@ export function ResetStepFour({
         </div>
       ) : null}
 
-      {item ? (
+      {askingProject ? (
+        <ProjectQuestion
+          accountId={accountId}
+          project={askingProject}
+          onDone={() => {
+            setAskingProject(null);
+            reload();
+          }}
+        />
+      ) : null}
+
+      {!askingProject && item ? (
         <article className="reset-item" aria-labelledby="reset-item-title">
           <h3 id="reset-item-title">{item.words}</h3>
           <p className="reset-hint">{reset.left === 1 ? "1 left" : `${reset.left} left`}</p>
@@ -292,9 +349,9 @@ export function ResetStepFour({
             </div>
           )}
         </article>
-      ) : (
+      ) : !askingProject ? (
         <p className="reset-hint">Nothing left here.</p>
-      )}
+      ) : null}
 
       <PlacePicker
         open={askPlace !== null}
