@@ -26,8 +26,8 @@ One server program sends the screens and answers their requests. There are no ot
 | `src/server/config.ts`, `main.ts` | Reads the settings, starts the server | Anything in `server` |
 | `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
 | `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
-| `src/web/ui` | Buttons, fields, colours | `shared` |
-| `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card and ticks | `shared` |
+| `src/web/ui` | Buttons, fields, colours, and the rows shared by more than one screen | `shared` |
+| `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card, ticks, projects and the "What's next" queue | `shared` |
 | `src/web/features/<area>` | Screens | `shared`, `web/ui`, `web/data` |
 | `src/web/app` | Menu, addresses, shortcuts | Everything in `web` |
 | `migrations` | Numbered SQL files | |
@@ -43,6 +43,7 @@ One server program sends the screens and answers their requests. There are no ot
 | A half-filled card | Memory only. Leaving asks first |
 | Stuck, overdue, order, counts | Worked out when shown, never stored |
 | A tick's five seconds, and a filed card's undo | Memory only, until the next change or leaving |
+| Which projects Ready has asked "What's next?" about | Memory only, for that visit of Ready |
 
 ## How accounts are kept apart (R-002)
 
@@ -90,6 +91,7 @@ Tests use throwaway databases named `test_…` and refuse to run against any oth
 - An edit sends only the fields that changed.
 - A change of state is one request with everything that goes with it, saved together or not at all.
 - Changes to existing tasks and projects take turns within an account, through one database lock (from feature 004). Other accounts never wait.
+- A project made by a card carries an ID made once, so a retry with the same name makes one project, and Undo can remove it.
 - A change of state also carries its own ID. A repeat isn't done twice, and undo is refused if something else has changed the task since.
 
 ## Moving it later (N-005)

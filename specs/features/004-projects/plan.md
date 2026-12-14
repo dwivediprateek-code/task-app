@@ -65,7 +65,7 @@ Each task is one small commit that leaves the check green. Write the test first.
 - [x] 21. **The card's Project field** (AC-004.4). `sort-session.ts`, `sorting.ts`, `sorting.tsx`. Session tests and browser tests: none, existing, new, changed name, missing name, not active, double press, undo both ways, back to None, "File it" still in reach on a phone.
 - [x] 22. **What's next?** (AC-004.6). `tick-list.ts`, `whats-next.ts`, `ready.tsx`. Session tests with a fake clock for every rule in the design. Browser tests: each answer, two projects, typing in the box, leaving Ready, focus unmoved, the first 500 ms.
 - [x] 23. **Nothing is ready** (AC-004.7). `ready.tsx`. Browser tests: with loose ends, with a stuck project, with neither.
-- [ ] 24. **Everything together.** Extend `whole-journey.spec.ts`: sort into a new project, tick, answer "What's next?", move to Later and back, finish, reopen, delete and restore. Time Ready with 2,000 tasks over 100 projects. Update `CHANGELOG.md` and `specs/architecture.md`.
+- [x] 24. **Everything together.** Extend `whole-journey.spec.ts`: sort into a new project, tick, answer "What's next?", move to Later and back, finish, reopen, delete and restore. Time Ready with 2,000 tasks over 100 projects. Update `CHANGELOG.md` and `specs/architecture.md`.
 
 ## Test strategy
 

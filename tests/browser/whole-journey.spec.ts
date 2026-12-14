@@ -311,3 +311,186 @@ test("AC-003.1 to AC-003.8 hand over, keep, finish, edit, reopen and restore", a
   await expect(page.getByText("Read the manual twice")).toBeVisible();
   await expectAccessible();
 });
+
+test("AC-004.1 to AC-004.12 a project's whole life, from a card to Trash and back", async ({
+  page,
+  use,
+  expectAccessible,
+}) => {
+  test.setTimeout(120_000);
+  await signUpByHand(page);
+
+  // AC-004.4: the card makes the project, and its words start the name.
+  const box = page.getByLabel("Catch a thought");
+  await box.fill("Order the panels for the garden fence");
+  await box.press("Enter");
+  await expect(page.getByText("Order the panels for the garden fence")).toBeVisible();
+  await use(page.getByRole("link", { name: "Start sorting" }));
+  await page.getByLabel("Project", { exact: true }).selectOption({ label: "New project…" });
+  await page.getByLabel("New project's name").fill("Garden fence");
+  // The place buttons are labels over radios, so a press on the label is what a person does.
+  await page.locator(".place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(page.getByRole("button", { name: "File it" }));
+  await expect(page.getByText("All sorted")).toBeVisible();
+  await use(page.getByRole("link", { name: "Go to Ready" }));
+
+  // AC-004.2 and AC-004.11: the project's name sits under the words.
+  await expect(page.getByText("Garden fence", { exact: true })).toBeVisible();
+  const tickSaved = page.waitForResponse((response) =>
+    /\/done$/.test(new URL(response.url()).pathname),
+  );
+  await use(page.getByRole("checkbox", { name: "Tick Order the panels for the garden fence" }));
+  await tickSaved;
+
+  // AC-004.6: its last step is done, so Ready asks what is next, and the answer joins it.
+  const question = page.getByRole("heading", { name: "What's next for Garden fence?" });
+  await expect(question).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel("Step").fill("Order the paint");
+  await page.locator(".whats-next .place-button", { hasText: "Computer" }).click();
+  await expect(page.getByRole("radio", { name: "Computer" })).toBeChecked();
+  await use(page.getByRole("button", { name: "Add step" }));
+  await expect(question).toHaveCount(0);
+
+  // AC-004.9: Later hides its work, and Make active brings it back.
+  await use(page.getByRole("link", { name: "Projects" }));
+  await use(page.getByRole("link", { name: /Garden fence/ }));
+  await expect(page.getByText("Order the paint")).toBeVisible();
+  await expectAccessible();
+  await use(page.getByRole("button", { name: "Move to Later" }));
+  await expect(page.getByText("Moved to Later.")).toBeVisible();
+
+  await page.goto("/ready");
+  await expect(page.getByText("Order the paint")).toHaveCount(0);
+  await page.goto("/later");
+  const laterProject = page
+    .locator("[data-list-task]")
+    .filter({ has: page.getByRole("link", { name: "Garden fence", exact: true }) });
+  await expect(laterProject).toBeVisible();
+  await expect(laterProject).toContainText("Project");
+  await use(laterProject.getByRole("button", { name: "Make active" }));
+  await expect(page.getByRole("status")).toContainText("Made active");
+
+  await page.goto("/ready");
+  await expect(page.getByText("Order the paint")).toBeVisible();
+
+  // AC-004.8: finishing asks about the open step, and Done holds the project for 90 days.
+  await page.goto("/projects");
+  await use(page.getByRole("link", { name: /Garden fence/ }));
+  await use(page.getByRole("button", { name: "Finish" }));
+  const finishDialog = page.getByRole("dialog", { name: "Finish this project?" });
+  await expect(finishDialog.getByText("1 task is still open.")).toBeVisible();
+  await use(finishDialog.getByRole("button", { name: "Mark them all done" }));
+  await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+  await expect(page.getByText("No active projects yet.")).toBeVisible();
+
+  await page.goto("/done");
+  // The done task's words also hold the project's name, so find the row by its link.
+  const doneProject = page
+    .locator("[data-list-task]")
+    .filter({ has: page.getByRole("link", { name: "Garden fence", exact: true }) });
+  await expect(doneProject).toContainText("Project");
+  await use(doneProject.getByRole("button", { name: "Reopen" }));
+  await expect(page.getByRole("status")).toContainText("Reopened");
+
+  // Nothing is ready any more, so Ready leads with the project that needs a step (AC-004.7).
+  await page.goto("/ready");
+  await expect(page.getByRole("region", { name: "Projects" }).getByRole("link")).toContainText([
+    "Garden fence",
+  ]);
+
+  // AC-004.10: deleting takes its done task with it, and Trash can bring it all back.
+  await page.goto("/projects");
+  await use(page.getByRole("link", { name: /Garden fence/ }));
+  await use(page.getByRole("button", { name: "Delete" }));
+  const deleteDialog = page.getByRole("dialog", { name: "Delete this project?" });
+  // Both of its tasks were marked done when it was finished.
+  await expect(deleteDialog.getByText("It has 2 tasks, and 2 are done.")).toBeVisible();
+  await use(deleteDialog.getByRole("button", { name: "Delete them too" }));
+  await expect(page.getByText("No active projects yet.")).toBeVisible();
+
+  await page.goto("/trash");
+  const trashedProject = page
+    .locator("[data-list-task]")
+    .filter({ has: page.getByRole("link", { name: "Garden fence", exact: true }) });
+  await expect(trashedProject).toBeVisible();
+  await use(trashedProject.getByRole("button", { name: "Restore" }));
+  await expect(page.getByRole("status")).toContainText("Restored");
+
+  await page.goto("/projects");
+  await expect(page.getByRole("link", { name: /Garden fence/ })).toBeVisible();
+  await expectAccessible();
+});
+
+test("AC-004.2 with 2,000 Ready steps over 100 projects, Ready still shows them all", async ({
+  page,
+}, testInfo) => {
+  if (testInfo.project.name !== "phone" && testInfo.project.name !== "desktop") return;
+  test.setTimeout(180_000);
+
+  await signUpByHand(page);
+  const places = await placesOn(page);
+  const computer = places[0];
+  if (!computer) throw new Error("the default places are missing");
+  const projects = Array.from({ length: 100 }, () => ({ id: uuidv7(), changeId: uuidv7() }));
+  const tasks = Array.from({ length: 2000 }, () => ({ id: uuidv7(), changeId: uuidv7() }));
+  // Through the test context, so 2,000 in a row never look like a cross-site fetch.
+  const session = (await (await page.request.get("/api/session")).json()) as {
+    account: { id: string };
+  };
+  const headers = { origin: "https://127.0.0.1:4330", "taskapp-account": session.account.id };
+
+  for (let at = 0; at < projects.length; at += 20) {
+    await Promise.all(
+      projects.slice(at, at + 20).map(async (project, index) => {
+        const made = await page.request.post("/api/projects", {
+          headers,
+          data: {
+            id: project.id,
+            changeId: project.changeId,
+            name: `Project ${at + index + 1}`,
+            doneWhen: "",
+          },
+        });
+        if (!made.ok()) throw new Error(`making a project answered ${made.status()}`);
+      }),
+    );
+  }
+
+  for (let at = 0; at < tasks.length; at += 20) {
+    await Promise.all(
+      tasks.slice(at, at + 20).map(async (task, index) => {
+        const number = at + index;
+        const project = projects[Math.floor(number / 20)];
+        if (!project) throw new Error("no project for that step");
+        const words = `Step ${number + 1}`;
+        const caught = await page.request.post("/api/tasks", {
+          headers,
+          data: { id: task.id, words, note: "" },
+        });
+        if (!caught.ok()) throw new Error(`catching answered ${caught.status()}`);
+        const sorted = await page.request.post(`/api/tasks/${task.id}/sort`, {
+          headers,
+          data: {
+            changeId: task.changeId,
+            words,
+            placeId: computer.id,
+            project: { id: project.id },
+          },
+        });
+        if (!sorted.ok()) throw new Error(`sorting answered ${sorted.status()}`);
+      }),
+    );
+  }
+
+  const started = Date.now();
+  await page.goto("/ready");
+  await expect(page.locator("[data-ready-task]")).toHaveCount(2000, { timeout: 30_000 });
+  const shownIn = Date.now() - started;
+  testInfo.annotations.push({
+    type: "2,000 Ready steps over 100 projects shown in",
+    description: `${shownIn} ms`,
+  });
+  await expect(page.getByText("Step 2000")).toBeVisible();
+  await expect(page.getByText("Project 100", { exact: true }).first()).toBeVisible();
+});
