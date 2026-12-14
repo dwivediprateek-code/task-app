@@ -1,6 +1,15 @@
+import { type DateFields, isRealDay } from "../../shared/dates.ts";
 import { checkProject, suggestedName } from "../../shared/projects.ts";
 import { type CardFields, checkCard, oneLine } from "../../shared/sort-card.ts";
 import { checkWithWhom, withWhomName } from "../../shared/with-whom.ts";
+import {
+  checkDraft,
+  type DateDraft,
+  emptyDraft,
+  setBringBack,
+  setDue,
+  settle,
+} from "./date-draft.ts";
 import type { PlaceItem } from "./places.ts";
 import type { ReadyItem, ThoughtItem } from "./tasks.ts";
 
@@ -83,6 +92,12 @@ export type SortSnapshot = {
   fields: SortFields;
   /** AC-004.4: the project chosen for this card. */
   project: CardProjectChoice;
+  /** AC-005.2: the dates as typed, and whether their fields are open. */
+  dates: DateDraft;
+  datesOpen: boolean;
+  dateFields: DateFields;
+  /** AC-005.2: a day that won't come back because someone else will have it. */
+  someoneDrops: string | null;
   remove: number;
   noteTooLong: boolean;
   problem: "not-saved" | "place-not-found" | "project-gone" | null;
@@ -90,6 +105,8 @@ export type SortSnapshot = {
   notice: SortNotice | null;
   filedWith: boolean;
   filedIn: string | null;
+  /** AC-005.2: the day it will come back, for the notice after filing. */
+  filedBackOn: string | null;
   canUndo: boolean;
   hasChanges: boolean;
   placesOutOfDate: boolean;
@@ -115,6 +132,13 @@ export type SortSession = {
   chooseProject: (projectId: string | null) => void;
   chooseNewProject: () => void;
   setProjectName: (name: string) => void;
+  setDatesOpen: (open: boolean) => void;
+  setDue: (value: string, bad: boolean) => void;
+  setBringBack: (value: string, bad: boolean) => void;
+  /** Due left focus, which is when a clash is settled. */
+  dueBlur: (value: string, bad: boolean) => void;
+  removeDue: () => void;
+  removeBringBack: () => void;
   file: () => Promise<void>;
   retryFile: () => Promise<void>;
   retry: () => Promise<void>;
@@ -132,6 +156,8 @@ export type SortSession = {
 };
 
 type CardInternal = SortCard & {
+  draft: DateDraft;
+  datesOpen: boolean;
   changeId: string;
   quickChangeId: string | null;
   openedAt: number;
@@ -149,6 +175,8 @@ type LastFiled = {
   changeId: string;
   /** AC-004.4: undo reopens the card with the project it had. */
   project: CardProjectChoice;
+  /** AC-005.2: and with the dates it had. */
+  draft: DateDraft;
   newProjectId: string | null;
   /** Made on the first Undo press and kept for every retry, like a sort's change ID. */
   undoChangeId: string | null;
@@ -161,12 +189,14 @@ type LastFiled = {
  */
 export function createSortSession({
   now,
+  today,
   makeId,
   sort,
   move,
   undoSort,
 }: {
   now: () => Date;
+  today: () => string;
   makeId: () => string;
   sort: (input: {
     id: string;
@@ -175,6 +205,8 @@ export function createSortSession({
     placeId?: string;
     withWhom?: string;
     project?: { id: string; name?: string };
+    dueOn?: string | null;
+    bringBackOn?: string | null;
   }) => Promise<SortOutcome>;
   move: (input: {
     id: string;
@@ -184,6 +216,8 @@ export function createSortSession({
     placeId?: string;
     withWhom?: string;
     project?: { id: string; name?: string };
+    dueOn?: string | null;
+    bringBackOn?: string | null;
   }) => Promise<MoveOutcome>;
   undoSort: (input: { id: string; changeId: string; undoes: string }) => Promise<UndoSortOutcome>;
 }): SortSession {
@@ -199,12 +233,14 @@ export function createSortSession({
   let saving = false;
   let undoing = false;
   let fields: SortFields = {};
+  let dateFields: DateFields = {};
   let remove = 0;
   let noteTooLong = false;
   let problem: SortSnapshot["problem"] = null;
   let undoProblem: SortSnapshot["undoProblem"] = null;
   let notice: SortNotice | null = null;
   let filedIn: string | null = null;
+  let filedBackOn: string | null = null;
   let filedWith = false;
   let lastQuick: QuickAction | null = null;
   let placesOutOfDate = false;
@@ -221,7 +257,11 @@ export function createSortSession({
       oneLine(card.words) !== oneLine(card.original) ||
       card.placeId !== null ||
       card.withWhom.trim() !== "" ||
-      card.project.kind !== "none"
+      card.project.kind !== "none" ||
+      card.draft.due !== "" ||
+      card.draft.bringBack !== "" ||
+      card.draft.dueBad ||
+      card.draft.bringBackBad
     );
   }
 
@@ -240,6 +280,15 @@ export function createSortSession({
       undoing,
       fields,
       project: card?.project ?? { kind: "none" },
+      dates: card?.draft ?? emptyDraft(),
+      datesOpen: card?.datesOpen ?? false,
+      dateFields,
+      someoneDrops:
+        card && card.mode === "someone" && isRealDay(card.draft.bringBack)
+          ? card.draft.bringBack > today()
+            ? card.draft.bringBack
+            : null
+          : null,
       remove,
       noteTooLong,
       problem,
@@ -247,6 +296,7 @@ export function createSortSession({
       notice,
       filedIn,
       filedWith,
+      filedBackOn,
       canUndo: lastFiled !== null,
       hasChanges: card !== null && changed(),
       placesOutOfDate,
@@ -276,6 +326,15 @@ export function createSortSession({
       undoing,
       fields,
       project: card?.project ?? { kind: "none" },
+      dates: card?.draft ?? emptyDraft(),
+      datesOpen: card?.datesOpen ?? false,
+      dateFields,
+      someoneDrops:
+        card && card.mode === "someone" && isRealDay(card.draft.bringBack)
+          ? card.draft.bringBack > today()
+            ? card.draft.bringBack
+            : null
+          : null,
       remove,
       noteTooLong,
       problem,
@@ -283,6 +342,7 @@ export function createSortSession({
       notice,
       filedIn,
       filedWith,
+      filedBackOn,
       canUndo: lastFiled !== null,
       hasChanges: card !== null && changed(),
       placesOutOfDate,
@@ -309,8 +369,11 @@ export function createSortSession({
         // AC-004.4: the next card starts at None.
         project: { kind: "none" },
         newProjectId: null,
+        draft: emptyDraft(),
+        datesOpen: false,
       };
       fields = {};
+      dateFields = {};
       remove = 0;
       noteTooLong = false;
       problem = null;
@@ -378,6 +441,47 @@ export function createSortSession({
       placesOutOfDate = false;
       notify();
     },
+    setDatesOpen(open) {
+      if (!card) return;
+      card.datesOpen = open;
+      notify();
+    },
+    setDue(value, bad) {
+      if (!card) return;
+      card.draft = setDue(card.draft, value, bad);
+      if (dateFields.dueOn) {
+        const { dueOn: _due, ...rest } = dateFields;
+        dateFields = rest;
+      }
+      notify();
+    },
+    setBringBack(value, bad) {
+      if (!card) return;
+      card.draft = setBringBack(card.draft, value, bad);
+      if (dateFields.bringBackOn) {
+        const { bringBackOn: _back, ...rest } = dateFields;
+        dateFields = rest;
+      }
+      notify();
+    },
+    dueBlur(value, bad) {
+      if (!card) return;
+      const typed = setDue(card.draft, value, bad);
+      const next =
+        typed.due === card.draft.due && typed.dueBad === card.draft.dueBad ? card.draft : typed;
+      card.draft = settle(next);
+      notify();
+    },
+    removeDue() {
+      if (!card) return;
+      card.draft = setDue(card.draft, "", false);
+      notify();
+    },
+    removeBringBack() {
+      if (!card) return;
+      card.draft = setBringBack(card.draft, "", false);
+      notify();
+    },
     chooseProject(projectId) {
       if (!card) return;
       // AC-004.4: a new ID is made once per card, so leaving and returning starts a new one.
@@ -422,6 +526,27 @@ export function createSortSession({
         now().getTime() - card.openedAt < 500
       )
         return;
+
+      // AC-005.7: if settling now would take a bring back day away, say so and let the next press save.
+      const settled = settle(card.draft);
+      if (settled.bringBack !== card.draft.bringBack) {
+        card.draft = settled;
+        focusToken += 1;
+        notify();
+        return;
+      }
+      const dates = checkDraft(settled, {
+        today: today(),
+        allowBringBack: card.mode === "me",
+      });
+      if (dates.dueOn || dates.bringBackOn) {
+        dateFields = dates;
+        focusToken += 1;
+        notify();
+        return;
+      }
+      dateFields = {};
+      card.draft = settled;
 
       const name = card.mode === "someone" ? withWhomName(card.withWhom) : null;
       const check = checkCard({
@@ -483,6 +608,10 @@ export function createSortSession({
           ? { withWhom: withWhomName(current.withWhom) }
           : { placeId: placeId as string }),
         ...(projectInput ? { project: projectInput } : {}),
+        dueOn: current.draft.due === "" ? null : current.draft.due,
+        ...(current.mode === "me"
+          ? { bringBackOn: current.draft.bringBack === "" ? null : current.draft.bringBack }
+          : {}),
       });
 
       if (epoch !== currentEpoch || card !== current) {
@@ -509,6 +638,7 @@ export function createSortSession({
               current.project.kind === "new"
                 ? { kind: "new", name: project?.name ?? current.project.name }
                 : current.project,
+            draft: current.draft,
             newProjectId: current.newProjectId,
             undoChangeId: null,
             index,
@@ -519,6 +649,7 @@ export function createSortSession({
           filedIn = filedWith
             ? withWhomName(current.withWhom)
             : (places.find((place) => place.id === placeId)?.name ?? null);
+          filedBackOn = current.mode === "me" ? current.draft.bringBack || null : null;
         }
         notice = "filed";
         saving = false;
@@ -579,6 +710,29 @@ export function createSortSession({
     async quick(action) {
       if (!card || saving || undoing) return;
       const current = card;
+      // AC-005.2: Keep for later and Already done save the dates too, so they are checked here.
+      let quickDraft = current.draft;
+      if (action !== "trashed") {
+        quickDraft = settle(current.draft);
+        if (quickDraft.bringBack !== current.draft.bringBack) {
+          current.draft = quickDraft;
+          focusToken += 1;
+          notify();
+          return;
+        }
+        const dates = checkDraft(quickDraft, {
+          today: today(),
+          allowBringBack: current.mode === "me",
+        });
+        if (dates.dueOn || dates.bringBackOn) {
+          dateFields = dates;
+          focusToken += 1;
+          notify();
+          return;
+        }
+        dateFields = {};
+        current.draft = quickDraft;
+      }
       const currentEpoch = epoch;
       current.quickChangeId ??= makeId();
       lastQuick = action;
@@ -605,6 +759,16 @@ export function createSortSession({
           ? { withWhom: withWhomName(current.withWhom) }
           : {}),
         ...(projectInput ? { project: projectInput } : {}),
+        ...(action === "trashed"
+          ? {}
+          : {
+              dueOn: quickDraft.due === "" ? null : quickDraft.due,
+              ...(current.mode === "me"
+                ? {
+                    bringBackOn: quickDraft.bringBack === "" ? null : quickDraft.bringBack,
+                  }
+                : {}),
+            }),
       });
       if (epoch !== currentEpoch || card !== current) return;
       saving = false;
@@ -623,6 +787,7 @@ export function createSortSession({
               current.project.kind === "new"
                 ? { kind: "new", name: oneLine(current.project.name) }
                 : current.project,
+            draft: quickDraft,
             newProjectId: current.newProjectId,
             undoChangeId: null,
             index,
@@ -634,6 +799,7 @@ export function createSortSession({
         notice = action;
         filedWith = false;
         filedIn = null;
+        filedBackOn = action === "trashed" ? null : quickDraft.bringBack || null;
         openNext();
         notify();
         return;
@@ -733,6 +899,8 @@ export function createSortSession({
               : filed.project.kind === "new"
                 ? { kind: "new", name: filed.project.name }
                 : { kind: "none" },
+          draft: filed.draft,
+          datesOpen: filed.draft.due !== "" || filed.draft.bringBack !== "",
           newProjectId: outcome.project !== null ? null : filed.newProjectId,
         };
         fields = {};
@@ -766,6 +934,7 @@ export function createSortSession({
       saving = false;
       undoing = false;
       fields = {};
+      dateFields = {};
       remove = 0;
       noteTooLong = false;
       problem = null;
@@ -773,6 +942,7 @@ export function createSortSession({
       notice = null;
       filedIn = null;
       filedWith = false;
+      filedBackOn = null;
       lastQuick = null;
       placesOutOfDate = false;
       focusToken = 0;

@@ -265,12 +265,14 @@ export type TestListTask = {
   projectId?: string | null;
   projectName?: string | null;
   trashedWithProject?: boolean;
+  dueOn?: string | null;
+  bringBackOn?: string | null;
 };
 
 /** Reads a task list, so a test can see where a task ended up. */
 export async function listByRequest(
   page: Page,
-  state: "ready" | "with_others" | "later" | "done" | "trashed",
+  state: "ready" | "coming_back" | "with_others" | "later" | "done" | "trashed",
 ): Promise<TestListTask[]> {
   const accountId = await accountIdOn(page);
   return page.evaluate(

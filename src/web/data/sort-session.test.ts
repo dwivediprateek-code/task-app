@@ -63,6 +63,7 @@ function sessionOf({ sort, move, undoSort }: { sort?: Sort; move?: Move; undoSor
   }));
   const session = createSortSession({
     now: () => new Date("2026-12-13T09:00:00Z"),
+    today: () => "2026-12-13",
     makeId: () => uuidv7(),
     sort: sort ?? sortMock,
     move: move ?? moveMock,
@@ -777,5 +778,131 @@ describe("AC-004.4 choosing a project while sorting", () => {
     expect(session.getSnapshot().project).toEqual({ kind: "new", name: "Garden fence" });
     await session.file();
     expect(sort.mock.calls[1]?.[0].project?.id).toBe(madeId);
+  });
+});
+
+describe("AC-005.2 dates on the card", () => {
+  const today = "2026-12-13";
+
+  test("File it saves the due date and the bring back day, and the next card starts closed", async () => {
+    const { session, sort } = sessionOf();
+    sync(session, [thought("First"), thought("Second")]);
+    const opened = session.getSnapshot().card?.taskId;
+    session.choosePlace("computer");
+    session.setDatesOpen(true);
+    session.setDue("2027-01-20", false);
+    session.setBringBack("2026-12-20", false);
+    await session.file();
+
+    expect(sort.mock.calls[0]?.[0]).toMatchObject({
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+    });
+    const snapshot = session.getSnapshot();
+    expect(snapshot.card?.taskId).not.toBe(opened);
+    expect(snapshot.datesOpen).toBe(false);
+    expect(snapshot.dates).toMatchObject({ due: "", bringBack: "" });
+  });
+
+  test("Someone else never gets a bring back day, and switching back keeps it", async () => {
+    const { session, sort } = sessionOf();
+    sync(session, [thought("Hand over")]);
+    session.setDatesOpen(true);
+    session.setDue("2027-01-20", false);
+    session.setBringBack("2026-12-20", false);
+
+    session.setMode("someone");
+    session.setWithWhom("Sam");
+    expect(session.getSnapshot().someoneDrops).toBe("2026-12-20");
+    expect(session.getSnapshot().dates.bringBack).toBe("2026-12-20");
+
+    session.setMode("me");
+    expect(session.getSnapshot().someoneDrops).toBeNull();
+    expect(session.getSnapshot().dates.bringBack).toBe("2026-12-20");
+
+    session.setMode("someone");
+    await session.file();
+    const sent = sort.mock.calls[0]?.[0] as { dueOn?: string | null; bringBackOn?: string };
+    expect(sent.dueOn).toBe("2027-01-20");
+    expect(sent.bringBackOn).toBeUndefined();
+  });
+
+  test("Keep for later and Already done save the dates; Delete ignores them", async () => {
+    const { session, move } = sessionOf();
+    sync(session, [thought("A"), thought("B"), thought("C")]);
+    session.setDue("2027-01-20", false);
+    session.setBringBack("2026-12-20", false);
+    await session.quick("later");
+
+    session.setDue("2027-02-01", false);
+    await session.quick("done");
+
+    session.setDue("2027-03-01", false);
+    await session.quick("trashed");
+
+    expect(move.mock.calls[0]?.[0]).toMatchObject({
+      to: "later",
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+    });
+    expect(move.mock.calls[1]?.[0]).toMatchObject({
+      to: "done",
+      dueOn: "2027-02-01",
+      bringBackOn: null,
+    });
+    const last = move.mock.calls[2]?.[0] as { dueOn?: string };
+    expect(last.dueOn).toBeUndefined();
+  });
+
+  test("a date alone counts as a change, so leaving asks first", () => {
+    const { session } = sessionOf();
+    sync(session, [thought("Only a date")]);
+    expect(session.getSnapshot().hasChanges).toBe(false);
+    session.setDue("2027-01-20", false);
+    expect(session.getSnapshot().hasChanges).toBe(true);
+  });
+
+  test("Undo reopens the card with the dates it had", async () => {
+    const { session } = sessionOf();
+    sync(session, [thought("Undo me")]);
+    session.choosePlace("computer");
+    session.setDue("2027-01-20", false);
+    session.setBringBack("2026-12-20", false);
+    await session.file();
+
+    await session.undo();
+    const snapshot = session.getSnapshot();
+    expect(snapshot.dates).toMatchObject({ due: "2027-01-20", bringBack: "2026-12-20" });
+    expect(snapshot.datesOpen).toBe(true);
+  });
+
+  test("a due date moved before the bring back day says so, and the next press saves", async () => {
+    const { session, sort } = sessionOf();
+    sync(session, [thought("Clash")]);
+    session.choosePlace("computer");
+    session.setDue("2027-01-30", false);
+    session.setBringBack("2027-01-20", false);
+    session.setDue("2027-01-10", false);
+    session.dueBlur("2027-01-10", false);
+
+    const settled = session.getSnapshot();
+    expect(settled.dates.bringBack).toBe("");
+    expect(settled.dates.droppedBringBack).toBe("2027-01-20");
+
+    await session.file();
+    expect(sort.mock.calls[0]?.[0]).toMatchObject({ dueOn: "2027-01-10", bringBackOn: null });
+  });
+
+  test("each refusal is shown beside the field, and nothing is saved", async () => {
+    const { session, sort } = sessionOf();
+    sync(session, [thought("Refused")]);
+    session.choosePlace("computer");
+    session.setBringBack(today, false);
+
+    await session.file();
+    expect(sort).not.toHaveBeenCalled();
+    const snapshot = session.getSnapshot();
+    expect(snapshot.dateFields).toEqual({ bringBackOn: "not_future" });
+    expect(snapshot.card).not.toBeNull();
   });
 });

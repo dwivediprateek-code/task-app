@@ -74,6 +74,7 @@ function undoOutcomeOf(answer: Awaited<ReturnType<typeof undoSortTask>>): UndoSo
 
 const session = createSortSession({
   now: () => new Date(),
+  today: () => todayNow(),
   makeId: () => uuidv7(),
   async sort(input) {
     const answer = await sortTask(input);
@@ -181,6 +182,12 @@ export const sorting = {
   chooseProject: session.chooseProject,
   chooseNewProject: session.chooseNewProject,
   setProjectName: session.setProjectName,
+  setDatesOpen: session.setDatesOpen,
+  setDue: session.setDue,
+  setBringBack: session.setBringBack,
+  dueBlur: session.dueBlur,
+  removeDue: session.removeDue,
+  removeBringBack: session.removeBringBack,
   file: session.file,
   retryFile: session.retryFile,
   retry: session.retry,

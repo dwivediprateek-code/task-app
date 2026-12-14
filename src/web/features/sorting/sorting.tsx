@@ -1,8 +1,10 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate } from "react-router";
+import { shortDay } from "../../../shared/dates.ts";
 import { messages } from "../../../shared/messages.ts";
 import { shortcutsEnabled } from "../../../shared/shortcuts.ts";
 import { sorting, useSorting } from "../../data/sorting.ts";
+import { useToday } from "../../data/today.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useNote } from "../../data/use-note.ts";
@@ -11,6 +13,7 @@ import { useProjects } from "../../data/use-projects.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
 import { AskDialog } from "../../ui/ask-dialog.tsx";
 import { Button } from "../../ui/button.tsx";
+import { DateFields } from "../../ui/date-fields.tsx";
 import { isTyping } from "../../ui/is-typing.ts";
 import { Note } from "../../ui/note.tsx";
 import { PlaceButtons } from "../../ui/place-buttons.tsx";
@@ -25,6 +28,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const places = usePlaces(accountId);
   const projects = useProjects(accountId);
   const queue = useUnsavedThoughts(unsaved);
+  const today = useToday();
   const fine = useMedia("(hover: hover) and (pointer: fine)");
   useVisibleHeight();
   const navigate = useNavigate();
@@ -34,6 +38,8 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   const nameField = useRef<HTMLInputElement>(null);
   const projectField = useRef<HTMLSelectElement>(null);
   const projectNameField = useRef<HTMLInputElement>(null);
+  const dueField = useRef<HTMLInputElement>(null);
+  const bringBackField = useRef<HTMLInputElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [asking, setAsking] = useState<"skip" | "stop" | "undo" | null>(null);
@@ -46,6 +52,13 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
   );
   const card = snapshot.card;
   const cardTaskId = card?.taskId ?? null;
+  // AC-005.2: the fields stay open while either has something in it, and the next card starts closed.
+  const showDates =
+    snapshot.datesOpen ||
+    snapshot.dates.due !== "" ||
+    snapshot.dates.bringBack !== "" ||
+    snapshot.dates.dueBad ||
+    snapshot.dates.bringBackBad;
   const cardOriginal = card?.original ?? "";
   const wordsProblem = snapshot.fields.words;
   const placeProblem = snapshot.fields.placeId;
@@ -133,6 +146,8 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
     else if (placeProblem) placeFirst.current?.focus();
     else if (withWhomProblem) nameField.current?.focus();
     else if (projectNameProblem) projectNameField.current?.focus();
+    else if (snapshot.dateFields.dueOn) dueField.current?.focus();
+    else if (snapshot.dateFields.bringBackOn) bringBackField.current?.focus();
     else if (snapshot.problem === "project-gone") projectField.current?.focus();
     else if (fine) words.current?.focus();
     else heading.current?.focus();
@@ -143,6 +158,8 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
     placeProblem,
     withWhomProblem,
     projectNameProblem,
+    snapshot.dateFields.dueOn,
+    snapshot.dateFields.bringBackOn,
     fine,
   ]);
 
@@ -172,11 +189,12 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
     else sorting.skip();
   }
 
+  const backWords = snapshot.filedBackOn ? `, back ${shortDay(snapshot.filedBackOn, today)}` : "";
   const notice =
     snapshot.notice === "filed" && snapshot.filedIn
-      ? `Filed ${snapshot.filedWith ? "with" : "in"} ${snapshot.filedIn}`
+      ? `Filed ${snapshot.filedWith ? "with" : "in"} ${snapshot.filedIn}${backWords}.`
       : snapshot.notice === "later"
-        ? "Kept for later."
+        ? `Kept for later${backWords}.`
         : snapshot.notice === "done"
           ? "Marked done."
           : snapshot.notice === "trashed"
@@ -394,6 +412,48 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
               ) : null}
             </div>
 
+            <div className="sort-dates">
+              <Button
+                type="button"
+                variant="quiet"
+                aria-expanded={showDates}
+                onClick={() => sorting.setDatesOpen(!showDates)}
+                disabled={snapshot.saving}
+              >
+                Add a date
+              </Button>
+              {showDates ? (
+                <div className="sort-date-fields">
+                  <DateFields
+                    due={snapshot.dates.due}
+                    bringBack={snapshot.dates.bringBack}
+                    dueBad={snapshot.dates.dueBad}
+                    bringBackBad={snapshot.dates.bringBackBad}
+                    droppedBringBack={snapshot.dates.droppedBringBack}
+                    onDue={sorting.setDue}
+                    onBringBack={sorting.setBringBack}
+                    onDueBlur={sorting.dueBlur}
+                    onRemoveDue={sorting.removeDue}
+                    onRemoveBringBack={sorting.removeBringBack}
+                    dueRef={dueField}
+                    bringBackRef={bringBackField}
+                    today={today}
+                    allowDue
+                    allowBringBack={card.mode === "me"}
+                    bringBackHint="It stays out of sight until that day."
+                    errors={snapshot.dateFields}
+                    idPrefix="card"
+                  />
+                  {snapshot.someoneDrops ? (
+                    <p className="field-hint" role="status">
+                      Someone else will have it, so it won't come back on{" "}
+                      {shortDay(snapshot.someoneDrops, today)}.
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+
             {snapshot.problem === "not-saved" ? (
               <div className="sort-problem" role="alert">
                 <p>Not saved. Your card is still filled in.</p>
@@ -549,7 +609,7 @@ export function Sorting({ accountId, unsaved }: { accountId: string; unsaved: Un
           }
         }}
       >
-        <p>The card's first step, place or project will be lost.</p>
+        <p>The card's first step, place, project or date will be lost.</p>
       </AskDialog>
     </section>
   );

@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import { shortDay } from "../../shared/dates.ts";
 import { Button } from "./button.tsx";
 import "./date-fields.css";
@@ -34,6 +35,8 @@ export function DateFields({
   onDueBlur,
   onRemoveDue,
   onRemoveBringBack,
+  dueRef,
+  bringBackRef,
   today,
   allowDue = true,
   allowBringBack,
@@ -53,6 +56,8 @@ export function DateFields({
   onDueBlur: (value: string, bad: boolean) => void;
   onRemoveDue: () => void;
   onRemoveBringBack: () => void;
+  dueRef?: RefObject<HTMLInputElement | null>;
+  bringBackRef?: RefObject<HTMLInputElement | null>;
   today: string;
   allowDue?: boolean;
   allowBringBack: boolean;
@@ -79,6 +84,7 @@ export function DateFields({
           <div className="date-row">
             <input
               id={`${idPrefix}-due`}
+              ref={dueRef}
               className="field-input date-input"
               type="date"
               min="2000-01-01"
@@ -118,6 +124,7 @@ export function DateFields({
           <div className="date-row">
             <input
               id={`${idPrefix}-bring-back`}
+              ref={bringBackRef}
               className="field-input date-input"
               type="date"
               min="2000-01-01"
