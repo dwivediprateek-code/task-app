@@ -34,7 +34,7 @@ The eight new routes are in the [design](design.md#requests). One existing route
 Each task is one small commit that leaves the check green. Write the test first.
 
 - [x] 1. **The tables** (AC-006.15). `migrations/0007_weekly_reset.sql` exactly as in the design, `db/tables.ts`. Tests in `database-rules.test.ts` and `account-separation.test.ts`: each constraint, another account's resets, items and settings, and a purged task taking its item with it.
-- [ ] 2. **Weeks** (AC-006.8, AC-006.9, AC-006.10, AC-006.14). `src/shared/reset-weeks.ts`. Rule tests: every weekday, year ends, the line in each state, sign-up on a Sunday, one to seven weeks of use, a week before the first one, two resets in one week, another reset day.
+- [x] 2. **Weeks** (AC-006.8, AC-006.9, AC-006.10, AC-006.14). `src/shared/reset-weeks.ts`. Rule tests: every weekday, year ends, the line in each state, sign-up on a Sunday, one to seven weeks of use, a week before the first one, two resets in one week, another reset day.
 - [ ] 3. **Steps** (AC-006.2, AC-006.4, AC-006.11). `src/shared/reset-steps.ts`. Rule tests: each mix of results, redo, every group and its edges at 7 days, a task both overdue and coming back, `becameStuck`.
 - [ ] 4. **Last looks and the first week** (AC-006.7, AC-006.10). The `resets` area, `sort-task.ts`, `move-task.ts`, `move-project.ts`. Tests in a new `tests/server/resets.test.ts`: each card button sets the week once, a retry and an Undo leave it, moving to Later sets a look, restoring doesn't, neither touches the change ID.
 - [ ] 5. **Hand over a step** (AC-006.5). `tasks/add-step.ts`, `project-routes.ts`. Tests: a name or a place but never both, limits, a retry, handed over today, the project stops being stuck, another account.
