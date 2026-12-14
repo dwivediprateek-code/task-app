@@ -226,6 +226,8 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
         readySince: entry.task.readySince,
         doneAt: null,
         dueOn: entry.task.dueOn,
+        bringBackOn: null,
+        group: "ready",
         lastChangeId: null,
       });
     }
@@ -236,7 +238,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
     state: "active" as const,
     ready: shown.filter((task) => task.state === "ready").length,
     withOthers: shown.filter((task) => task.state === "with_others").length,
-    comingBack: 0,
+    comingBack: project.data?.tasks.filter((task) => task.group === "coming_back").length ?? 0,
   };
   const stuck = project.data?.state === "active" && isStuck(line);
 

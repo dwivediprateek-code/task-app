@@ -6,7 +6,7 @@ export const doneWhenLimit = 300;
 
 export type ProjectState = "active" | "later" | "finished" | "trashed";
 
-/** What a project holds. `comingBack` is always 0 until 005 gives tasks a bring back date. */
+/** What a project holds: ready, with others, and waiting for a day. */
 export type ProjectCounts = {
   ready: number;
   withOthers: number;
@@ -35,7 +35,9 @@ export function projectLine(project: ProjectLine): string {
   if (project.withOthers > 0) {
     return project.withOthers === 1 ? "1 with others" : `${project.withOthers} with others`;
   }
-  // Only a task waiting for a date reaches here, and 005 gives that its words.
+  if (project.comingBack > 0) {
+    return project.comingBack === 1 ? "1 coming back" : `${project.comingBack} coming back`;
+  }
   return "";
 }
 
@@ -52,12 +54,18 @@ export function compareProjects(a: ProjectOrder, b: ProjectOrder): number {
 
 /** AC-004.7: the Projects list on Ready orders its rows the way the Projects screen does. */
 export function orderProjects<
-  Project extends { id: string; name: string; ready: number; withOthers: number },
+  Project extends {
+    id: string;
+    name: string;
+    ready: number;
+    withOthers: number;
+    comingBack: number;
+  },
 >(projects: readonly Project[]): Project[] {
   return [...projects].sort((a, b) =>
     compareProjects(
-      { id: a.id, name: a.name, stuck: isStuck({ state: "active", ...a, comingBack: 0 }) },
-      { id: b.id, name: b.name, stuck: isStuck({ state: "active", ...b, comingBack: 0 }) },
+      { id: a.id, name: a.name, stuck: isStuck({ state: "active", ...a }) },
+      { id: b.id, name: b.name, stuck: isStuck({ state: "active", ...b }) },
     ),
   );
 }

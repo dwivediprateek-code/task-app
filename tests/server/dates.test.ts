@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
@@ -71,6 +70,7 @@ async function insertTask(
     handed_over_on?: string | null;
     state_before_trash?: TaskState | null;
     trashed_at?: Date | null;
+    trashed_with_project?: boolean;
     project_id?: string | null;
     due_on?: string | null;
     bring_back_on?: string | null;
@@ -97,7 +97,7 @@ async function insertTask(
       state_before_trash: values.state_before_trash ?? null,
       trashed_at: values.trashed_at ?? null,
       project_id: values.project_id ?? null,
-      trashed_with_project: false,
+      trashed_with_project: values.trashed_with_project ?? false,
       due_on: values.due_on ?? null,
       bring_back_on: values.bring_back_on ?? null,
       created_at: values.created_at ?? clock,
@@ -111,7 +111,7 @@ async function insertProject(
   browser: Browser,
   values: { name: string; state: "active" | "later" | "finished" | "trashed" },
 ): Promise<string> {
-  const id = randomUUID();
+  const id = uuidv7();
   await owner
     .insertInto("projects")
     .values({
@@ -1168,3 +1168,236 @@ describe("AC-005.1, AC-005.3 and AC-005.5 dates in Ready and Coming back", () =>
     expect(counts.trashed).toBe(0);
   });
 });
+
+describe("AC-005.9 and AC-005.10 projects and their dates", () => {
+  async function projects(browser: Browser) {
+    const answer = await server.inject({
+      method: "GET",
+      url: "/api/projects",
+      headers: headersOf(browser),
+    });
+    expect(answer.statusCode).toBe(200);
+    return answer.json() as {
+      id: string;
+      ready: number;
+      withOthers: number;
+      comingBack: number;
+    }[];
+  }
+
+  async function projectPage(browser: Browser, id: string) {
+    const answer = await server.inject({
+      method: "GET",
+      url: `/api/projects/${id}`,
+      headers: headersOf(browser),
+    });
+    expect(answer.statusCode).toBe(200);
+    return answer.json() as {
+      tasks: {
+        id: string;
+        state: string;
+        group: string;
+        dueOn: string | null;
+        bringBackOn: string | null;
+      }[];
+    };
+  }
+
+  test("a project whose only task waits for a day says so, and isn't stuck", async () => {
+    const browser = await newAccount("project-waiting@example.com");
+    const waiting = await insertProject(browser, { name: "Aardvark", state: "active" });
+    await insertTask(browser, {
+      words: "Waiting in the project",
+      state: "ready",
+      place_id: browser.places[0] as string,
+      ready_since: clock,
+      project_id: waiting,
+      bring_back_on: "2026-12-16",
+    });
+    const stuck = await insertProject(browser, { name: "Zebra", state: "active" });
+
+    const list = await projects(browser);
+    expect(list.find((project) => project.id === waiting)).toMatchObject({
+      ready: 0,
+      withOthers: 0,
+      comingBack: 1,
+    });
+    // A stuck project sorts first: the one waiting for a day is not stuck.
+    expect(list.map((project) => project.id)).toEqual([stuck, waiting]);
+  });
+
+  test("the project page groups its tasks, and each shows once", async () => {
+    const browser = await newAccount("project-groups@example.com");
+    const project = await insertProject(browser, { name: "Garden fence", state: "active" });
+    const withOthers = await insertTask(browser, {
+      words: "With Sam",
+      state: "with_others",
+      with_whom: "Sam",
+      handed_over_on: "2026-12-14",
+      project_id: project,
+    });
+    const waitingLate = await insertTask(browser, {
+      words: "Waiting, later day",
+      state: "later",
+      project_id: project,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+    const waitingSoon = await insertTask(browser, {
+      words: "Waiting, sooner",
+      state: "ready",
+      place_id: browser.places[0] as string,
+      ready_since: clock,
+      project_id: project,
+      bring_back_on: "2026-12-16",
+    });
+    const done = await insertTask(browser, {
+      words: "Done",
+      state: "done",
+      done_at: clock,
+      project_id: project,
+    });
+
+    const page = await projectPage(browser, project);
+    expect(page.tasks.map((task) => task.id)).toEqual([withOthers, waitingSoon, waitingLate, done]);
+    expect(page.tasks.map((task) => task.group)).toEqual([
+      "with_others",
+      "coming_back",
+      "coming_back",
+      "done",
+    ]);
+  });
+
+  test("a task in a Later project whose day has come stays in Later", async () => {
+    const browser = await newAccount("project-later-group@example.com");
+    const project = await insertProject(browser, { name: "Garden fence", state: "later" });
+    const old = await insertTask(browser, {
+      words: "Later, its day came",
+      state: "later",
+      project_id: project,
+      bring_back_on: "2026-12-14",
+    });
+
+    const page = await projectPage(browser, project);
+    expect(page.tasks.map((task) => task.id)).toEqual([old]);
+    expect(page.tasks[0]).toMatchObject({ group: "later", bringBackOn: "2026-12-14" });
+  });
+
+  test("making a Later project active returns its waiting Later tasks, and says how many", async () => {
+    const browser = await newAccount("project-active@example.com");
+    const project = await insertProject(browser, { name: "Garden fence", state: "later" });
+    const laterTask = await insertTask(browser, {
+      words: "Loose end again",
+      state: "later",
+      project_id: project,
+      bring_back_on: "2026-12-14",
+    });
+    const readyTask = await insertTask(browser, {
+      words: "Ready now",
+      state: "ready",
+      place_id: browser.places[0] as string,
+      ready_since: clock,
+      project_id: project,
+      bring_back_on: "2026-12-14",
+    });
+
+    // Nothing shows anywhere while the project is in Later.
+    expect((await listOfIds(browser, "ready")).length).toBe(0);
+    expect((await listOfIds(browser, "coming_back")).length).toBe(0);
+
+    const answer = await server.inject({
+      method: "POST",
+      url: `/api/projects/${project}/move`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), from: "later", to: "active" },
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({ returned: 1 });
+    expect(await rowOf(laterTask)).toMatchObject({
+      state: "unsorted",
+      project_id: null,
+      bring_back_on: null,
+    });
+    expect(await rowOf(readyTask)).toMatchObject({ state: "ready" });
+    expect(await listOfIds(browser, "ready")).toEqual([readyTask]);
+  });
+
+  test("restoring an active project returns its waiting Later tasks, and says how many", async () => {
+    const browser = await newAccount("project-restore@example.com");
+    const project = await insertProject(browser, { name: "Garden fence", state: "trashed" });
+    await owner
+      .updateTable("projects")
+      .set({ state_before_trash: "active" })
+      .where("id", "=", project)
+      .execute();
+    const waiting = await insertTask(browser, {
+      words: "Deleted with its project",
+      state: "trashed",
+      project_id: project,
+      bring_back_on: "2026-12-14",
+      state_before_trash: "later",
+      trashed_at: clock,
+      trashed_with_project: true,
+    });
+
+    const answer = await server.inject({
+      method: "POST",
+      url: `/api/projects/${project}/restore`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7() },
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({ returned: 1 });
+    expect(await rowOf(waiting)).toMatchObject({ state: "unsorted", bring_back_on: null });
+  });
+
+  test("finishing a project counts a task waiting for a day among the rest", async () => {
+    const browser = await newAccount("project-finish@example.com");
+    const project = await insertProject(browser, { name: "Garden fence", state: "active" });
+    await insertTask(browser, {
+      words: "Waiting",
+      state: "later",
+      project_id: project,
+      bring_back_on: "2026-12-20",
+    });
+
+    const answer = await server.inject({
+      method: "POST",
+      url: `/api/projects/${project}/move`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), from: "active", to: "finished" },
+    });
+    expect(answer.statusCode).toBe(409);
+    expect(answer.json()).toEqual({ code: "choose", counts: { tasks: 1, done: 0 } });
+  });
+
+  test("a task that returns to Unsorted can leave its project stuck", async () => {
+    const browser = await newAccount("project-stuck@example.com");
+    const project = await insertProject(browser, { name: "Garden fence", state: "active" });
+    await insertTask(browser, {
+      words: "Waiting",
+      state: "later",
+      project_id: project,
+      bring_back_on: "2026-12-14",
+    });
+
+    clock = new Date("2026-12-15T09:00:00Z");
+    await lists(browser);
+    const list = await projects(browser);
+    expect(list.find((row) => row.id === project)).toMatchObject({
+      ready: 0,
+      withOthers: 0,
+      comingBack: 0,
+    });
+  });
+});
+
+async function listOfIds(browser: Browser, state: string): Promise<string[]> {
+  const answer = await server.inject({
+    method: "GET",
+    url: `/api/tasks?state=${state}`,
+    headers: headersOf(browser),
+  });
+  expect(answer.statusCode).toBe(200);
+  return (answer.json() as { id: string }[]).map((task) => task.id);
+}

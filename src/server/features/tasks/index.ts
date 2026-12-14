@@ -1,5 +1,5 @@
 export { type AddStepResult, addStep } from "./add-step.ts";
-export { bringBackDue, bringBackForAccount } from "./bring-back.ts";
+export { bringBackDue, bringBackForAccount, countDueBackForProject } from "./bring-back.ts";
 export {
   type CatchThoughtFields,
   type CatchThoughtResult,

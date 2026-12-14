@@ -1,4 +1,5 @@
 import { type Kysely, sql } from "kysely";
+import { isComingBack } from "../../../shared/dates.ts";
 import { compareReady } from "../../../shared/ready.ts";
 import type { ProductTables, TaskRow } from "../../db/tables.ts";
 
@@ -13,37 +14,62 @@ export type ProjectTask = {
   readySince: string | null;
   doneAt: string | null;
   dueOn: string | null;
+  bringBackOn: string | null;
+  /** AC-005.9: this is the group its page shows it in; a task waiting for a day sits there. */
+  group: "ready" | "with_others" | "coming_back" | "later" | "done";
   lastChangeId: string | null;
 };
 
-const section: Record<ProjectTask["state"], number> = {
+const section: Record<ProjectTask["group"], number> = {
   ready: 0,
   with_others: 1,
-  later: 2,
-  done: 3,
+  coming_back: 2,
+  later: 3,
+  done: 4,
 };
 
 function moment(value: Date | null): number {
   return value?.getTime() ?? 0;
 }
 
-/** AC-004.3: Ready, then With others, then Later, then Done, each in the order its own list uses. */
-function compareProjectTasks(a: TaskRow, b: TaskRow): number {
-  const aState = a.state as ProjectTask["state"];
-  const bState = b.state as ProjectTask["state"];
-  if (section[aState] !== section[bState]) return section[aState] - section[bState];
+function groupOf(row: TaskRow, today: string): ProjectTask["group"] {
+  if (row.state === "ready" || row.state === "later") {
+    if (isComingBack({ state: row.state, bringBackOn: row.bring_back_on }, today)) {
+      return "coming_back";
+    }
+  }
+  return row.state as ProjectTask["group"];
+}
 
-  if (aState === "ready") {
+/**
+ * AC-004.3 and AC-005.9: Ready, With others, Coming back, Later, then Done, each in the order its
+ * own list uses. A task waiting for a day shows once, under Coming back.
+ */
+function compareProjectTasks(a: TaskRow, b: TaskRow, today: string): number {
+  const aGroup = groupOf(a, today);
+  const bGroup = groupOf(b, today);
+  if (section[aGroup] !== section[bGroup]) return section[aGroup] - section[bGroup];
+
+  if (aGroup === "coming_back") {
+    const byDay = (a.bring_back_on ?? "").localeCompare(b.bring_back_on ?? "");
+    if (byDay !== 0) return byDay;
+    if (a.due_on !== b.due_on) {
+      if (a.due_on === null) return 1;
+      if (b.due_on === null) return -1;
+      return a.due_on < b.due_on ? -1 : 1;
+    }
+  }
+  if (aGroup === "ready") {
     return compareReady(
       { id: a.id, readySince: a.ready_since?.toISOString() ?? "", dueOn: a.due_on },
       { id: b.id, readySince: b.ready_since?.toISOString() ?? "", dueOn: b.due_on },
     );
   }
-  if (aState === "with_others") {
+  if (aGroup === "with_others") {
     const byDay = (a.handed_over_on ?? "").localeCompare(b.handed_over_on ?? "");
     if (byDay !== 0) return byDay;
   }
-  if (aState === "later") {
+  if (aGroup === "later") {
     const byCaught = moment(b.created_at) - moment(a.created_at);
     if (byCaught !== 0) return byCaught;
     return b.id.localeCompare(a.id);
@@ -53,7 +79,7 @@ function compareProjectTasks(a: TaskRow, b: TaskRow): number {
   return b.id.localeCompare(a.id);
 }
 
-function projectTaskOf(row: TaskRow): ProjectTask | null {
+function projectTaskOf(row: TaskRow, today: string): ProjectTask | null {
   if (row.state === "unsorted" || row.state === "trashed") return null;
   return {
     id: row.id,
@@ -65,6 +91,8 @@ function projectTaskOf(row: TaskRow): ProjectTask | null {
     readySince: row.ready_since?.toISOString() ?? null,
     doneAt: row.done_at?.toISOString() ?? null,
     dueOn: row.due_on,
+    bringBackOn: row.bring_back_on,
+    group: groupOf(row, today),
     lastChangeId: row.last_change_id,
   };
 }
@@ -73,6 +101,7 @@ function projectTaskOf(row: TaskRow): ProjectTask | null {
 export async function projectTasks(
   product: Kysely<ProductTables>,
   projectId: string,
+  today: string,
 ): Promise<ProjectTask[]> {
   const rows = await product
     .selectFrom("tasks")
@@ -81,37 +110,44 @@ export async function projectTasks(
     .where("state", "!=", "trashed")
     .execute();
 
-  return rows.sort(compareProjectTasks).flatMap((row) => {
-    const task = projectTaskOf(row);
-    return task ? [task] : [];
-  });
+  return rows
+    .sort((a, b) => compareProjectTasks(a, b, today))
+    .flatMap((row) => {
+      const task = projectTaskOf(row, today);
+      return task ? [task] : [];
+    });
 }
 
-export type ProjectCounts = { ready: number; withOthers: number };
+export type ProjectCounts = { ready: number; withOthers: number; comingBack: number };
 
 /**
- * AC-004.5: what the Projects list needs, for many projects in one query. Tasks of a Later
- * project aren't here, because that list only asks about active ones.
+ * AC-004.5 and AC-005.9: what the Projects list needs, for many projects in one query. Ready
+ * leaves out tasks waiting for a day, and those are counted as coming back instead.
  */
 export async function countProjectTasks(
   product: Kysely<ProductTables>,
   projectIds: readonly string[],
+  today: string,
 ): Promise<Map<string, ProjectCounts>> {
   const counts = new Map<string, ProjectCounts>();
   if (projectIds.length === 0) return counts;
   const rows = await product
     .selectFrom("tasks")
-    .select(({ fn }) => ["project_id", "state", fn.countAll<string>().as("count")])
+    .select(["project_id", "state", "bring_back_on"])
     .where("project_id", "in", [...projectIds])
-    .where("state", "in", ["ready", "with_others"])
-    .groupBy(["project_id", "state"])
+    .where("state", "in", ["ready", "with_others", "later"])
     .execute();
 
   for (const row of rows) {
     if (!row.project_id) continue;
-    const entry = counts.get(row.project_id) ?? { ready: 0, withOthers: 0 };
-    if (row.state === "ready") entry.ready = Number(row.count);
-    else entry.withOthers = Number(row.count);
+    const entry = counts.get(row.project_id) ?? { ready: 0, withOthers: 0, comingBack: 0 };
+    if (isComingBack({ state: row.state, bringBackOn: row.bring_back_on }, today)) {
+      entry.comingBack += 1;
+    } else if (row.state === "ready") {
+      entry.ready += 1;
+    } else if (row.state === "with_others") {
+      entry.withOthers += 1;
+    }
     counts.set(row.project_id, entry);
   }
   return counts;

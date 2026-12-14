@@ -62,6 +62,22 @@ export async function bringBackDue(
   return due.length;
 }
 
+/** How many of a project's tasks will go to Unsorted when the project becomes active. */
+export async function countDueBackForProject(
+  product: Kysely<ProductTables>,
+  projectId: string,
+  today: string,
+): Promise<number> {
+  const row = await product
+    .selectFrom("tasks")
+    .select(({ fn }) => fn.countAll<string>().as("count"))
+    .where("project_id", "=", projectId)
+    .where("state", "=", "later")
+    .where("bring_back_on", "<=", today)
+    .executeTakeFirst();
+  return Number(row?.count ?? 0);
+}
+
 /**
  * AC-005.4 and AC-005.11: every task route calls this after the sign-in check. It looks first
  * without a lock, so a list with nothing waiting costs almost nothing, and takes the account's

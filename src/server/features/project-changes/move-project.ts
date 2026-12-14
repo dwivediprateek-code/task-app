@@ -3,6 +3,8 @@ import type { Database } from "../../db/open-database.ts";
 import { takeTurn } from "../../db/take-turn.ts";
 import { findProject, type ProjectView, projectViewOf } from "../projects/index.ts";
 import {
+  bringBackDue,
+  countDueBackForProject,
   countProjectTasksForTrash,
   countUnfinishedProjectTasks,
   finishProjectTasks,
@@ -16,7 +18,7 @@ export type MoveProjectFields = { to?: "invalid"; tasks?: "invalid" };
 export type ChoiceCounts = { tasks: number; done: number };
 
 export type MoveProjectResult =
-  | { ok: true; project: ProjectView }
+  | { ok: true; project: ProjectView; returned: number }
   | { ok: false; code: "not_found" }
   | { ok: false; code: "changed" }
   | { ok: false; code: "choose"; counts: ChoiceCounts }
@@ -36,12 +38,14 @@ export async function moveProject(
     from,
     to,
     tasks,
+    today,
   }: {
     id: string;
     changeId: string;
     from: ProjectState;
     to: ProjectState;
     tasks?: "finish" | "keep" | "delete";
+    today: string;
   },
   now: Date,
 ): Promise<MoveProjectResult> {
@@ -58,7 +62,7 @@ export async function moveProject(
     const project = await findProject(product, id);
     if (!project) return { ok: false, code: "not_found" };
     if (project.last_change_id === changeId) {
-      return { ok: true, project: projectViewOf(project) };
+      return { ok: true, project: projectViewOf(project), returned: 0 };
     }
     if (project.state !== from) return { ok: false, code: "changed" };
 
@@ -92,6 +96,10 @@ export async function moveProject(
       }
     }
 
+    // AC-005.10: making a project active lets its waiting tasks return, in this same change.
+    let dueBack = 0;
+    if (reopening) dueBack = await countDueBackForProject(product, id, today);
+
     const saved = await product
       .updateTable("projects")
       .set({
@@ -105,6 +113,7 @@ export async function moveProject(
       .where("id", "=", id)
       .returningAll()
       .executeTakeFirstOrThrow();
-    return { ok: true, project: projectViewOf(saved) };
+    if (reopening) await bringBackDue(product, { today, now });
+    return { ok: true, project: projectViewOf(saved), returned: dueBack };
   });
 }

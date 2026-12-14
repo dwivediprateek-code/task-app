@@ -56,7 +56,7 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
   server.get("/api/projects", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
-    return listProjects(deps.database.withAccount, accountId);
+    return listProjects(deps.database.withAccount, accountId, request.today);
   });
 
   // AC-004.3: one project with its own tasks.
@@ -66,7 +66,7 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
 
     const id = (request.params as { id?: string }).id ?? "";
     if (!isProjectId(id)) return reply.code(404).send({ code: "not_found" });
-    const project = await getProject(deps.database.withAccount, accountId, id);
+    const project = await getProject(deps.database.withAccount, accountId, id, request.today);
     if (!project) return reply.code(404).send({ code: "not_found" });
     return project;
   });
@@ -124,6 +124,7 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
         from: body.data.from,
         to: body.data.to,
         ...(body.data.tasks === undefined ? {} : { tasks: body.data.tasks }),
+        today: request.today,
       },
       deps.now(),
     );
@@ -135,7 +136,7 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
       }
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
-    return result.project;
+    return { ...result.project, returned: result.returned };
   });
 
   // AC-004.10: a project in Trash comes back with the tasks deleted along with it.
@@ -160,12 +161,17 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
         accountId,
         { id, changeId: body.data.changeId },
         deps.now(),
+        request.today,
       );
       if (!result.ok) {
         if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
         return reply.code(409).send({ code: "changed" });
       }
-      return { project: result.project, placesReplaced: result.placesReplaced };
+      return {
+        project: result.project,
+        placesReplaced: result.placesReplaced,
+        returned: result.returned,
+      };
     },
   );
 

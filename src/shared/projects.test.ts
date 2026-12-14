@@ -52,7 +52,8 @@ describe("projectLine", () => {
   });
 
   test("AC-004.5 a project waiting for a date has no line until 005", () => {
-    expect(projectLine({ ...active, comingBack: 2 })).toBe("");
+    expect(projectLine({ ...active, comingBack: 2 })).toBe("2 coming back");
+    expect(projectLine({ ...active, comingBack: 1 })).toBe("1 coming back");
   });
 });
 
@@ -84,16 +85,16 @@ describe("compareProjects", () => {
 describe("orderProjects", () => {
   test("AC-004.7 the stuck one comes first, even when it is last by name", () => {
     const rows = [
-      { id: "a", name: "Apple", ready: 2, withOthers: 0 },
-      { id: "z", name: "Zebra", ready: 0, withOthers: 0 },
+      { id: "a", name: "Apple", ready: 2, withOthers: 0, comingBack: 0 },
+      { id: "z", name: "Zebra", ready: 0, withOthers: 0, comingBack: 0 },
     ];
     expect(orderProjects(rows).map((row) => row.id)).toEqual(["z", "a"]);
   });
 
   test("AC-004.7 it leaves the caller's list alone", () => {
     const rows = [
-      { id: "a", name: "Apple", ready: 0, withOthers: 0 },
-      { id: "b", name: "Banana", ready: 1, withOthers: 0 },
+      { id: "a", name: "Apple", ready: 0, withOthers: 0, comingBack: 0 },
+      { id: "b", name: "Banana", ready: 1, withOthers: 0, comingBack: 0 },
     ];
     orderProjects(rows);
     expect(rows.map((row) => row.id)).toEqual(["a", "b"]);
@@ -101,8 +102,8 @@ describe("orderProjects", () => {
 
   test("AC-004.7 a project with work with others isn't stuck, so it sorts by name", () => {
     const rows = [
-      { id: "a", name: "Zebra", ready: 0, withOthers: 1 },
-      { id: "b", name: "Apple", ready: 0, withOthers: 0 },
+      { id: "a", name: "Zebra", ready: 0, withOthers: 1, comingBack: 0 },
+      { id: "b", name: "Apple", ready: 0, withOthers: 0, comingBack: 0 },
     ];
     expect(orderProjects(rows).map((row) => row.id)).toEqual(["b", "a"]);
   });
