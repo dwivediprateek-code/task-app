@@ -1,4 +1,5 @@
 import type { Kysely } from "kysely";
+import { checkDates } from "../../../shared/dates.ts";
 import { keepOriginal, oneLine } from "../../../shared/sort-card.ts";
 import { wordsLimit } from "../../../shared/split-thought.ts";
 import { countCharacters } from "../../../shared/text.ts";
@@ -34,6 +35,7 @@ export type SortedWithOthers = {
   handedOverOn: string;
   projectId: string | null;
   projectName: string | null;
+  dueOn: string | null;
 };
 
 export type SortFields = {
@@ -42,6 +44,8 @@ export type SortFields = {
   withWhom?: "missing" | "too_long";
   note?: "too_long";
   projectName?: "missing" | "too_long";
+  dueOn?: "not_a_day";
+  bringBackOn?: "not_a_day" | "not_future" | "after_due" | "not_allowed";
 };
 
 export type SortResult =
@@ -69,6 +73,8 @@ export async function sortTask(
     withWhom,
     today,
     project,
+    dueOn,
+    bringBackOn,
   }: {
     id: string;
     changeId: string;
@@ -77,6 +83,8 @@ export async function sortTask(
     withWhom?: string;
     today: string;
     project?: CardProject;
+    dueOn?: string | null;
+    bringBackOn?: string | null;
   },
   now: Date,
 ): Promise<SortResult> {
@@ -93,6 +101,14 @@ export async function sortTask(
   }
   const projectNameProblem = cardProjectNameProblem(project);
   if (projectNameProblem) fields.projectName = projectNameProblem;
+  // AC-005.7: the card refuses the same days as the task page. Someone else never has a bring back.
+  Object.assign(
+    fields,
+    checkDates({ dueOn: dueOn ?? null, bringBackOn: bringBackOn ?? null, today }),
+  );
+  if (name !== null && bringBackOn !== null && bringBackOn !== undefined) {
+    fields.bringBackOn = "not_allowed";
+  }
   if (Object.keys(fields).length > 0) return { ok: false, code: "invalid", fields };
 
   return withAccount(accountId, async (product: Kysely<ProductTables>) => {
@@ -137,6 +153,8 @@ export async function sortTask(
           done_at: null,
           with_whom: name,
           handed_over_on: handedOverOn,
+          due_on: dueOn ?? null,
+          bring_back_on: null,
           words_before_sort: original,
           note_before_sort: oldNote,
           project_id: projectId,
@@ -160,6 +178,7 @@ export async function sortTask(
           handedOverOn,
           projectId,
           projectName,
+          dueOn: dueOn ?? null,
         },
       };
     }
@@ -176,6 +195,8 @@ export async function sortTask(
         done_at: null,
         with_whom: null,
         handed_over_on: null,
+        due_on: dueOn ?? null,
+        bring_back_on: bringBackOn ?? null,
         words_before_sort: original,
         note_before_sort: oldNote,
         project_id: projectId,
@@ -196,7 +217,7 @@ export async function sortTask(
         readySince,
         projectId,
         projectName,
-        dueOn: null,
+        dueOn: dueOn ?? null,
       },
     };
   });

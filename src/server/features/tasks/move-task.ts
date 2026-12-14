@@ -1,4 +1,5 @@
 import type { Kysely } from "kysely";
+import { checkDates } from "../../../shared/dates.ts";
 import { keepOriginal, oneLine } from "../../../shared/sort-card.ts";
 import { wordsLimit } from "../../../shared/split-thought.ts";
 import { countCharacters } from "../../../shared/text.ts";
@@ -30,6 +31,8 @@ export type MovedTask = {
   trashedAt: Date | null;
   projectId: string | null;
   projectName: string | null;
+  dueOn: string | null;
+  bringBackOn: string | null;
 };
 
 export type MoveFields = {
@@ -38,6 +41,8 @@ export type MoveFields = {
   withWhom?: "missing" | "too_long";
   note?: "too_long";
   projectName?: "missing" | "too_long";
+  dueOn?: "not_a_day";
+  bringBackOn?: "not_a_day" | "not_future" | "after_due" | "not_allowed";
 };
 
 export type MoveResult =
@@ -61,6 +66,8 @@ export function movedTaskOf(
     done_at: Date | null;
     trashed_at: Date | null;
     project_id: string | null;
+    due_on: string | null;
+    bring_back_on: string | null;
   },
   project?: ProjectNameAndState,
 ): MovedTask {
@@ -76,6 +83,8 @@ export function movedTaskOf(
     trashedAt: task.trashed_at,
     projectId: task.project_id,
     projectName: task.project_id ? (project?.name ?? null) : null,
+    dueOn: task.due_on,
+    bringBackOn: task.bring_back_on,
   };
 }
 
@@ -95,6 +104,8 @@ export async function moveTask(
     withWhom,
     today,
     project,
+    dueOn,
+    bringBackOn,
   }: {
     id: string;
     changeId: string;
@@ -104,6 +115,8 @@ export async function moveTask(
     withWhom?: string;
     today: string;
     project?: CardProject;
+    dueOn?: string | null;
+    bringBackOn?: string | null;
   },
   now: Date,
 ): Promise<MoveResult> {
@@ -162,6 +175,16 @@ export async function moveTask(
       return { ok: false, code: "wrong_state" };
     }
     const fromCard = task.state === "unsorted";
+    // AC-005.2: a card carries dates only for a loose end, and Delete ignores them.
+    const keepsDates = fromCard && to !== "trashed";
+    if (keepsDates) {
+      const dates = checkDates({ dueOn: dueOn ?? null, bringBackOn: bringBackOn ?? null, today });
+      if (Object.keys(dates).length > 0) return { ok: false, code: "invalid", fields: dates };
+      const handedToSomeone = to === "with_others" || (to === "done" && name !== null);
+      if (handedToSomeone && bringBackOn !== null && bringBackOn !== undefined) {
+        return { ok: false, code: "invalid", fields: { bringBackOn: "not_allowed" } };
+      }
+    }
 
     // AC-004.4: a card's quick buttons can join or make a project; Delete ignores it.
     let joined: { id: string; name: string } | null = null;
@@ -238,6 +261,7 @@ export async function moveTask(
         state_before_trash: null,
         trashed_at: null,
         project_id: joined ? joined.id : settle.projectId,
+        ...(keepsDates ? { due_on: dueOn ?? null, bring_back_on: bringBackOn ?? null } : {}),
         words_before_sort: fromCard ? task.words : null,
         note_before_sort: fromCard ? task.note : null,
         ...recordChange(changeId, now),
@@ -263,6 +287,8 @@ export async function moveTask(
           : settle.projectId
             ? (currentProject?.name ?? null)
             : null,
+        dueOn: keepsDates ? (dueOn ?? null) : task.due_on,
+        bringBackOn: keepsDates ? (bringBackOn ?? null) : task.bring_back_on,
       },
       hiddenIn: settle.hiddenIn,
       leftProject: settle.leftProject,

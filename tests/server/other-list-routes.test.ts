@@ -152,6 +152,7 @@ describe("AC-003.1 someone else has it", () => {
       handedOverOn: "2026-12-13",
       projectId: null,
       projectName: null,
+      dueOn: null,
     });
 
     const task = await taskInDatabase(id);

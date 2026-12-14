@@ -10,12 +10,14 @@ const origin = "https://taskapp.test";
 const cookieName = "__Host-taskapp-preview";
 
 let real: TestDatabase;
+let owner: ReturnType<TestDatabase["as"]>;
 let database: Database;
 let server: Awaited<ReturnType<typeof buildServer>>;
 let clock = new Date("2026-12-14T09:00:00Z");
 
 beforeAll(async () => {
   real = await createTestDatabase();
+  owner = real.as("owner");
   database = openDatabase(real.config);
   server = await buildServer({
     database,
@@ -43,8 +45,7 @@ async function newAccount(email: string, timeZone = "UTC"): Promise<Browser> {
   const accountId = response.json().account.id as string;
   const token = response.cookies.find(({ name }) => name === cookieName)?.value;
   if (!token) throw new Error("sign-up sent no cookie");
-  const places = await real
-    .as("owner")
+  const places = await owner
     .selectFrom("places")
     .select("id")
     .where("account_id", "=", accountId)
@@ -73,8 +74,7 @@ async function insertTask(
   },
 ): Promise<string> {
   const id = uuidv7();
-  await real
-    .as("owner")
+  await owner
     .insertInto("tasks")
     .values({
       id,
@@ -108,8 +108,7 @@ async function insertProject(
   values: { name: string; state: "active" | "later" | "finished" | "trashed" },
 ): Promise<string> {
   const id = randomUUID();
-  await real
-    .as("owner")
+  await owner
     .insertInto("projects")
     .values({
       id,
@@ -129,12 +128,7 @@ async function insertProject(
 }
 
 async function rowOf(id: string) {
-  return real
-    .as("owner")
-    .selectFrom("tasks")
-    .selectAll()
-    .where("id", "=", id)
-    .executeTakeFirstOrThrow();
+  return owner.selectFrom("tasks").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
 }
 
 async function lists(browser: Browser) {
@@ -267,12 +261,7 @@ describe("AC-005.4 a Later task comes back when its day starts", () => {
       state: "later",
       bring_back_on: "2026-12-14",
     });
-    await real
-      .as("owner")
-      .updateTable("tasks")
-      .set({ last_change_id: before })
-      .where("id", "=", id)
-      .execute();
+    await owner.updateTable("tasks").set({ last_change_id: before }).where("id", "=", id).execute();
 
     clock = new Date("2026-12-15T09:00:00Z");
     await lists(browser);
@@ -355,5 +344,248 @@ describe("AC-005.11 the day is the account's, not the computer's", () => {
     });
     expect(answer.statusCode).toBe(200);
     expect((await rowOf(id)).state).toBe("unsorted");
+  });
+});
+
+describe("AC-005.2 and AC-005.7 dates while sorting", () => {
+  async function looseEnd(browser: Browser, words = "A loose end"): Promise<string> {
+    const id = uuidv7();
+    const answer = await server.inject({
+      method: "POST",
+      url: "/api/tasks",
+      headers: headersOf(browser),
+      payload: { id, words, note: "" },
+    });
+    expect(answer.statusCode).toBe(201);
+    return id;
+  }
+
+  function sortHere(browser: Browser, id: string, payload: Record<string, unknown>) {
+    return server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/sort`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), words: "A loose end", ...payload },
+    });
+  }
+
+  function moveHere(browser: Browser, id: string, payload: Record<string, unknown>) {
+    return server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/move`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), ...payload },
+    });
+  }
+
+  test("File it for Me keeps both dates", async () => {
+    const browser = await newAccount("card-both@example.com");
+    const id = await looseEnd(browser);
+    const answer = await sortHere(browser, id, {
+      words: "A loose end",
+      placeId: browser.places[0],
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({ dueOn: "2027-01-20" });
+    expect(await rowOf(id)).toMatchObject({
+      state: "ready",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+  });
+
+  test("File it for Someone else keeps the due date and refuses a bring back", async () => {
+    const browser = await newAccount("card-someone@example.com");
+    const id = await looseEnd(browser);
+    const refused = await sortHere(browser, id, {
+      words: "A loose end",
+      withWhom: "Sam",
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+    });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json()).toEqual({
+      code: "invalid",
+      fields: { bringBackOn: "not_allowed" },
+    });
+    expect((await rowOf(id)).state).toBe("unsorted");
+
+    const filed = await sortHere(browser, id, {
+      words: "A loose end",
+      withWhom: "Sam",
+      dueOn: "2027-01-20",
+    });
+    expect(filed.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({
+      state: "with_others",
+      with_whom: "Sam",
+      due_on: "2027-01-20",
+      bring_back_on: null,
+    });
+  });
+
+  test("Keep for later and Already done keep both dates", async () => {
+    const browser = await newAccount("card-quiet@example.com");
+    const laterId = await looseEnd(browser, "Kept");
+    const later = await moveHere(browser, laterId, {
+      to: "later",
+      words: "Kept",
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+    });
+    expect(later.statusCode).toBe(200);
+    expect(await rowOf(laterId)).toMatchObject({
+      state: "later",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+
+    const doneId = await looseEnd(browser, "Already done");
+    const done = await moveHere(browser, doneId, {
+      to: "done",
+      words: "Already done",
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+    });
+    expect(done.statusCode).toBe(200);
+    expect(await rowOf(doneId)).toMatchObject({
+      state: "done",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+  });
+
+  test("Delete ignores the dates", async () => {
+    const browser = await newAccount("card-delete@example.com");
+    const id = await looseEnd(browser);
+    const answer = await moveHere(browser, id, {
+      to: "trashed",
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-20",
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({ state: "trashed", due_on: null, bring_back_on: null });
+  });
+
+  test("a retry with other dates saves the new ones", async () => {
+    const browser = await newAccount("card-retry@example.com");
+    const id = await looseEnd(browser);
+    const changeId = uuidv7();
+    const first = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/sort`,
+      headers: headersOf(browser),
+      payload: {
+        changeId,
+        words: "A loose end",
+        placeId: browser.places[0],
+        dueOn: "2027-01-20",
+        bringBackOn: "2026-12-20",
+      },
+    });
+    expect(first.statusCode).toBe(200);
+
+    const again = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/sort`,
+      headers: headersOf(browser),
+      payload: {
+        changeId,
+        words: "A loose end",
+        placeId: browser.places[0],
+        dueOn: "2027-02-01",
+        bringBackOn: "2026-12-24",
+      },
+    });
+    expect(again.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({
+      due_on: "2027-02-01",
+      bring_back_on: "2026-12-24",
+    });
+  });
+
+  test("Undo removes both dates", async () => {
+    const browser = await newAccount("card-undo@example.com");
+    const id = await looseEnd(browser);
+    const changeId = uuidv7();
+    await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/sort`,
+      headers: headersOf(browser),
+      payload: {
+        changeId,
+        words: "A loose end",
+        placeId: browser.places[0],
+        dueOn: "2027-01-20",
+        bringBackOn: "2026-12-20",
+      },
+    });
+    const undo = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/undo-card`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), undoes: changeId },
+    });
+    expect(undo.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({
+      state: "unsorted",
+      due_on: null,
+      bring_back_on: null,
+    });
+  });
+
+  test("each refusal says which field, and nothing is saved", async () => {
+    const browser = await newAccount("card-refusals@example.com");
+    const id = await looseEnd(browser);
+    const placeId = browser.places[0];
+
+    const notADay = await sortHere(browser, id, {
+      words: "A loose end",
+      placeId,
+      dueOn: "2027-02-29",
+    });
+    expect(notADay.statusCode).toBe(422);
+    expect(notADay.json().fields).toEqual({ dueOn: "not_a_day" });
+
+    const notFuture = await sortHere(browser, id, {
+      words: "A loose end",
+      placeId,
+      bringBackOn: "2026-12-14",
+    });
+    expect(notFuture.statusCode).toBe(422);
+    expect(notFuture.json().fields).toEqual({ bringBackOn: "not_future" });
+
+    const afterDue = await sortHere(browser, id, {
+      words: "A loose end",
+      placeId,
+      dueOn: "2026-12-20",
+      bringBackOn: "2026-12-24",
+    });
+    expect(afterDue.statusCode).toBe(422);
+    expect(afterDue.json().fields).toEqual({ bringBackOn: "after_due" });
+
+    expect(await rowOf(id)).toMatchObject({
+      state: "unsorted",
+      due_on: null,
+      bring_back_on: null,
+    });
+  });
+
+  test("an overdue task can still be put away", async () => {
+    const browser = await newAccount("card-overdue@example.com");
+    const id = await looseEnd(browser);
+    const answer = await sortHere(browser, id, {
+      words: "A loose end",
+      placeId: browser.places[0],
+      dueOn: "2026-12-01",
+      bringBackOn: "2026-12-20",
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({
+      due_on: "2026-12-01",
+      bring_back_on: "2026-12-20",
+    });
   });
 });

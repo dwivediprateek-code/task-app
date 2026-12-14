@@ -20,6 +20,8 @@ function moved(words = "Task"): MovedAnswer {
     trashedAt: null,
     projectId: null,
     projectName: null,
+    dueOn: null,
+    bringBackOn: null,
     hiddenIn: null,
     leftProject: null,
   };

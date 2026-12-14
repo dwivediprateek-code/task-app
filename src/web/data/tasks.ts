@@ -89,6 +89,7 @@ export const withOthersCard = z.object({
   handedOverOn: z.string(),
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  dueOn: z.string().nullable(),
 });
 export type WithOthersCard = z.infer<typeof withOthersCard>;
 
@@ -102,6 +103,8 @@ export function sortTask(input: {
   placeId?: string;
   withWhom?: string;
   project?: CardProject;
+  dueOn?: string | null;
+  bringBackOn?: string | null;
 }) {
   return request(`/api/tasks/${encodeURIComponent(input.id)}/sort`, readyItem.or(withOthersCard), {
     method: "POST",
@@ -111,6 +114,8 @@ export function sortTask(input: {
       ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
       ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
       ...(input.project === undefined ? {} : { project: input.project }),
+      ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
+      ...(input.bringBackOn === undefined ? {} : { bringBackOn: input.bringBackOn }),
     },
     account: accountHeader(),
   });
@@ -175,6 +180,8 @@ export const movedTask = z.object({
   trashedAt: z.string().nullable(),
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  dueOn: z.string().nullable(),
+  bringBackOn: z.string().nullable(),
 });
 export type MovedTask = z.infer<typeof movedTask>;
 
@@ -243,6 +250,8 @@ export function moveTask(input: {
   placeId?: string;
   withWhom?: string;
   project?: CardProject;
+  dueOn?: string | null;
+  bringBackOn?: string | null;
 }) {
   return request(`/api/tasks/${encodeURIComponent(input.id)}/move`, movedAnswer, {
     method: "POST",
@@ -253,6 +262,8 @@ export function moveTask(input: {
       ...(input.placeId === undefined ? {} : { placeId: input.placeId }),
       ...(input.withWhom === undefined ? {} : { withWhom: input.withWhom }),
       ...(input.project === undefined ? {} : { project: input.project }),
+      ...(input.dueOn === undefined ? {} : { dueOn: input.dueOn }),
+      ...(input.bringBackOn === undefined ? {} : { bringBackOn: input.bringBackOn }),
     },
     account: accountHeader(),
   });

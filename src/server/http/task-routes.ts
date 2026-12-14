@@ -43,6 +43,8 @@ const sortBody = z.object({
   placeId: z.string().optional(),
   withWhom: z.string().optional(),
   project: cardProjectBody.optional(),
+  dueOn: z.string().nullable().optional(),
+  bringBackOn: z.string().nullable().optional(),
 });
 
 const moveBody = z.object({
@@ -52,6 +54,8 @@ const moveBody = z.object({
   placeId: z.string().optional(),
   withWhom: z.string().optional(),
   project: cardProjectBody.optional(),
+  dueOn: z.string().nullable().optional(),
+  bringBackOn: z.string().nullable().optional(),
 });
 
 const undoBody = z.object({
@@ -205,6 +209,8 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
         ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
         ...(body.data.project === undefined ? {} : { project: body.data.project }),
+        ...(body.data.dueOn === undefined ? {} : { dueOn: body.data.dueOn }),
+        ...(body.data.bringBackOn === undefined ? {} : { bringBackOn: body.data.bringBackOn }),
       },
       now,
     );
@@ -252,6 +258,8 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
         ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
         ...(body.data.project === undefined ? {} : { project: body.data.project }),
+        ...(body.data.dueOn === undefined ? {} : { dueOn: body.data.dueOn }),
+        ...(body.data.bringBackOn === undefined ? {} : { bringBackOn: body.data.bringBackOn }),
       },
       now,
     );
