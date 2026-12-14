@@ -1,4 +1,7 @@
+export { type AnswerOutcome, answerResetItem } from "./answer.ts";
 export { type ClearCode, type ClearOutcome, clearStep } from "./clear.ts";
+export { type EndOutcome, endWithoutCounting } from "./end.ts";
+export { type RedoOutcome, redoSkipped } from "./redo.ts";
 export { settle } from "./settle.ts";
 export { type StartOutcome, startResetHere } from "./start.ts";
 export {

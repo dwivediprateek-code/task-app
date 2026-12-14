@@ -99,7 +99,7 @@ export async function finishReset(
   product: Kysely<ProductTables>,
   id: string,
   now: Date,
-  weekStartsOn: string,
+  weekStartsOn: string | null,
 ): Promise<void> {
   await product
     .updateTable("resets")

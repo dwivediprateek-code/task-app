@@ -77,6 +77,73 @@ function stepHere(browser: Browser, id: string, step: number, result: "clear" | 
   });
 }
 
+function answerHere(browser: Browser, id: string, step: number, itemId: string) {
+  return server.inject({
+    method: "POST",
+    url: `/api/resets/${id}/answers`,
+    headers: headersOf(browser),
+    payload: { step, itemId },
+  });
+}
+
+function redoHere(browser: Browser, id: string) {
+  return server.inject({
+    method: "POST",
+    url: `/api/resets/${id}/redo`,
+    headers: headersOf(browser),
+  });
+}
+
+function endHere(browser: Browser, id: string) {
+  return server.inject({
+    method: "POST",
+    url: `/api/resets/${id}/end`,
+    headers: headersOf(browser),
+  });
+}
+
+async function insertStoredTask(
+  browser: Browser,
+  over: {
+    state: "with_others" | "later";
+    handedOverOn?: string;
+    lastLookedAt?: Date;
+    createdAt?: Date;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  const created = over.createdAt ?? new Date("2026-12-01T09:00:00Z");
+  await real
+    .as("owner")
+    .insertInto("tasks")
+    .values({
+      id,
+      account_id: browser.accountId,
+      words: "A reset row",
+      note: "",
+      state: over.state,
+      place_id: null,
+      ready_since: null,
+      done_at: null,
+      last_change_id: uuidv7(),
+      words_before_sort: null,
+      note_before_sort: null,
+      with_whom: over.state === "with_others" ? "Sam" : null,
+      handed_over_on: over.state === "with_others" ? (over.handedOverOn ?? "2026-12-01") : null,
+      state_before_trash: null,
+      trashed_at: null,
+      project_id: null,
+      trashed_with_project: false,
+      due_on: null,
+      bring_back_on: null,
+      last_looked_at: over.lastLookedAt ?? null,
+      created_at: created,
+      updated_at: created,
+    })
+    .execute();
+  return id;
+}
+
 async function catchHere(browser: Browser, words: string): Promise<string> {
   const id = uuidv7();
   const response = await server.inject({
@@ -320,5 +387,191 @@ describe("AC-006.14 days, weeks and midnight", () => {
     expect(again.json().ended.weekStartsOn).toBe("2026-12-13");
     expect(again.json().ended.alreadyCounted).toBe(true);
     expect(again.json().week.counted).toBe(true);
+  });
+});
+
+describe("AC-006.6 and AC-006.7 answers", () => {
+  test("still waiting is saved for this reset and asked again in the next one", async () => {
+    const browser = await newAccount("still-waiting@example.com");
+    const taskId = await insertStoredTask(browser, {
+      state: "with_others",
+      handedOverOn: "2026-12-01",
+    });
+    const first = (await startHere(browser)).json();
+    expect(first.reset.at).toBe(4);
+    expect(first.reset.items.map((item: { id: string }) => item.id)).toEqual([taskId]);
+
+    const answered = await answerHere(browser, first.reset.id, 4, taskId);
+    expect(answered.statusCode).toBe(200);
+    expect(answered.json().reset).toBeNull();
+
+    const again = (await startHere(browser)).json();
+    expect(again.reset.at).toBe(4);
+    expect(again.reset.id).not.toBe(first.reset.id);
+    expect(again.reset.items.map((item: { id: string }) => item.id)).toEqual([taskId]);
+  });
+
+  test("keeping one puts it behind the ones not looked at yet", async () => {
+    const browser = await newAccount("keep-back@example.com");
+    const tasks = [];
+    for (let day = 1; day <= 12; day += 1) {
+      tasks.push(
+        await insertStoredTask(browser, {
+          state: "later",
+          createdAt: new Date(`2026-12-${String(day).padStart(2, "0")}T09:00:00Z`),
+        }),
+      );
+    }
+    const first = (await startHere(browser)).json();
+    expect(first.reset.at).toBe(5);
+    expect(first.reset.items).toHaveLength(10);
+    const chosen = first.reset.items.map((item: { id: string }) => item.id);
+    expect(chosen).toEqual(tasks.slice(0, 10));
+
+    let view = first;
+    for (let index = 0; index < 10; index += 1) {
+      const answer = await answerHere(browser, view.reset.id, 5, view.reset.items[0].id);
+      expect(answer.statusCode).toBe(200);
+      view = answer.json();
+    }
+    expect(view.reset).toBeNull();
+
+    const second = (await startHere(browser)).json();
+    expect(second.reset.at).toBe(5);
+    expect(second.reset.items.slice(0, 2).map((item: { id: string }) => item.id)).toEqual(
+      tasks.slice(10),
+    );
+  });
+
+  test("a change on another screen answers the item here", async () => {
+    const browser = await newAccount("answered-elsewhere@example.com");
+    const taskId = await insertStoredTask(browser, {
+      state: "with_others",
+      handedOverOn: "2026-12-01",
+    });
+    const view = (await startHere(browser)).json();
+    expect(view.reset.at).toBe(4);
+
+    const done = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${taskId}/move`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), to: "done" },
+    });
+    expect(done.statusCode).toBe(200);
+
+    const after = (await viewHere(browser)).json();
+    expect(after.reset.at).toBe(4);
+    expect(after.reset.items).toEqual([]);
+    expect(after.reset.left).toBe(0);
+
+    const answer = await answerHere(browser, view.reset.id, 4, taskId);
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json().reset).toBeNull();
+  });
+
+  test("the chosen items stay chosen after a stop, and something new waits for the next reset", async () => {
+    const browser = await newAccount("fixed-items@example.com");
+    const tasks = [];
+    for (let day = 1; day <= 12; day += 1) {
+      tasks.push(
+        await insertStoredTask(browser, {
+          state: "later",
+          createdAt: new Date(`2026-12-${String(day).padStart(2, "0")}T09:00:00Z`),
+        }),
+      );
+    }
+    const first = (await startHere(browser)).json();
+    const chosen = first.reset.items.map((item: { id: string }) => item.id);
+
+    const added = await insertStoredTask(browser, {
+      state: "later",
+      createdAt: new Date("2026-12-12T10:00:00Z"),
+    });
+    const reopened = (await viewHere(browser)).json();
+    expect(reopened.reset.items.map((item: { id: string }) => item.id)).toEqual(chosen);
+    expect(chosen).not.toContain(added);
+
+    await answerHere(browser, first.reset.id, 5, chosen[0]);
+    const after = (await viewHere(browser)).json();
+    expect(after.reset.items.map((item: { id: string }) => item.id)).toEqual(chosen.slice(1));
+  });
+});
+
+describe("AC-006.8 redo and end", () => {
+  test("doing the skipped steps again keeps the answers and then counts", async () => {
+    const browser = await newAccount("redo@example.com");
+    const loose = await catchHere(browser, "A dated task");
+    await sortHere(browser, loose, "2026-12-13");
+    const view = (await startHere(browser)).json();
+    expect(view.reset.at).toBe(2);
+    expect(view.reset.results[0]).toBe("nothing");
+
+    await stepHere(browser, view.reset.id, 2, "skipped");
+    const skipped = (await viewHere(browser)).json();
+    expect(skipped.reset.at).toBe("skipped");
+
+    const redone = await redoHere(browser, view.reset.id);
+    expect(redone.statusCode).toBe(200);
+    expect(redone.json().reset.at).toBe(2);
+    expect(redone.json().reset.results[0]).toBe("nothing");
+    expect(redone.json().reset.results[1]).toBe("to_do");
+
+    const cleared = await stepHere(browser, view.reset.id, 2, "clear");
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().view.reset).toBeNull();
+    expect(cleared.json().view.ended.weekStartsOn).toBe("2026-12-13");
+    expect(cleared.json().view.week.counted).toBe(true);
+  });
+
+  test("ending without counting names no week, and can't be sent while a step is left", async () => {
+    const browser = await newAccount("end@example.com");
+    const loose = await catchHere(browser, "A dated task");
+    await sortHere(browser, loose, "2026-12-13");
+    const view = (await startHere(browser)).json();
+
+    const tooEarly = await endHere(browser, view.reset.id);
+    expect(tooEarly.statusCode).toBe(409);
+    expect(tooEarly.json()).toEqual({ code: "not_clear" });
+
+    await stepHere(browser, view.reset.id, 2, "skipped");
+    const ended = await endHere(browser, view.reset.id);
+    expect(ended.statusCode).toBe(200);
+    expect(ended.json().reset).toBeNull();
+    expect(ended.json().ended.weekStartsOn).toBeNull();
+    expect(ended.json().ended.alreadyCounted).toBe(false);
+    expect(ended.json().week.counted).toBe(false);
+
+    const again = await endHere(browser, view.reset.id);
+    expect(again.statusCode).toBe(200);
+    expect(again.json().ended.id).toBe(view.reset.id);
+  });
+});
+
+describe("AC-006.15 another account's reset answers nothing", () => {
+  test("every route gives the same not found as for a reset that doesn't exist", async () => {
+    const mine = await newAccount("reset-mine@example.com");
+    const theirs = await newAccount("reset-theirs@example.com");
+    await catchHere(mine, "A loose end");
+    const id = (await startHere(mine)).json().reset.id as string;
+    const itemId = uuidv7();
+
+    for (const answer of [
+      await server.inject({
+        method: "POST",
+        url: `/api/resets/${id}/steps/1`,
+        headers: headersOf(theirs),
+        payload: { result: "skipped" },
+      }),
+      await answerHere(theirs, id, 4, itemId),
+      await redoHere(theirs, id),
+      await endHere(theirs, id),
+    ]) {
+      expect(answer.statusCode).toBe(404);
+      expect(answer.json()).toEqual({ code: "not_found" });
+    }
+
+    const mineView = (await viewHere(mine)).json();
+    expect(mineView.reset.results[0]).toBe("to_do");
   });
 });
