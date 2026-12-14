@@ -784,3 +784,246 @@ describe("AC-005.6 and AC-005.7 changing dates on a task", () => {
     expect(laterAnswer.json()).toMatchObject({ bringBackOn: "2026-12-14" });
   });
 });
+
+describe("AC-005.8 what a change of state does to the dates", () => {
+  function moveHere(browser: Browser, id: string, payload: Record<string, unknown>) {
+    return server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/move`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), ...payload },
+    });
+  }
+
+  test("above all, a Ready task with a date kept for later stays in Later with it", async () => {
+    const browser = await newAccount("move-ready-later@example.com");
+    const id = await insertTask(browser, {
+      words: "Ready with a day",
+      state: "ready",
+      place_id: browser.places[0] as string,
+      ready_since: clock,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+
+    const answer = await moveHere(browser, id, { to: "later" });
+    expect(answer.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({
+      state: "later",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+  });
+
+  test("making it ready or handing it over drops a day still ahead, and says so", async () => {
+    const browser = await newAccount("move-drops@example.com");
+    const id = await insertTask(browser, {
+      words: "Waiting",
+      state: "later",
+      place_id: browser.places[0] as string,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+
+    const madeReady = await moveHere(browser, id, { to: "ready" });
+    expect(madeReady.statusCode).toBe(200);
+    expect(madeReady.json()).toMatchObject({ droppedBringBackOn: "2026-12-20" });
+    expect(await rowOf(id)).toMatchObject({
+      state: "ready",
+      due_on: "2027-01-20",
+      bring_back_on: null,
+    });
+
+    const other = await insertTask(browser, {
+      words: "Handed over",
+      state: "later",
+      place_id: browser.places[0] as string,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+    const handed = await moveHere(browser, other, { to: "with_others", withWhom: "Sam" });
+    expect(handed.statusCode).toBe(200);
+    expect(handed.json()).toMatchObject({ droppedBringBackOn: "2026-12-20" });
+    expect(await rowOf(other)).toMatchObject({
+      state: "with_others",
+      due_on: "2027-01-20",
+      bring_back_on: null,
+    });
+  });
+
+  test("a Later task with an old day loses it when it goes anywhere else", async () => {
+    const browser = await newAccount("move-old-day@example.com");
+    const id = await insertTask(browser, {
+      words: "Old day",
+      state: "done",
+      done_at: clock,
+      bring_back_on: "2026-12-14",
+    });
+
+    const answer = await moveHere(browser, id, { to: "later" });
+    expect(answer.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({ state: "later", bring_back_on: null });
+  });
+
+  test("Done and Trash keep both dates", async () => {
+    const browser = await newAccount("move-done@example.com");
+    const doneId = await insertTask(browser, {
+      words: "Done with dates",
+      state: "ready",
+      place_id: browser.places[0] as string,
+      ready_since: clock,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+    await moveHere(browser, doneId, { to: "done" });
+    expect(await rowOf(doneId)).toMatchObject({
+      state: "done",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+
+    const trashedId = await insertTask(browser, {
+      words: "Trashed with dates",
+      state: "done",
+      done_at: clock,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+    await moveHere(browser, trashedId, { to: "trashed" });
+    expect(await rowOf(trashedId)).toMatchObject({
+      state: "trashed",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+  });
+
+  test("a tick and its Undo keep both dates", async () => {
+    const browser = await newAccount("move-tick@example.com");
+    const id = await insertTask(browser, {
+      words: "Ticked",
+      state: "ready",
+      place_id: browser.places[0] as string,
+      ready_since: clock,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+    const tick = uuidv7();
+    const done = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/done`,
+      headers: headersOf(browser),
+      payload: { changeId: tick },
+    });
+    expect(done.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({
+      state: "done",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+
+    const undo = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/undo-done`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), undoes: tick },
+    });
+    expect(undo.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({
+      state: "ready",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+  });
+
+  test("restoring from Trash brings both dates back, and says it is coming back", async () => {
+    const browser = await newAccount("restore-ahead@example.com");
+    const before = uuidv7();
+    const id = await insertTask(browser, {
+      words: "Trashed with a future day",
+      state: "trashed",
+      state_before_trash: "ready",
+      trashed_at: clock,
+      place_id: browser.places[0] as string,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+    await owner.updateTable("tasks").set({ last_change_id: before }).where("id", "=", id).execute();
+
+    const answer = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/restore`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), undoes: before },
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({
+      comingBackOn: "2026-12-20",
+      returned: false,
+    });
+    expect(await rowOf(id)).toMatchObject({
+      state: "ready",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-20",
+    });
+  });
+
+  test("a restored Later task whose day has passed goes to Unsorted, and says so", async () => {
+    const browser = await newAccount("restore-old@example.com");
+    const before = uuidv7();
+    const id = await insertTask(browser, {
+      words: "Trashed past its day",
+      state: "trashed",
+      state_before_trash: "later",
+      trashed_at: clock,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-14",
+    });
+    await owner.updateTable("tasks").set({ last_change_id: before }).where("id", "=", id).execute();
+
+    const answer = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/restore`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), undoes: before },
+    });
+    expect(answer.statusCode).toBe(200);
+    expect(answer.json()).toMatchObject({
+      comingBackOn: null,
+      returned: true,
+    });
+    expect(await rowOf(id)).toMatchObject({
+      state: "unsorted",
+      due_on: null,
+      bring_back_on: null,
+    });
+  });
+
+  test("after a returned task is restored, a retry isn't called changed elsewhere", async () => {
+    const browser = await newAccount("restore-retry@example.com");
+    const before = uuidv7();
+    const id = await insertTask(browser, {
+      words: "Trashed past its day",
+      state: "trashed",
+      state_before_trash: "later",
+      trashed_at: clock,
+      bring_back_on: "2026-12-14",
+    });
+    await owner.updateTable("tasks").set({ last_change_id: before }).where("id", "=", id).execute();
+    const changeId = uuidv7();
+    await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/restore`,
+      headers: headersOf(browser),
+      payload: { changeId, undoes: before },
+    });
+
+    const again = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/restore`,
+      headers: headersOf(browser),
+      payload: { changeId, undoes: before },
+    });
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ ok: true });
+  });
+});

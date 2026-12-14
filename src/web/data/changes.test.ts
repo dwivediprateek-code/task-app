@@ -24,6 +24,7 @@ function moved(words = "Task"): MovedAnswer {
     bringBackOn: null,
     hiddenIn: null,
     leftProject: null,
+    droppedBringBackOn: null,
   };
 }
 

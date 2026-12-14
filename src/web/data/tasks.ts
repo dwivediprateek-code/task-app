@@ -189,6 +189,8 @@ export type MovedTask = z.infer<typeof movedTask>;
 export const movedAnswer = movedTask.extend({
   hiddenIn: z.string().nullable(),
   leftProject: z.string().nullable(),
+  /** AC-005.8: a bring back day taken away by going to Ready or to someone. */
+  droppedBringBackOn: z.string().nullable(),
 });
 export type MovedAnswer = z.infer<typeof movedAnswer>;
 
@@ -225,6 +227,10 @@ export const restoreResult = z.object({
   placeReplaced: z.boolean(),
   hiddenIn: z.string().nullable(),
   leftProject: z.string().nullable(),
+  /** AC-005.8: the day it waits for, if it is coming back. */
+  comingBackOn: z.string().nullable(),
+  /** AC-005.8: its day had come, so Trash put it in Unsorted instead. */
+  returned: z.boolean(),
 });
 export type RestoreResult = z.infer<typeof restoreResult>;
 

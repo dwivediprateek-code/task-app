@@ -284,7 +284,12 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       }
       return reply.code(422).send({ code: "invalid", fields: result.fields });
     }
-    return { ...result.task, hiddenIn: result.hiddenIn, leftProject: result.leftProject };
+    return {
+      ...result.task,
+      hiddenIn: result.hiddenIn,
+      leftProject: result.leftProject,
+      droppedBringBackOn: result.droppedBringBackOn,
+    };
   });
 
   // AC-003.7: putting a trashed task back where it was.
@@ -307,6 +312,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       accountId,
       { id, changeId: body.data.changeId, undoes: body.data.undoes },
       deps.now(),
+      request.today,
     );
     if (!result.ok) {
       if (result.code === "not_found" || result.code === "place_not_found") {
@@ -320,6 +326,8 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
       placeReplaced: result.placeReplaced,
       hiddenIn: result.hiddenIn,
       leftProject: result.leftProject,
+      comingBackOn: result.comingBackOn,
+      returned: result.returned,
     };
   });
 
