@@ -36,6 +36,7 @@ const stepBody = z.object({
   changeId: z.string(),
   words: z.string(),
   placeId: z.string().optional(),
+  withWhom: z.string().optional(),
 });
 
 const editBody = z.object({
@@ -199,6 +200,8 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
         changeId: body.data.changeId,
         words: body.data.words,
         ...(body.data.placeId === undefined ? {} : { placeId: body.data.placeId }),
+        ...(body.data.withWhom === undefined ? {} : { withWhom: body.data.withWhom }),
+        today: request.today,
       },
       deps.now(),
     );

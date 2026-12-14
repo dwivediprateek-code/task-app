@@ -451,7 +451,13 @@ async function aPlace(browser: Browser): Promise<string> {
 function addStepHere(
   browser: Browser,
   projectId: string,
-  step: { id?: string; changeId?: string; words: string; placeId?: string },
+  step: {
+    id?: string;
+    changeId?: string;
+    words: string;
+    placeId?: string;
+    withWhom?: string;
+  },
 ) {
   return server.inject({
     method: "POST",
@@ -578,6 +584,137 @@ describe("AC-004.2 adding a step", () => {
     const missing = await addStepHere(browser, uuidv7(), { words: "A step", placeId });
     expect(missing.statusCode).toBe(404);
     expect(missing.json()).toEqual({ code: "not_found" });
+  });
+});
+
+describe("AC-006.5 handing a project's step to someone", () => {
+  test("a name makes a task with others, handed over today, and the project stops being stuck", async () => {
+    const browser = await newAccount("step-hand-over@example.com");
+    const { id } = await aProject(browser, "Move house");
+
+    const before = await listHere(browser);
+    expect(before.json()).toEqual([
+      {
+        id,
+        name: "Move house",
+        ready: 0,
+        withOthers: 0,
+        comingBack: 0,
+        lastChangeId: expect.any(String),
+      },
+    ]);
+
+    const taskId = uuidv7();
+    const changeId = uuidv7();
+    const answer = await addStepHere(browser, id, {
+      id: taskId,
+      changeId,
+      words: "Ask Sam for the keys",
+      withWhom: "  Sam ",
+    });
+    expect(answer.statusCode).toBe(201);
+    expect(answer.json()).toMatchObject({
+      id: taskId,
+      words: "Ask Sam for the keys",
+      state: "with_others",
+      placeId: null,
+      withWhom: "Sam",
+      handedOverOn: "2026-12-13",
+      projectId: id,
+      projectName: "Move house",
+    });
+
+    const withOthers = await server.inject({
+      method: "GET",
+      url: "/api/tasks?state=with_others",
+      headers: headersOf(browser),
+    });
+    expect(withOthers.json()).toMatchObject([
+      { id: taskId, withWhom: "Sam", handedOverOn: "2026-12-13", projectId: id },
+    ]);
+
+    const after = await listHere(browser);
+    expect(after.json()).toMatchObject([{ id, withOthers: 1, ready: 0 }]);
+  });
+
+  test("a name or a place, never both", async () => {
+    const browser = await newAccount("step-both@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const placeId = await aPlace(browser);
+
+    const both = await addStepHere(browser, id, {
+      words: "Ask Sam",
+      placeId,
+      withWhom: "Sam",
+    });
+    expect(both.statusCode).toBe(422);
+    expect(both.json()).toEqual({ code: "invalid", fields: { withWhom: "both" } });
+
+    const neither = await addStepHere(browser, id, { words: "Ask Sam" });
+    expect(neither.statusCode).toBe(422);
+    expect(neither.json()).toEqual({ code: "invalid", fields: { placeId: "missing" } });
+  });
+
+  test("a name is 1 to 60 characters, said beside its field", async () => {
+    const browser = await newAccount("step-name-limits@example.com");
+    const { id } = await aProject(browser, "Move house");
+
+    const missing = await addStepHere(browser, id, { words: "Ask", withWhom: "   " });
+    expect(missing.statusCode).toBe(422);
+    expect(missing.json()).toEqual({ code: "invalid", fields: { withWhom: "missing" } });
+
+    const long = await addStepHere(browser, id, { words: "Ask", withWhom: "n".repeat(61) });
+    expect(long.statusCode).toBe(422);
+    expect(long.json()).toEqual({ code: "invalid", fields: { withWhom: "too_long" } });
+  });
+
+  test("a retry makes one task, and keeps the day it was handed over", async () => {
+    const browser = await newAccount("step-retry@example.com");
+    const { id } = await aProject(browser, "Move house");
+    const taskId = uuidv7();
+    const changeId = uuidv7();
+
+    const first = await addStepHere(browser, id, {
+      id: taskId,
+      changeId,
+      words: "Ask Sam",
+      withWhom: "Sam",
+    });
+    expect(first.statusCode).toBe(201);
+
+    clock = new Date("2026-12-14T09:00:00Z");
+    const again = await addStepHere(browser, id, {
+      id: taskId,
+      changeId,
+      words: "Ask Sam again",
+      withWhom: "Sam",
+    });
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({
+      id: taskId,
+      words: "Ask Sam",
+      handedOverOn: "2026-12-13",
+    });
+    clock = new Date("2026-12-13T09:00:00Z");
+  });
+
+  test("another account can't hand a step to its project or use its place", async () => {
+    const mine = await newAccount("step-mine@example.com");
+    const theirs = await newAccount("step-theirs@example.com");
+    const { id } = await aProject(mine, "Move house");
+    const placeId = await aPlace(mine);
+
+    const missing = await addStepHere(theirs, id, { words: "A step", placeId });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json()).toEqual({ code: "not_found" });
+
+    const ownProject = await aProject(theirs, "Their project");
+    const wrongPlace = await addStepHere(theirs, ownProject.id, {
+      words: "A step",
+      placeId,
+    });
+    expect(wrongPlace.statusCode).toBe(404);
+    expect(wrongPlace.json()).toEqual({ code: "place_not_found" });
   });
 });
 
