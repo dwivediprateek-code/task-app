@@ -760,3 +760,39 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "next" to the approach and its risks. There are no one-way doors.
 - **Date:** 2026-12-14
 - **Affects:** feature 005, plan and design
+
+## D-081 · Business rules · Cheap
+
+- **Question:** Someone skips a step and reaches the end of the reset. What happens?
+- **Answer:** Before it ends, it names the skipped steps and offers "Do them now" or "End without counting".
+- **Decided by:** Owner accepted the recommendation. This changes the frozen R-010, which ended the reset at once
+- **Why:** A step skipped by accident, or for lack of time, would cost the whole week, because a new reset starts again from step 1 and asks steps 2, 4 and 5 afresh. The success measure needs 4 counted weeks of 6, so one slip matters. The cost is one more screen, seen only by someone who skipped. Keep the frozen rule if that screen feels like nagging.
+- **Date:** 2026-12-14
+- **Affects:** feature 006, R-010, AC-006.2, AC-006.8
+
+## D-082 · Business rules · Cheap
+
+- **Question:** How should the weekly reset behave where the frozen spec leaves it open?
+- **Answer:** Step 2 runs from this weekday last week to this weekday next week. A stuck project can be left for the end of step 3. Steps 4 and 5 fix their items when they open. Putting something in Later counts as looking at it, and isn't asked about in the same reset. If an answer in step 4 or 5 leaves a project stuck, "What's next?" is asked there, and "Not now" still counts. Steps 3 to 5 have no Undo, but a line says what happened, with "Open". A reset that runs over Saturday midnight counts for the new week, and the finish screen names the week. The finish screen says only what is true at that moment. The reminder first shows on the first reset day after the day of sign-up. "Resets finished" includes this week, and the week of the first sort is remembered even if that task is deleted. An account from before this feature starts at its next sort.
+- **Decided by:** Owner accepted the recommendation. These add detail to the frozen R-010
+- **Why:** Counting exactly 7 days would lose what was finished after last Sunday's reset. Steps 4 and 5 come after the project check, so without the question a "finished" reset could leave projects stuck, which is what it exists to prevent. Without fixed items, each "Keep" would bring in an eleventh. Asking about something put in Later minutes ago is the homework feeling in risk 9. Trash empties after 30 days, so the first week can't be worked out from tasks.
+- **Date:** 2026-12-14
+- **Affects:** feature 006, R-006, R-010, data model, AC-006.4 to AC-006.14
+
+## D-083 · Scope · Cheap
+
+- **Question:** Does the spec for feature 006 need an independent review?
+- **Answer:** No. The independent code review in `sdd-validate` still happens, and looks hardest at which week a reset counts for.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** It doesn't touch sign-in, payments or new personal data, and the database change only adds. Only pretend tasks exist until 008.
+- **Date:** 2026-12-14
+- **Affects:** feature 006
+
+## D-084 · Scope · Cheap
+
+- **Question:** Is the spec for feature 006 approved?
+- **Answer:** Yes, with D-081 to D-083, including the changes they make to the frozen R-010.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "go" to the draft, its choices and its one question.
+- **Date:** 2026-12-14
+- **Affects:** feature 006, R-010, data model

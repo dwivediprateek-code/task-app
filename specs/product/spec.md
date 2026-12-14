@@ -169,19 +169,20 @@ The product never names or hints at the method that inspired it (D-024).
 - **Why:** D-026, D-030, D-036
 - **Steps:**
   1. **Sort every loose end.** Uses the card in R-005. Clear when Unsorted is empty. If some were skipped, it offers "Sort the rest", which brings the skipped ones straight back, or "Skip this step". There is no link out to Ready here.
-  2. **Look at last week and next week.** Shows tasks done in the last 7 days, and those overdue, or due or coming back in the next 7, including Later ones. Clear on "Looks right".
-  3. **Give every project a next step.** Shows each stuck project: add a step (words and a place), hand it to someone (what you're waiting for and a name, which makes a With others task), move to Later, or finish it. Clear when none are stuck.
+  2. **Look at last week and next week.** Shows tasks done in the last 7 days, and those overdue, or due or coming back in the next 7, including Later ones. Both run from today to the same weekday, so nothing falls between two resets (D-082). Clear on "Looks right".
+  3. **Give every project a next step.** Shows each stuck project: add a step (words and a place), hand it to someone (what you're waiting for and a name, which makes a With others task), move to Later, or finish it. One can be left for the end (D-082). Clear when none are stuck.
   4. **Chase what's with others.** Shows everything handed over at least 7 days ago: still waiting, done, or take it back, which asks for a place. The last two change the task straight away. Still waiting changes nothing, so it's asked again next time. Clear when each has an answer.
-  5. **Look through Later.** Shows up to 10 tasks and projects, those looked at longest ago first, with never looked at before all others: keep, make ready or delete. Keep records today as the last look, so different ones come up next time. Clear when each has an answer.
+  5. **Look through Later.** Shows up to 10 tasks and projects, those looked at longest ago first, with never looked at before all others: keep, make ready or delete. Keep records today as the last look, and so does putting something in Later, so different ones come up next time. Something put in Later during a reset isn't asked about in it. The 10 are chosen when the step opens (D-082). Clear when each has an answer.
 - **Rules and limits:**
   - A reset starts only when the person presses "Start" on the Weekly reset screen, on any day. Opening the screen starts nothing.
   - Steps go in order. When a step clears, the next one shows by itself. One with nothing to show is cleared automatically and says so.
-  - Any step can be skipped, and the reset moves on to the next. It ends when all five are clear or skipped. It's counted only if all five are clear.
+  - Any step can be skipped, and the reset moves on to the next. It ends when all five are clear. If any were skipped, it offers them once more first: "Do them now" or "End without counting" (D-081). It's counted only if all five are clear.
   - Progress is saved on the server after every answer. A cleared step stays cleared, even if something new is added.
+  - If an answer in step 4 or 5 leaves a project stuck, the app asks "What's next for (project)?" as in R-006. "Not now" doesn't stop the reset from counting (D-082).
   - An unfinished reset can be resumed for 7 days from its start. After that, or after one ends, the next one started begins from step 1.
   - Reset day is Sunday unless changed in Settings. After a change, the current reset week runs until the new day next comes round, and past weeks keep the dates they had. A **reset week** starts on reset day and lasts until the next one, in the account's time zone, so a Sunday reset done on Monday still counts for that week.
   - A reset counts for the reset week it ends in. Any number can be done, but one week counts once.
-  - Until the current reset week has a counted reset, Ready shows one line: "Time for your weekly reset", or "Carry on with your weekly reset" if one is unfinished. Dismissing it hides it for the rest of that reset week. It first shows on the first reset day after sign-up.
+  - Until the current reset week has a counted reset, Ready shows one line: "Time for your weekly reset", or "Carry on with your weekly reset" if one is unfinished. Dismissing it hides it for the rest of that reset week. It first shows on the first reset day after the day of sign-up.
 
 ### R-011 Phone and desktop
 

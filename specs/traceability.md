@@ -26,7 +26,9 @@ Every requirement reaches a test, and every test traces back to a requirement. `
 | R-008 Lists: dates in With others, Later, Done, Trash and on a task | 005-dates | AC-005.5, AC-005.6, AC-005.8 | `tests/server/dates.test.ts`, `src/web/data/sort-session.test.ts`, `tests/browser/coming-back.spec.ts`, `tests/browser/task-dates.spec.ts`, `tests/browser/whole-journey.spec.ts` | Validated |
 | R-009 Dates | 005-dates | AC-005.1 to AC-005.12 | `src/shared/dates.test.ts`, `tests/server/dates.test.ts`, `tests/server/database-rules.test.ts`, `tests/server/account-separation.test.ts`, `tests/server/logs.test.ts`, the five browser specs listed above, `tests/browser/midnight-travel.spec.ts` | Validated |
 | R-009 Dates: changing the time zone | 009-places-and-settings | AC-009.4 | | Draft |
-| R-010 Weekly reset | 006-weekly-reset | AC-006.1 to AC-006.10 | | Draft |
+| R-005 Sort: inside a weekly reset | 006-weekly-reset | AC-006.3 | | Draft |
+| R-006 Ready: the reset line | 006-weekly-reset | AC-006.9 | | Draft |
+| R-010 Weekly reset | 006-weekly-reset | AC-006.1 to AC-006.9, AC-006.11 to AC-006.15 | | Draft |
 | R-010 Weekly reset: changing reset day | 009-places-and-settings | AC-009.5 | | Draft |
 | R-011 Both devices, shortcuts, staying up to date | 001-catch-thoughts, 002-sort-into-ready, then every feature | AC-001.8, AC-001.9, AC-002.11, AC-002.13 | `tests/browser/keeping-up.spec.ts`, `tests/browser/shortcuts.spec.ts`, `tests/browser/ready.spec.ts`, `tests/browser/later.spec.ts`, `tests/browser/whole-journey.spec.ts`, `tests/server/edit-task.test.ts` | Validated for 001, 002, 003 and 004 |
 | R-011 Offline reading, Home Screen | 010-offline-and-home-screen | AC-010.4, AC-010.5 | | Draft |
