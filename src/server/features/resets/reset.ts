@@ -167,3 +167,22 @@ export async function resetSettings(product: Kysely<ProductTables>): Promise<Res
     dismissedWeekStartsOn: row?.dismissed_week_starts_on ?? null,
   };
 }
+
+/** AC-006.9: hides the line for this reset week, on every device. */
+export async function dismissLine(
+  product: Kysely<ProductTables>,
+  accountId: string,
+  weekStartsOn: string,
+): Promise<void> {
+  await product
+    .insertInto("reset_settings")
+    .values({
+      account_id: accountId,
+      first_week_starts_on: null,
+      dismissed_week_starts_on: weekStartsOn,
+    })
+    .onConflict((conflict) =>
+      conflict.column("account_id").doUpdateSet({ dismissed_week_starts_on: weekStartsOn }),
+    )
+    .execute();
+}

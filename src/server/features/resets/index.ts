@@ -10,6 +10,7 @@ export {
   countedWeek,
   countedWeekByOther,
   countedWeeksBetween,
+  dismissLine,
   finishReset,
   latestEnded,
   type Reset,

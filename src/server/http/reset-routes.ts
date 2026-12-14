@@ -7,8 +7,10 @@ import { accountTimeZone } from "../features/accounts/index.ts";
 import {
   answerResetItem,
   clearStep,
+  dismissResetLine,
   endWithoutCounting,
   redoSkipped,
+  resetSummary,
   resetView,
   startResetHere,
 } from "../features/reset-steps/index.ts";
@@ -42,6 +44,34 @@ export function registerResetRoutes(server: FastifyInstance, deps: ResetDeps): v
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
     const timeZone = await accountTimeZone(deps.database.accounts, accountId);
     return resetView(deps.database.withAccount, accountId, request.today, timeZone, deps.now());
+  });
+
+  // AC-006.9 and AC-006.10: the line Ready shows and the measure Settings shows. Reading it
+  // never starts or moves a reset.
+  server.get("/api/resets/summary", { preHandler: [guard, today] }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+    return resetSummary(
+      deps.database.withAccount,
+      deps.database.accounts,
+      accountId,
+      request.today,
+      deps.now(),
+    );
+  });
+
+  // AC-006.9: dismissing hides the line on every device until the next reset day.
+  server.post("/api/resets/dismiss", { preHandler: [guard, today] }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+    await dismissResetLine(deps.database.withAccount, accountId, request.today);
+    return resetSummary(
+      deps.database.withAccount,
+      deps.database.accounts,
+      accountId,
+      request.today,
+      deps.now(),
+    );
   });
 
   // AC-006.1: the device makes the ID. A second press answers with the one under way.

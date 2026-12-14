@@ -575,3 +575,114 @@ describe("AC-006.15 another account's reset answers nothing", () => {
     expect(mineView.reset.results[0]).toBe("to_do");
   });
 });
+
+function summaryHere(browser: Browser) {
+  return server.inject({ method: "GET", url: "/api/resets/summary", headers: headersOf(browser) });
+}
+
+function dismissHere(browser: Browser) {
+  return server.inject({
+    method: "POST",
+    url: "/api/resets/dismiss",
+    headers: headersOf(browser),
+  });
+}
+
+describe("AC-006.9 the reminder line", () => {
+  test("it first shows on the first reset day after signing up, and follows the reset's state", async () => {
+    clock = new Date("2026-12-09T09:00:00Z");
+    const browser = await newAccount("line-states@example.com");
+    await catchHere(browser, "A loose end");
+
+    clock = new Date("2026-12-12T09:00:00Z");
+    expect((await summaryHere(browser)).json().line).toBeNull();
+
+    clock = new Date("2026-12-13T09:00:00Z");
+    expect((await summaryHere(browser)).json().line).toBe("due");
+
+    await startHere(browser);
+    expect((await summaryHere(browser)).json().line).toBe("carry_on");
+
+    const loose = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select("id")
+      .where("account_id", "=", browser.accountId)
+      .executeTakeFirstOrThrow();
+    await sortHere(browser, loose.id);
+    const reset = (await viewHere(browser)).json().reset;
+    await stepHere(browser, reset.id, 1, "clear");
+    expect((await summaryHere(browser)).json().line).toBeNull();
+    expect((await summaryHere(browser)).json().finished).toEqual({ weeks: 1, of: 1 });
+  });
+
+  test("dismissing hides it on every device until the next reset day", async () => {
+    clock = new Date("2026-12-12T09:00:00Z");
+    const browser = await newAccount("dismissed@example.com");
+    clock = new Date("2026-12-13T09:00:00Z");
+    expect((await summaryHere(browser)).json().line).toBe("due");
+
+    const dismissed = await dismissHere(browser);
+    expect(dismissed.statusCode).toBe(200);
+    expect(dismissed.json().line).toBeNull();
+    expect((await summaryHere(browser)).json().line).toBeNull();
+
+    clock = new Date("2026-12-19T09:00:00Z");
+    expect((await summaryHere(browser)).json().line).toBeNull();
+
+    clock = new Date("2026-12-20T09:00:00Z");
+    expect((await summaryHere(browser)).json().line).toBe("due");
+  });
+});
+
+describe("AC-006.10 the success measure", () => {
+  test("counts from the first week, this week included", async () => {
+    clock = new Date("2026-12-13T09:00:00Z");
+    const browser = await newAccount("measure@example.com");
+    expect((await summaryHere(browser)).json().finished).toBeNull();
+
+    await real
+      .as("owner")
+      .insertInto("reset_settings")
+      .values({
+        account_id: browser.accountId,
+        first_week_starts_on: "2026-11-29",
+        dismissed_week_starts_on: null,
+      })
+      .execute();
+    for (const week of ["2026-11-29", "2026-12-13"]) {
+      await real
+        .as("owner")
+        .insertInto("resets")
+        .values({
+          id: uuidv7(),
+          account_id: browser.accountId,
+          started_at: new Date("2026-12-13T08:00:00Z"),
+          results: ["clear", "clear", "clear", "clear", "clear"],
+          finished_at: new Date("2026-12-13T08:30:00Z"),
+          week_starts_on: week,
+        })
+        .execute();
+    }
+
+    expect((await summaryHere(browser)).json().finished).toEqual({ weeks: 2, of: 3 });
+  });
+
+  test("deleting the first task for good doesn't move the first week", async () => {
+    clock = new Date("2026-11-29T09:00:00Z");
+    const browser = await newAccount("purged-first@example.com");
+    const loose = await catchHere(browser, "The very first loose end");
+    await sortHere(browser, loose);
+    await real.as("owner").deleteFrom("tasks").where("id", "=", loose).execute();
+
+    clock = new Date("2026-12-13T09:00:00Z");
+    expect((await summaryHere(browser)).json().finished).toEqual({ weeks: 0, of: 3 });
+    const settings = await real
+      .as("owner")
+      .selectFrom("reset_settings")
+      .select("first_week_starts_on")
+      .where("account_id", "=", browser.accountId)
+      .executeTakeFirstOrThrow();
+    expect(settings.first_week_starts_on).toBe("2026-11-29");
+  });
+});
