@@ -39,6 +39,11 @@ export function useShortcutKeys({ onHelp }: { onHelp: () => void }): void {
         void navigate("/sort");
         return;
       }
+      if (key === "w" && !changedCard) {
+        event.preventDefault();
+        void navigate("/reset");
+        return;
+      }
       if (key === "g" && !changedCard) {
         gAt = performance.now();
         return;

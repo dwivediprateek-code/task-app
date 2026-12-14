@@ -5,6 +5,7 @@
 export const shortcuts = [
   { keys: ["N"], description: "Catch a thought" },
   { keys: ["S"], description: "Sort loose ends" },
+  { keys: ["W"], description: "Weekly reset" },
   { keys: ["G", "R"], description: "Go to Ready" },
   { keys: ["G", "U"], description: "Go to Unsorted" },
   { keys: ["G", "P"], description: "Go to Projects" },

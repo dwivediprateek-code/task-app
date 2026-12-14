@@ -23,6 +23,7 @@ import { WithOthers } from "../features/lists/with-others.tsx";
 import { More } from "../features/more/more.tsx";
 import { Projects } from "../features/projects/projects.tsx";
 import { Ready } from "../features/ready/ready.tsx";
+import { Reset } from "../features/reset/reset.tsx";
 import { Settings } from "../features/settings/settings.tsx";
 import { Sorting } from "../features/sorting/sorting.tsx";
 import { TaskPage } from "../features/task/task-page.tsx";
@@ -209,6 +210,30 @@ export function App() {
           signedIn ? (
             <AppLayout account={state.account} wide>
               <Projects accountId={state.account.id} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/reset"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Reset accountId={state.account.id} atStep={false} />
+            </AppLayout>
+          ) : (
+            signIn
+          )
+        }
+      />
+      <Route
+        path="/reset/step"
+        element={
+          signedIn ? (
+            <AppLayout account={state.account}>
+              <Reset accountId={state.account.id} atStep />
             </AppLayout>
           ) : (
             signIn

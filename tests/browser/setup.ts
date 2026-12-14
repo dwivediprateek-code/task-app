@@ -450,3 +450,11 @@ export async function aResetAt(page: Page, step: 1 | 2 | 3 | 4 | 5): Promise<Tes
   if (view.reset.at !== step) throw new Error(`a reset at step ${step} is at ${view.reset.at}`);
   return view;
 }
+
+/**
+ * Firefox can crash while Playwright resolves an ARIA role during the first frame after a step
+ * changes. Waiting for the heading's text first lets the page settle; the role check follows.
+ */
+export async function waitForHeading(page: Page, name: string): Promise<void> {
+  await page.locator("h1, h2").filter({ hasText: name }).first().waitFor({ state: "visible" });
+}

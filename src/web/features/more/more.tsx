@@ -55,6 +55,15 @@ export function More({ accountId }: { accountId: string }) {
         <li>
           <Link
             className="more-link"
+            to="/reset"
+            aria-current={cameFrom === "/reset" ? "page" : undefined}
+          >
+            <span>Weekly reset</span>
+          </Link>
+        </li>
+        <li>
+          <Link
+            className="more-link"
             to="/settings"
             aria-current={cameFrom === "/settings" ? "page" : undefined}
           >
