@@ -139,6 +139,7 @@
     display: flex;
     flex-direction: column;
     width: 100%;
+    overflow-y: auto;
   }
 
   .app-reset-step .reset-step-top,
@@ -156,4 +157,38 @@
 /* A little above the 44-pixel touch size, so rounding on a high-density screen stays above it. */
 .reset .button {
   min-height: 48px;
+}
+
+.reset-week-tasks {
+  list-style: none;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.reset-week-task a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  align-items: baseline;
+  min-height: 48px;
+  padding-block: 0.35rem;
+  color: var(--ink);
+}
+
+.reset-week-title {
+  font-weight: 600;
+}
+
+.reset-week-words {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  color: var(--ink-soft, #4a4a4a);
+  font-size: 0.9rem;
+}
+
+.reset-ahead-day h4 {
+  margin: 0.5rem 0 0;
 }
