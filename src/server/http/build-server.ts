@@ -50,6 +50,8 @@ export async function buildServer({
   });
 
   server.decorateRequest("accountId", null);
+  server.decorateRequest("today", "");
+  server.decorateRequest("timeZone", "");
   if (onRoute) server.addHook("onRoute", onRoute);
   registerErrorsAndLogs(server);
 

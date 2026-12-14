@@ -21,6 +21,7 @@ export type SortedReady = {
   readySince: Date;
   projectId: string | null;
   projectName: string | null;
+  dueOn: string | null;
 };
 
 export type SortedWithOthers = {
@@ -195,6 +196,7 @@ export async function sortTask(
         readySince,
         projectId,
         projectName,
+        dueOn: null,
       },
     };
   });

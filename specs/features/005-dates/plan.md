@@ -34,7 +34,7 @@ The routes are in the [design](design.md#requests). The existing ones only gain 
 Each task is one small commit that leaves the check green. Write the test first.
 
 - [x] 1. **The columns** (AC-005.12). `migrations/0006_dates.sql` exactly as in the design, `db/tables.ts`. Tests in `database-rules.test.ts` and `account-separation.test.ts`: each constraint, and another account's dates.
-- [ ] 2. **Shared rules** (AC-005.1, AC-005.4, AC-005.7, AC-005.11). `src/shared/dates.ts`, and due order in `ready.ts`. Rule tests: every row of the wording table, year ends, 29 February, each clash, a full note, and order for a mix of dates. Older `ready.test.ts` tasks gain `dueOn: null`.
+- [x] 2. **Shared rules** (AC-005.1, AC-005.4, AC-005.7, AC-005.11). `src/shared/dates.ts`, and due order in `ready.ts`. Rule tests: every row of the wording table, year ends, 29 February, each clash, a full note, and order for a mix of dates. Older `ready.test.ts` tasks gain `dueOn: null`.
 - [ ] 3. **Today, and tasks that return** (AC-005.3, AC-005.4, AC-005.10, AC-005.11). `http/today.ts`, `tasks/bring-back.ts`, both route files. Tests in a new `tests/server/dates.test.ts`, setting dates through the owner role: once with requests at the same moment, after days off, note line, old position, a Later project waits, second account untouched, an older Undo refused, midnight, clock changes, Cairo.
 - [ ] 4. **Dates on a card, on the server** (AC-005.2, AC-005.7). `sort-task.ts`, `move-task.ts`, `undo-card.ts`. Tests: each button, each refusal, a retry with other dates, Undo.
 - [ ] 5. **Changing dates on a task, on the server** (AC-005.6, AC-005.7, AC-005.12). `edit-task.ts`, `get-task.ts`. Tests: each state allowed or refused, two devices, a due date moved earlier, `came_back`.

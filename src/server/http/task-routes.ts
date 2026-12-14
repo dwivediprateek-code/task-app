@@ -22,6 +22,7 @@ import {
   undoFinish,
 } from "../features/tasks/index.ts";
 import { requiresSignIn } from "./signed-in.ts";
+import { startsToday } from "./today.ts";
 
 export type TaskDeps = { database: Database; config: Config; now: () => Date };
 
@@ -74,9 +75,10 @@ function accountOf(request: FastifyRequest): string | null {
 
 export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): void {
   const guard = requiresSignIn(deps);
+  const today = startsToday(deps);
 
   // AC-001.5: the list says only which thoughts have a note; the note loads when opened.
-  server.get("/api/tasks", { preHandler: guard }, async (request, reply) => {
+  server.get("/api/tasks", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -91,7 +93,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     return reply.code(422).send({ code: "invalid", fields: {} });
   });
 
-  server.get("/api/tasks/counts", { preHandler: guard }, async (request, reply) => {
+  server.get("/api/tasks/counts", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
     const now = deps.now();
@@ -99,7 +101,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     return countStates(deps.database.withAccount, accountId, now, timeZone);
   });
 
-  server.get("/api/tasks/:id", { preHandler: guard }, async (request, reply) => {
+  server.get("/api/tasks/:id", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -110,7 +112,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
   });
 
   // AC-003.8: only the fields someone changed, so two devices don't overwrite each other.
-  server.patch("/api/tasks/:id", { preHandler: guard }, async (request, reply) => {
+  server.patch("/api/tasks/:id", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -152,7 +154,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     return result.task;
   });
 
-  server.post("/api/tasks", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -177,7 +179,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
   });
 
   // AC-002.1 to AC-002.3: the card's one save, carrying the change ID made on the device.
-  server.post("/api/tasks/:id/sort", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks/:id/sort", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -223,7 +225,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
   });
 
   // AC-003.2: the three quick actions on a card, all or nothing.
-  server.post("/api/tasks/:id/move", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks/:id/move", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -270,7 +272,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
   });
 
   // AC-003.7: putting a trashed task back where it was.
-  server.post("/api/tasks/:id/restore", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks/:id/restore", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -306,7 +308,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
   });
 
   // AC-002.9: ticking, and undoing it while the task is still on screen.
-  server.post("/api/tasks/:id/done", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/tasks/:id/done", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -332,62 +334,70 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     return result.task;
   });
 
-  server.post("/api/tasks/:id/undo-done", { preHandler: guard }, async (request, reply) => {
-    const accountId = accountOf(request);
-    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+  server.post(
+    "/api/tasks/:id/undo-done",
+    { preHandler: [guard, today] },
+    async (request, reply) => {
+      const accountId = accountOf(request);
+      if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
-    const id = (request.params as { id?: string }).id ?? "";
-    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+      const id = (request.params as { id?: string }).id ?? "";
+      if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
 
-    const body = undoBody.safeParse(request.body);
-    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
-    const fields: Record<string, string> = {};
-    if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
-    if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
-    if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
+      const body = undoBody.safeParse(request.body);
+      if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+      const fields: Record<string, string> = {};
+      if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
+      if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
+      if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
 
-    const result = await undoFinish(
-      deps.database.withAccount,
-      accountId,
-      { id, changeId: body.data.changeId, undoes: body.data.undoes },
-      deps.now(),
-    );
-    if (!result.ok) {
-      if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
-      return reply.code(409).send({ code: "changed" });
-    }
-    return { ...result.task, hiddenIn: result.hiddenIn, leftProject: result.leftProject };
-  });
+      const result = await undoFinish(
+        deps.database.withAccount,
+        accountId,
+        { id, changeId: body.data.changeId, undoes: body.data.undoes },
+        deps.now(),
+      );
+      if (!result.ok) {
+        if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
+        return reply.code(409).send({ code: "changed" });
+      }
+      return { ...result.task, hiddenIn: result.hiddenIn, leftProject: result.leftProject };
+    },
+  );
 
   // AC-002.5 and AC-003.3: undo puts the loose end back exactly as it was.
-  server.post("/api/tasks/:id/undo-card", { preHandler: guard }, async (request, reply) => {
-    const accountId = accountOf(request);
-    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+  server.post(
+    "/api/tasks/:id/undo-card",
+    { preHandler: [guard, today] },
+    async (request, reply) => {
+      const accountId = accountOf(request);
+      if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
-    const id = (request.params as { id?: string }).id ?? "";
-    if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
+      const id = (request.params as { id?: string }).id ?? "";
+      if (!isTaskId(id)) return reply.code(404).send({ code: "not_found" });
 
-    const body = undoBody.safeParse(request.body);
-    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
-    const fields: Record<string, string> = {};
-    if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
-    if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
-    if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
+      const body = undoBody.safeParse(request.body);
+      if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+      const fields: Record<string, string> = {};
+      if (!isChangeId(body.data.changeId)) fields["changeId"] = "invalid";
+      if (!isChangeId(body.data.undoes)) fields["undoes"] = "invalid";
+      if (Object.keys(fields).length > 0) return reply.code(422).send({ code: "invalid", fields });
 
-    const result = await undoCard(
-      deps.database.withAccount,
-      accountId,
-      { id, changeId: body.data.changeId, undoes: body.data.undoes },
-      deps.now(),
-    );
-    if (!result.ok) {
-      if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
-      return reply.code(409).send({ code: "changed" });
-    }
-    return {
-      ...result.task,
-      project: result.project,
-      projectKept: result.projectKept,
-    };
-  });
+      const result = await undoCard(
+        deps.database.withAccount,
+        accountId,
+        { id, changeId: body.data.changeId, undoes: body.data.undoes },
+        deps.now(),
+      );
+      if (!result.ok) {
+        if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
+        return reply.code(409).send({ code: "changed" });
+      }
+      return {
+        ...result.task,
+        project: result.project,
+        projectKept: result.projectKept,
+      };
+    },
+  );
 }

@@ -1,0 +1,359 @@
+import { randomUUID } from "node:crypto";
+import { uuidv7 } from "uuidv7";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
+import type { TaskState } from "../../src/server/db/tables.ts";
+import { buildServer } from "../../src/server/http/build-server.ts";
+import { createTestDatabase, type TestDatabase } from "../test-database.ts";
+
+const origin = "https://taskapp.test";
+const cookieName = "__Host-taskapp-preview";
+
+let real: TestDatabase;
+let database: Database;
+let server: Awaited<ReturnType<typeof buildServer>>;
+let clock = new Date("2026-12-14T09:00:00Z");
+
+beforeAll(async () => {
+  real = await createTestDatabase();
+  database = openDatabase(real.config);
+  server = await buildServer({
+    database,
+    config: { ...real.config, APP_ORIGINS: [origin] },
+    now: () => clock,
+    passwordCost: 4,
+  });
+});
+afterAll(async () => {
+  await server.close();
+  await database.close();
+  await real.drop();
+});
+
+type Browser = { token: string; accountId: string; places: string[] };
+
+async function newAccount(email: string, timeZone = "UTC"): Promise<Browser> {
+  const response = await server.inject({
+    method: "POST",
+    url: "/api/accounts",
+    headers: { origin },
+    payload: { email, password: "correct horse", timeZone },
+  });
+  expect(response.statusCode).toBe(201);
+  const accountId = response.json().account.id as string;
+  const token = response.cookies.find(({ name }) => name === cookieName)?.value;
+  if (!token) throw new Error("sign-up sent no cookie");
+  const places = await real
+    .as("owner")
+    .selectFrom("places")
+    .select("id")
+    .where("account_id", "=", accountId)
+    .orderBy("position")
+    .execute();
+  return { token, accountId, places: places.map((place) => place.id) };
+}
+
+function headersOf(browser: Browser): Record<string, string> {
+  return { origin, cookie: `${cookieName}=${browser.token}`, "taskapp-account": browser.accountId };
+}
+
+async function insertTask(
+  browser: Browser,
+  values: {
+    words: string;
+    state: TaskState;
+    note?: string;
+    place_id?: string | null;
+    ready_since?: Date | null;
+    done_at?: Date | null;
+    project_id?: string | null;
+    due_on?: string | null;
+    bring_back_on?: string | null;
+    created_at?: Date;
+  },
+): Promise<string> {
+  const id = uuidv7();
+  await real
+    .as("owner")
+    .insertInto("tasks")
+    .values({
+      id,
+      account_id: browser.accountId,
+      words: values.words,
+      note: values.note ?? "",
+      state: values.state,
+      place_id: values.place_id ?? null,
+      ready_since: values.ready_since ?? null,
+      done_at: values.done_at ?? null,
+      last_change_id: uuidv7(),
+      words_before_sort: null,
+      note_before_sort: null,
+      with_whom: null,
+      handed_over_on: null,
+      state_before_trash: null,
+      trashed_at: null,
+      project_id: values.project_id ?? null,
+      trashed_with_project: false,
+      due_on: values.due_on ?? null,
+      bring_back_on: values.bring_back_on ?? null,
+      created_at: values.created_at ?? clock,
+      updated_at: clock,
+    })
+    .execute();
+  return id;
+}
+
+async function insertProject(
+  browser: Browser,
+  values: { name: string; state: "active" | "later" | "finished" | "trashed" },
+): Promise<string> {
+  const id = randomUUID();
+  await real
+    .as("owner")
+    .insertInto("projects")
+    .values({
+      id,
+      account_id: browser.accountId,
+      name: values.name,
+      done_when: "",
+      state: values.state,
+      state_before_trash: values.state === "trashed" ? "active" : null,
+      finished_at: values.state === "finished" ? clock : null,
+      trashed_at: values.state === "trashed" ? clock : null,
+      last_change_id: uuidv7(),
+      created_at: clock,
+      updated_at: clock,
+    })
+    .execute();
+  return id;
+}
+
+async function rowOf(id: string) {
+  return real
+    .as("owner")
+    .selectFrom("tasks")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+}
+
+async function lists(browser: Browser) {
+  return server.inject({
+    method: "GET",
+    url: "/api/tasks?state=unsorted",
+    headers: headersOf(browser),
+  });
+}
+
+beforeEach(() => {
+  clock = new Date("2026-12-14T09:00:00Z");
+});
+
+describe("AC-005.4 a Later task comes back when its day starts", () => {
+  test("it waits until the day starts, then becomes a loose end with a note line", async () => {
+    const browser = await newAccount("come-back@example.com");
+    const project = await insertProject(browser, { name: "Garden fence", state: "active" });
+    const id = await insertTask(browser, {
+      words: "Fix the gate",
+      note: "Ask about the hinge.",
+      state: "later",
+      project_id: project,
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-15",
+      created_at: new Date("2026-12-01T09:00:00Z"),
+    });
+
+    const before = await lists(browser);
+    expect(before.statusCode).toBe(200);
+    expect(await rowOf(id)).toMatchObject({ state: "later", bring_back_on: "2026-12-15" });
+
+    clock = new Date("2026-12-15T00:00:01Z");
+    const after = await lists(browser);
+    expect(after.statusCode).toBe(200);
+
+    const row = await rowOf(id);
+    expect(row).toMatchObject({
+      state: "unsorted",
+      place_id: null,
+      project_id: null,
+      due_on: null,
+      bring_back_on: null,
+      last_change_id: null,
+      words_before_sort: null,
+      note_before_sort: null,
+    });
+    // Its old position comes from the caught moment, which is never touched.
+    expect(row.created_at).toEqual(new Date("2026-12-01T09:00:00Z"));
+    expect(row.note).toBe("Was due 20 Jan 2027, in project Garden fence\n\nAsk about the hinge.");
+  });
+
+  test("it happens once, even when several requests arrive together", async () => {
+    const browser = await newAccount("same-moment@example.com");
+    const ids: string[] = [];
+    for (let index = 0; index < 20; index += 1) {
+      ids.push(
+        await insertTask(browser, {
+          words: `Waiting ${index}`,
+          note: "A note.",
+          state: "later",
+          due_on: "2027-01-20",
+          bring_back_on: "2026-12-14",
+        }),
+      );
+    }
+
+    const answers = await Promise.all(Array.from({ length: 5 }, () => lists(browser)));
+    for (const answer of answers) expect(answer.statusCode).toBe(200);
+
+    for (const id of ids) {
+      const row = await rowOf(id);
+      expect(row.state).toBe("unsorted");
+      // The line is added once, so no request did the work twice.
+      expect(row.note).toBe("Was due 20 Jan 2027\n\nA note.");
+    }
+  });
+
+  test("it still happens after days off", async () => {
+    const browser = await newAccount("days-off@example.com");
+    const id = await insertTask(browser, {
+      words: "After the weekend",
+      state: "later",
+      bring_back_on: "2026-12-15",
+    });
+
+    clock = new Date("2026-12-18T08:00:00Z");
+    await lists(browser);
+    expect((await rowOf(id)).state).toBe("unsorted");
+  });
+
+  test("a task in a Later project waits for the project", async () => {
+    const browser = await newAccount("later-project@example.com");
+    const project = await insertProject(browser, { name: "Garden jobs", state: "later" });
+    const id = await insertTask(browser, {
+      words: "Hidden until later",
+      state: "later",
+      project_id: project,
+      bring_back_on: "2026-12-14",
+    });
+
+    clock = new Date("2026-12-20T09:00:00Z");
+    await lists(browser);
+    expect(await rowOf(id)).toMatchObject({
+      state: "later",
+      project_id: project,
+      bring_back_on: "2026-12-14",
+    });
+  });
+
+  test("another account's later task is untouched", async () => {
+    const mine = await newAccount("mine@example.com");
+    const theirs = await newAccount("theirs@example.com");
+    const id = await insertTask(theirs, {
+      words: "Not mine",
+      state: "later",
+      bring_back_on: "2026-12-14",
+    });
+
+    clock = new Date("2026-12-20T09:00:00Z");
+    await lists(mine);
+    expect((await rowOf(id)).state).toBe("later");
+  });
+
+  test("an undo from before it came back says it changed", async () => {
+    const browser = await newAccount("undo-after@example.com");
+    const before = uuidv7();
+    const id = await insertTask(browser, {
+      words: "Kept later",
+      state: "later",
+      bring_back_on: "2026-12-14",
+    });
+    await real
+      .as("owner")
+      .updateTable("tasks")
+      .set({ last_change_id: before })
+      .where("id", "=", id)
+      .execute();
+
+    clock = new Date("2026-12-15T09:00:00Z");
+    await lists(browser);
+
+    const answer = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${id}/undo-card`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), undoes: before },
+    });
+    expect(answer.statusCode).toBe(409);
+    expect(answer.json()).toEqual({ code: "changed" });
+    expect((await rowOf(id)).state).toBe("unsorted");
+  });
+});
+
+describe("AC-005.11 the day is the account's, not the computer's", () => {
+  test("midnight in Cairo starts the day 22 hours into the UTC day", async () => {
+    const browser = await newAccount("cairo@example.com", "Africa/Cairo");
+    const id = await insertTask(browser, {
+      words: "Cairo midnight",
+      state: "later",
+      bring_back_on: "2026-12-15",
+    });
+
+    // 23:59 on the 14th in Cairo.
+    clock = new Date("2026-12-14T21:59:00Z");
+    await lists(browser);
+    expect((await rowOf(id)).state).toBe("later");
+
+    // 00:00:01 on the 15th in Cairo.
+    clock = new Date("2026-12-14T22:00:01Z");
+    await lists(browser);
+    expect((await rowOf(id)).state).toBe("unsorted");
+  });
+
+  test("the days the clocks change are still one day each", async () => {
+    const browser = await newAccount("london@example.com", "Europe/London");
+    const spring = await insertTask(browser, {
+      words: "Spring forward",
+      state: "later",
+      bring_back_on: "2026-03-29",
+    });
+    const autumn = await insertTask(browser, {
+      words: "Fall back",
+      state: "later",
+      bring_back_on: "2026-10-25",
+    });
+
+    clock = new Date("2026-03-29T00:00:30Z");
+    await lists(browser);
+    expect((await rowOf(spring)).state).toBe("unsorted");
+    expect((await rowOf(autumn)).state).toBe("later");
+
+    clock = new Date("2026-10-25T00:00:30Z");
+    await lists(browser);
+    expect((await rowOf(autumn)).state).toBe("unsorted");
+  });
+
+  test("every answer says which day the server thinks it is", async () => {
+    const browser = await newAccount("header@example.com", "Pacific/Kiritimati");
+    // 09:00 UTC is 23:00 where the day starts first; 10:00 is the next day.
+    clock = new Date("2026-12-14T10:00:00Z");
+    const answer = await lists(browser);
+    expect(answer.headers["taskapp-today"]).toBe("2026-12-15");
+  });
+
+  test("a project's route also brings tasks back", async () => {
+    const browser = await newAccount("project-route@example.com");
+    const id = await insertTask(browser, {
+      words: "Waiting",
+      state: "later",
+      bring_back_on: "2026-12-14",
+    });
+    clock = new Date("2026-12-15T09:00:00Z");
+    const answer = await server.inject({
+      method: "GET",
+      url: "/api/projects",
+      headers: headersOf(browser),
+    });
+    expect(answer.statusCode).toBe(200);
+    expect((await rowOf(id)).state).toBe("unsorted");
+  });
+});

@@ -520,6 +520,7 @@ describe("AC-004.2 adding a step", () => {
         readySince: clock.toISOString(),
         projectId: id,
         projectName: "Move house",
+        dueOn: null,
       },
     ]);
   });

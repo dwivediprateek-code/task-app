@@ -11,6 +11,7 @@ import {
 import { createProject, editProject, isProjectId } from "../features/projects/index.ts";
 import { addStep, isChangeId } from "../features/tasks/index.ts";
 import { requiresSignIn } from "./signed-in.ts";
+import { startsToday } from "./today.ts";
 
 export type ProjectDeps = { database: Database; config: Config; now: () => Date };
 
@@ -49,16 +50,17 @@ function accountOf(request: FastifyRequest): string | null {
 
 export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps): void {
   const guard = requiresSignIn(deps);
+  const today = startsToday(deps);
 
   // AC-004.1 and AC-004.5: the active projects, stuck ones first.
-  server.get("/api/projects", { preHandler: guard }, async (request, reply) => {
+  server.get("/api/projects", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
     return listProjects(deps.database.withAccount, accountId);
   });
 
   // AC-004.3: one project with its own tasks.
-  server.get("/api/projects/:id", { preHandler: guard }, async (request, reply) => {
+  server.get("/api/projects/:id", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -70,7 +72,7 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
   });
 
   // AC-004.1: the device makes the ID, so a retry after a lost answer never makes a second project.
-  server.post("/api/projects", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/projects", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -100,7 +102,7 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
   });
 
   // AC-004.9: moving a project to Later and back changes only the project.
-  server.post("/api/projects/:id/move", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/projects/:id/move", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -137,34 +139,38 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
   });
 
   // AC-004.10: a project in Trash comes back with the tasks deleted along with it.
-  server.post("/api/projects/:id/restore", { preHandler: guard }, async (request, reply) => {
-    const accountId = accountOf(request);
-    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+  server.post(
+    "/api/projects/:id/restore",
+    { preHandler: [guard, today] },
+    async (request, reply) => {
+      const accountId = accountOf(request);
+      if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
-    const id = (request.params as { id?: string }).id ?? "";
-    if (!isProjectId(id)) return reply.code(404).send({ code: "not_found" });
+      const id = (request.params as { id?: string }).id ?? "";
+      if (!isProjectId(id)) return reply.code(404).send({ code: "not_found" });
 
-    const body = changeBody.safeParse(request.body);
-    if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
-    if (!isChangeId(body.data.changeId)) {
-      return reply.code(422).send({ code: "invalid", fields: { changeId: "invalid" } });
-    }
+      const body = changeBody.safeParse(request.body);
+      if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
+      if (!isChangeId(body.data.changeId)) {
+        return reply.code(422).send({ code: "invalid", fields: { changeId: "invalid" } });
+      }
 
-    const result = await restoreProject(
-      deps.database.withAccount,
-      accountId,
-      { id, changeId: body.data.changeId },
-      deps.now(),
-    );
-    if (!result.ok) {
-      if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
-      return reply.code(409).send({ code: "changed" });
-    }
-    return { project: result.project, placesReplaced: result.placesReplaced };
-  });
+      const result = await restoreProject(
+        deps.database.withAccount,
+        accountId,
+        { id, changeId: body.data.changeId },
+        deps.now(),
+      );
+      if (!result.ok) {
+        if (result.code === "not_found") return reply.code(404).send({ code: "not_found" });
+        return reply.code(409).send({ code: "changed" });
+      }
+      return { project: result.project, placesReplaced: result.placesReplaced };
+    },
+  );
 
   // AC-004.2: a step becomes a Ready task in the project, all or nothing.
-  server.post("/api/projects/:id/steps", { preHandler: guard }, async (request, reply) => {
+  server.post("/api/projects/:id/steps", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
@@ -203,7 +209,7 @@ export function registerProjectRoutes(server: FastifyInstance, deps: ProjectDeps
   });
 
   // AC-004.1 and AC-004.12: only the fields someone changed, so two devices keep both changes.
-  server.patch("/api/projects/:id", { preHandler: guard }, async (request, reply) => {
+  server.patch("/api/projects/:id", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
 
