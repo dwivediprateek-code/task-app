@@ -1,4 +1,5 @@
 export { type AddStepResult, addStep } from "./add-step.ts";
+export { bringBackDue, bringBackForAccount } from "./bring-back.ts";
 export {
   type CatchThoughtFields,
   type CatchThoughtResult,
@@ -9,6 +10,7 @@ export { isChangeId, lockTask, recordChange } from "./change.ts";
 export { type EditFields, type EditResult, editTask } from "./edit-task.ts";
 export { type FinishResult, finishTask } from "./finish-task.ts";
 export { getTask, type TaskDetail, taskDetailFor, taskDetailOf } from "./get-task.ts";
+export { type ComingBackTask, listComingBack } from "./list-coming-back.ts";
 export { listReady, type ReadyTask, readyTaskFor } from "./list-ready.ts";
 export {
   type Counts,

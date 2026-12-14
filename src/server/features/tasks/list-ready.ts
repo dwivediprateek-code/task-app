@@ -1,4 +1,5 @@
 import type { Kysely } from "kysely";
+import { isComingBack } from "../../../shared/dates.ts";
 import { compareReady } from "../../../shared/ready.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables } from "../../db/tables.ts";
@@ -16,15 +17,19 @@ export type ReadyTask = {
   dueOn: string | null;
 };
 
-/** AC-002.7: everything Ready, in the order it became Ready. A retry never doubles it. */
+/**
+ * AC-002.7 and AC-005.3: everything Ready, in due order. A task waiting for a day is left out of
+ * Ready and its counts until that day starts; a retry never doubles the list.
+ */
 export async function listReady(
   withAccount: Database["withAccount"],
   accountId: string,
+  today: string,
 ): Promise<ReadyTask[]> {
   return withAccount(accountId, async (product) => {
     const rows = await product
       .selectFrom("tasks")
-      .select(["id", "words", "place_id", "ready_since", "project_id", "due_on"])
+      .select(["id", "words", "place_id", "ready_since", "project_id", "due_on", "bring_back_on"])
       .where("state", "=", "ready")
       .execute();
 
@@ -35,6 +40,7 @@ export async function listReady(
       rows
         // AC-004.9: a Later project's tasks show only inside it.
         .filter((row) => !row.project_id || projects.get(row.project_id)?.state !== "later")
+        .filter((row) => !isComingBack({ state: "ready", bringBackOn: row.bring_back_on }, today))
         .flatMap((row) =>
           row.place_id && row.ready_since
             ? [

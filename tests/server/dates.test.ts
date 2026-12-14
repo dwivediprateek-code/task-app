@@ -1027,3 +1027,144 @@ describe("AC-005.8 what a change of state does to the dates", () => {
     expect(again.json()).toMatchObject({ ok: true });
   });
 });
+
+describe("AC-005.1, AC-005.3 and AC-005.5 dates in Ready and Coming back", () => {
+  async function readyTask(
+    browser: Browser,
+    values: {
+      words: string;
+      due_on?: string | null;
+      bring_back_on?: string | null;
+      placeIndex?: number;
+    },
+  ): Promise<string> {
+    return insertTask(browser, {
+      words: values.words,
+      state: "ready",
+      place_id: browser.places[values.placeIndex ?? 0] as string,
+      ready_since: clock,
+      due_on: values.due_on ?? null,
+      bring_back_on: values.bring_back_on ?? null,
+    });
+  }
+
+  async function listOf(browser: Browser, state: string) {
+    const answer = await server.inject({
+      method: "GET",
+      url: `/api/tasks?state=${state}`,
+      headers: headersOf(browser),
+    });
+    expect(answer.statusCode).toBe(200);
+    return answer.json() as { id: string; dueOn?: string | null; bringBackOn?: string | null }[];
+  }
+
+  test("a task waiting for a day is out of Ready and its counts, and comes back on the day", async () => {
+    const browser = await newAccount("ready-hidden@example.com");
+    const shown = await readyTask(browser, { words: "Shown" });
+    const hidden = await readyTask(browser, {
+      words: "Waiting",
+      bring_back_on: "2026-12-15",
+    });
+
+    expect((await listOf(browser, "ready")).map((task) => task.id)).toEqual([shown]);
+    const before = (
+      await server.inject({
+        method: "GET",
+        url: "/api/tasks/counts",
+        headers: headersOf(browser),
+      })
+    ).json();
+    expect(before.comingBack).toBe(1);
+
+    clock = new Date("2026-12-15T00:00:01Z");
+    expect((await listOf(browser, "ready")).map((task) => task.id)).toEqual(
+      expect.arrayContaining([shown, hidden]),
+    );
+    const after = (
+      await server.inject({
+        method: "GET",
+        url: "/api/tasks/counts",
+        headers: headersOf(browser),
+      })
+    ).json();
+    expect(after.comingBack).toBe(0);
+  });
+
+  test("Ready is overdue, then today, then later by day, then none", async () => {
+    const browser = await newAccount("ready-order@example.com");
+    const none = await readyTask(browser, { words: "None" });
+    const later = await readyTask(browser, { words: "Later", due_on: "2026-12-21" });
+    const today = await readyTask(browser, { words: "Today", due_on: "2026-12-14" });
+    const overdue = await readyTask(browser, { words: "Overdue", due_on: "2026-12-04" });
+
+    expect((await listOf(browser, "ready")).map((task) => task.id)).toEqual([
+      overdue,
+      today,
+      later,
+      none,
+    ]);
+  });
+
+  test("Coming back is soonest first, then due with none last, and leaves out Later projects", async () => {
+    const browser = await newAccount("coming-back-order@example.com");
+    const laterProject = await insertProject(browser, { name: "Garden jobs", state: "later" });
+    const hidden = await insertTask(browser, {
+      words: "Hidden with its project",
+      state: "later",
+      project_id: laterProject,
+      bring_back_on: "2026-12-15",
+    });
+
+    const soonNoDue = await readyTask(browser, {
+      words: "Soon, no due",
+      bring_back_on: "2026-12-16",
+    });
+    const soonDue = await readyTask(browser, {
+      words: "Soon, due",
+      due_on: "2027-01-20",
+      bring_back_on: "2026-12-16",
+    });
+    const laterLate = await insertTask(browser, {
+      words: "Later, late day",
+      state: "later",
+      bring_back_on: "2026-12-25",
+    });
+
+    const list = await listOf(browser, "coming_back");
+    expect(list.map((task) => task.id)).toEqual([soonDue, soonNoDue, laterLate]);
+    expect(list.map((task) => task.id)).not.toContain(hidden);
+    expect(list[0]).toMatchObject({
+      state: "ready",
+      dueOn: "2027-01-20",
+      bringBackOn: "2026-12-16",
+    });
+    const laterList = (await listOf(browser, "later")) as unknown as { id: string; kind: string }[];
+    expect(laterList.filter((item) => item.kind === "task").map((item) => item.id)).toEqual([
+      laterLate,
+    ]);
+  });
+
+  test("the counts use the same rows as the lists", async () => {
+    const browser = await newAccount("counts-match@example.com");
+    await readyTask(browser, { words: "Waiting", bring_back_on: "2026-12-16" });
+    await insertTask(browser, {
+      words: "Kept",
+      state: "later",
+      bring_back_on: "2026-12-20",
+    });
+    await insertTask(browser, { words: "Another kept", state: "later" });
+
+    const counts = (
+      await server.inject({
+        method: "GET",
+        url: "/api/tasks/counts",
+        headers: headersOf(browser),
+      })
+    ).json();
+    expect(counts.comingBack).toBe(2);
+    expect(counts.later).toBe(2);
+    expect(counts.withOthers).toBe(0);
+    expect(counts.done).toBe(0);
+    expect(counts.trashed).toBe(0);
+  });
+});

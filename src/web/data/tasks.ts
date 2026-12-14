@@ -155,6 +155,9 @@ export const listItem = z.object({
   daysLeft: z.number().nullable(),
   projectId: z.string().nullable(),
   projectName: z.string().nullable(),
+  /** AC-005.6: the dates it carries, so a list can say them. */
+  dueOn: z.string().nullable(),
+  bringBackOn: z.string().nullable(),
   trashedWithProject: z.boolean(),
 });
 export type ListItem = z.infer<typeof listItem>;
@@ -163,6 +166,7 @@ export const countsResult = z.object({
   unsorted: z.number(),
   withOthers: z.number(),
   later: z.number(),
+  comingBack: z.number(),
   done: z.number(),
   trashed: z.number(),
 });

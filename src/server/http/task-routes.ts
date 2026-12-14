@@ -12,6 +12,7 @@ import {
   getTask,
   isChangeId,
   isTaskId,
+  listComingBack,
   listReady,
   listState,
   listUnsorted,
@@ -91,7 +92,10 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
 
     const state = (request.query as Record<string, unknown> | undefined)?.["state"];
     if (state === "unsorted") return listUnsorted(deps.database.withAccount, accountId);
-    if (state === "ready") return listReady(deps.database.withAccount, accountId);
+    if (state === "ready") return listReady(deps.database.withAccount, accountId, request.today);
+    if (state === "coming_back") {
+      return listComingBack(deps.database.withAccount, accountId, request.today);
+    }
     if (state === "with_others" || state === "later" || state === "done" || state === "trashed") {
       const now = deps.now();
       const timeZone = await accountTimeZone(deps.database.accounts, accountId);
@@ -105,7 +109,7 @@ export function registerTaskRoutes(server: FastifyInstance, deps: TaskDeps): voi
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
     const now = deps.now();
     const timeZone = await accountTimeZone(deps.database.accounts, accountId);
-    return countStates(deps.database.withAccount, accountId, now, timeZone);
+    return countStates(deps.database.withAccount, accountId, now, timeZone, request.today);
   });
 
   server.get("/api/tasks/:id", { preHandler: [guard, today] }, async (request, reply) => {
