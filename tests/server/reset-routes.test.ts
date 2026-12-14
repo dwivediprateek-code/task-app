@@ -1,0 +1,324 @@
+import { uuidv7 } from "uuidv7";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
+import { buildServer } from "../../src/server/http/build-server.ts";
+import { createTestDatabase, type TestDatabase } from "../test-database.ts";
+
+const origin = "https://taskapp.test";
+const cookieName = "__Host-taskapp-preview";
+
+let real: TestDatabase;
+let database: Database;
+let server: Awaited<ReturnType<typeof buildServer>>;
+let clock = new Date("2026-12-13T09:00:00Z");
+
+beforeAll(async () => {
+  real = await createTestDatabase();
+  database = openDatabase(real.config);
+  server = await buildServer({
+    database,
+    config: { ...real.config, APP_ORIGINS: [origin] },
+    now: () => clock,
+    passwordCost: 4,
+  });
+});
+afterAll(async () => {
+  await server.close();
+  await database.close();
+  await real.drop();
+});
+
+type Browser = { token: string; accountId: string; places: string[] };
+
+async function newAccount(email: string, timeZone = "UTC"): Promise<Browser> {
+  const response = await server.inject({
+    method: "POST",
+    url: "/api/accounts",
+    headers: { origin },
+    payload: { email, password: "correct horse", timeZone },
+  });
+  expect(response.statusCode).toBe(201);
+  const accountId = response.json().account.id as string;
+  const token = response.cookies.find(({ name }) => name === cookieName)?.value;
+  if (!token) throw new Error("sign-up sent no cookie");
+  const places = await real
+    .as("owner")
+    .selectFrom("places")
+    .select("id")
+    .where("account_id", "=", accountId)
+    .orderBy("position")
+    .execute();
+  return { token, accountId, places: places.map((place) => place.id) };
+}
+
+function headersOf(browser: Browser): Record<string, string> {
+  return { origin, cookie: `${cookieName}=${browser.token}`, "taskapp-account": browser.accountId };
+}
+
+function viewHere(browser: Browser) {
+  return server.inject({ method: "GET", url: "/api/resets", headers: headersOf(browser) });
+}
+
+function startHere(browser: Browser, id = uuidv7()) {
+  return server.inject({
+    method: "POST",
+    url: "/api/resets",
+    headers: headersOf(browser),
+    payload: { id },
+  });
+}
+
+function stepHere(browser: Browser, id: string, step: number, result: "clear" | "skipped") {
+  return server.inject({
+    method: "POST",
+    url: `/api/resets/${id}/steps/${step}`,
+    headers: headersOf(browser),
+    payload: { result },
+  });
+}
+
+async function catchHere(browser: Browser, words: string): Promise<string> {
+  const id = uuidv7();
+  const response = await server.inject({
+    method: "POST",
+    url: "/api/tasks",
+    headers: headersOf(browser),
+    payload: { id, words },
+  });
+  expect(response.statusCode).toBe(201);
+  return id;
+}
+
+async function sortHere(browser: Browser, id: string, dueOn?: string): Promise<void> {
+  const response = await server.inject({
+    method: "POST",
+    url: `/api/tasks/${id}/sort`,
+    headers: headersOf(browser),
+    payload: {
+      changeId: uuidv7(),
+      words: "A ready task",
+      placeId: browser.places[0],
+      ...(dueOn ? { dueOn } : {}),
+    },
+  });
+  expect(response.statusCode).toBe(200);
+}
+
+async function resetsInDatabase(accountId: string) {
+  return real
+    .as("owner")
+    .selectFrom("resets")
+    .selectAll()
+    .where("account_id", "=", accountId)
+    .orderBy("started_at")
+    .execute();
+}
+
+describe("AC-006.1 starting, stopping and carrying on", () => {
+  test("five presses at the same moment start one reset", async () => {
+    clock = new Date("2026-12-13T09:00:00Z");
+    const browser = await newAccount("five-starts@example.com");
+    await catchHere(browser, "A loose end");
+    const answers = await Promise.all([1, 2, 3, 4, 5].map(() => startHere(browser)));
+
+    for (const answer of answers) expect([200, 201]).toContain(answer.statusCode);
+    const ids = new Set(
+      answers.map((answer) => answer.json().reset?.id ?? answer.json().ended?.id),
+    );
+    expect(ids.size).toBe(1);
+
+    const rows = await resetsInDatabase(browser.accountId);
+    expect(rows).toHaveLength(1);
+    expect(answers.filter((answer) => answer.statusCode === 201)).toHaveLength(1);
+  });
+
+  test("a reset can be carried on for 7 days to the second", async () => {
+    const browser = await newAccount("seven-days@example.com");
+    clock = new Date("2026-12-13T09:00:00Z");
+    await catchHere(browser, "A loose end");
+    const started = await startHere(browser);
+    expect(started.statusCode).toBe(201);
+    const id = started.json().reset.id as string;
+
+    clock = new Date("2026-12-20T08:59:59.999Z");
+    expect((await viewHere(browser)).json().reset.id).toBe(id);
+
+    clock = new Date("2026-12-20T09:00:00.000Z");
+    expect((await viewHere(browser)).json().reset).toBeNull();
+    const tooLate = await stepHere(browser, id, 1, "skipped");
+    expect(tooLate.statusCode).toBe(409);
+    expect(tooLate.json()).toEqual({ code: "ran_out" });
+    clock = new Date("2026-12-13T09:00:00Z");
+  });
+
+  test("opening the screen starts nothing, and reading changes nothing", async () => {
+    const browser = await newAccount("reading@example.com");
+    await catchHere(browser, "A loose end");
+
+    const first = await viewHere(browser);
+    expect(first.statusCode).toBe(200);
+    expect(first.json().reset).toBeNull();
+    expect(await resetsInDatabase(browser.accountId)).toEqual([]);
+
+    await startHere(browser);
+    const [before] = await resetsInDatabase(browser.accountId);
+    await viewHere(browser);
+    await viewHere(browser);
+    const [after] = await resetsInDatabase(browser.accountId);
+    expect(after).toEqual(before);
+  });
+
+  test("a reset with nothing to do clears itself and counts", async () => {
+    const browser = await newAccount("nothing-to-do@example.com");
+    const answer = await startHere(browser);
+    expect(answer.statusCode).toBe(201);
+    const view = answer.json();
+    expect(view.reset).toBeNull();
+    expect(view.ended.weekStartsOn).toBe("2026-12-13");
+    expect(view.week.counted).toBe(true);
+
+    const [row] = await resetsInDatabase(browser.accountId);
+    expect(row?.finished_at).not.toBeNull();
+    expect(row?.results).toEqual(["nothing", "nothing", "nothing", "nothing", "nothing"]);
+  });
+});
+
+describe("AC-006.2 and AC-006.8 moving through the steps", () => {
+  test("a step with work left refuses to clear", async () => {
+    const browser = await newAccount("not-clear@example.com");
+    await catchHere(browser, "A loose end");
+    const id = (await startHere(browser)).json().reset.id as string;
+
+    const refused = await stepHere(browser, id, 1, "clear");
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toEqual({ code: "not_clear" });
+    expect((await resetsInDatabase(browser.accountId))[0]?.results[0]).toBe("to_do");
+  });
+
+  test("clearing the last loose end finishes a reset with nothing else to do", async () => {
+    const browser = await newAccount("clear-step-one@example.com");
+    const loose = await catchHere(browser, "A loose end");
+    const id = (await startHere(browser)).json().reset.id as string;
+    await sortHere(browser, loose);
+
+    const answer = await stepHere(browser, id, 1, "clear");
+    expect(answer.statusCode).toBe(200);
+    const { view, movedOn } = answer.json();
+    expect(movedOn).toBe(false);
+    expect(view.reset).toBeNull();
+    expect(view.ended.id).toBe(id);
+    expect(view.ended.weekStartsOn).toBe("2026-12-13");
+
+    const [row] = await resetsInDatabase(browser.accountId);
+    expect(row?.results).toEqual(["clear", "nothing", "nothing", "nothing", "nothing"]);
+    expect(row?.week_starts_on).toBe("2026-12-13");
+  });
+
+  test("a clear sent twice is answered from the saved result", async () => {
+    const browser = await newAccount("sent-twice@example.com");
+    const loose = await catchHere(browser, "A loose end");
+    const id = (await startHere(browser)).json().reset.id as string;
+    await sortHere(browser, loose, "2026-12-13");
+
+    expect((await stepHere(browser, id, 1, "clear")).statusCode).toBe(200);
+    const again = await stepHere(browser, id, 1, "clear");
+    expect(again.statusCode).toBe(200);
+    expect(again.json().movedOn).toBe(false);
+    expect(again.json().view.reset.at).toBe(2);
+    expect((await resetsInDatabase(browser.accountId))[0]?.results[0]).toBe("clear");
+  });
+
+  test("a step that moved on elsewhere changes nothing and says so", async () => {
+    const browser = await newAccount("two-devices@example.com");
+    const loose = await catchHere(browser, "A loose end");
+    const id = (await startHere(browser)).json().reset.id as string;
+    await sortHere(browser, loose, "2026-12-13");
+
+    const skipped = await stepHere(browser, id, 1, "skipped");
+    expect(skipped.json().view.reset.at).toBe(2);
+
+    const late = await stepHere(browser, id, 1, "clear");
+    expect(late.statusCode).toBe(200);
+    expect(late.json().movedOn).toBe(true);
+    expect(late.json().view.reset.at).toBe(2);
+    expect((await resetsInDatabase(browser.accountId))[0]?.results[0]).toBe("skipped");
+  });
+
+  test("a cleared step stays cleared when a loose end arrives afterwards", async () => {
+    const browser = await newAccount("stays-clear@example.com");
+    const loose = await catchHere(browser, "A loose end");
+    const id = (await startHere(browser)).json().reset.id as string;
+    await sortHere(browser, loose, "2026-12-13");
+    await stepHere(browser, id, 1, "clear");
+
+    await catchHere(browser, "A new loose end");
+    const view = (await viewHere(browser)).json();
+    console.log("DEBUG", await resetsInDatabase(browser.accountId), JSON.stringify(view));
+    expect(view.reset.at).toBe(2);
+    expect(view.reset.results[0]).toBe("clear");
+    expect(view.now.looseEnds).toBe(1);
+  });
+
+  test("an ended reset can't be moved on, but a step sent twice still answers", async () => {
+    const browser = await newAccount("ended@example.com");
+    const loose = await catchHere(browser, "A loose end");
+    const id = (await startHere(browser)).json().reset.id as string;
+    await sortHere(browser, loose);
+    await stepHere(browser, id, 1, "clear");
+
+    const ended = await stepHere(browser, id, 2, "skipped");
+    expect(ended.statusCode).toBe(409);
+    expect(ended.json()).toEqual({ code: "ended" });
+
+    const twice = await stepHere(browser, id, 1, "clear");
+    expect(twice.statusCode).toBe(200);
+    expect(twice.json().view.ended.id).toBe(id);
+  });
+});
+
+describe("AC-006.14 days, weeks and midnight", () => {
+  test("a reset finished just after midnight counts for the new week in three zones", async () => {
+    for (const [timeZone, moment] of [
+      ["America/New_York", "2026-12-13T05:00:00Z"],
+      ["Europe/London", "2026-12-13T00:00:00Z"],
+      ["Africa/Cairo", "2026-12-12T22:00:00Z"],
+    ] as const) {
+      clock = new Date(moment);
+      const browser = await newAccount(
+        `midnight-${timeZone.replace("/", "-")}@example.com`,
+        timeZone,
+      );
+      const view = (await startHere(browser)).json();
+      expect(view.ended.weekStartsOn, timeZone).toBe("2026-12-13");
+    }
+  });
+
+  test("a reset finished just before midnight counts for the week that is ending", async () => {
+    for (const [timeZone, moment] of [
+      ["America/New_York", "2026-12-13T04:59:59Z"],
+      ["Europe/London", "2026-12-12T23:59:59Z"],
+      ["Africa/Cairo", "2026-12-12T21:59:59Z"],
+    ] as const) {
+      clock = new Date(moment);
+      const browser = await newAccount(
+        `before-${timeZone.replace("/", "-")}@example.com`,
+        timeZone,
+      );
+      const view = (await startHere(browser)).json();
+      expect(view.ended.weekStartsOn, timeZone).toBe("2026-12-06");
+    }
+  });
+
+  test("a week counts once, and finishing again says it was already counted", async () => {
+    clock = new Date("2026-12-13T09:00:00Z");
+    const browser = await newAccount("counted-once@example.com");
+    const first = (await startHere(browser)).json();
+    expect(first.ended.alreadyCounted).toBe(false);
+
+    const again = await startHere(browser);
+    expect(again.statusCode).toBe(201);
+    expect(again.json().ended.weekStartsOn).toBe("2026-12-13");
+    expect(again.json().ended.alreadyCounted).toBe(true);
+    expect(again.json().week.counted).toBe(true);
+  });
+});

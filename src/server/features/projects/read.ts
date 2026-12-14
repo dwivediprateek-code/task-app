@@ -38,3 +38,17 @@ export async function projectsById(
     .execute();
   return new Map(rows.map((row) => [row.id, { name: row.name, state: row.state }]));
 }
+
+/** Whole project rows for a reset's chosen items, in one query. */
+export async function projectRowsById(
+  product: Kysely<ProductTables>,
+  ids: readonly string[],
+): Promise<Map<string, ProjectRow>> {
+  if (ids.length === 0) return new Map();
+  const rows = await product
+    .selectFrom("projects")
+    .selectAll()
+    .where("id", "in", [...ids])
+    .execute();
+  return new Map(rows.map((row) => [row.id, row]));
+}

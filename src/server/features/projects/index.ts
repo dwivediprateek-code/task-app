@@ -10,6 +10,7 @@ export { purgeProjects } from "./purge-projects.ts";
 export {
   findProject,
   type ProjectNameAndState,
+  projectRowsById,
   projectsById,
   projectsIn,
 } from "./read.ts";

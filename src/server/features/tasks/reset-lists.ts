@@ -21,6 +21,20 @@ export type ResetSource =
   | { kind: "task"; task: TaskRow }
   | { kind: "project"; project: ProjectRow };
 
+/** The rows behind a reset's chosen items, in one query, so a step never asks once per item. */
+export async function taskRowsById(
+  product: Kysely<ProductTables>,
+  ids: readonly string[],
+): Promise<Map<string, TaskRow>> {
+  if (ids.length === 0) return new Map();
+  const rows = await product
+    .selectFrom("tasks")
+    .selectAll()
+    .where("id", "in", [...ids])
+    .execute();
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
 /** AC-006.3: loose ends in the order sorting shows them. */
 export async function looseEndRows(product: Kysely<ProductTables>): Promise<TaskRow[]> {
   return product

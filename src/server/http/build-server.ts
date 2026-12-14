@@ -13,6 +13,7 @@ import { registerErrorsAndLogs } from "./errors-and-logs.ts";
 import { isOwnAddress } from "./own-address.ts";
 import { registerPlaceRoutes } from "./place-routes.ts";
 import { registerProjectRoutes } from "./project-routes.ts";
+import { registerResetRoutes } from "./reset-routes.ts";
 import { registerSessionRoutes } from "./session-routes.ts";
 import { registerTaskRoutes } from "./task-routes.ts";
 
@@ -105,6 +106,7 @@ export async function buildServer({
   });
   registerPlaceRoutes(server, { database, config, now });
   registerProjectRoutes(server, { database, config, now });
+  registerResetRoutes(server, { database, config, now });
   registerTaskRoutes(server, { database, config, now });
 
   // While developing, Vite serves the screens and this folder may not exist.
