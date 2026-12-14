@@ -122,6 +122,13 @@ export function deleteQuestion(tasks: number, done: number): string {
   return `It has ${tasks} tasks, and ${doneWords}.`;
 }
 
+/** AC-005.10: making a project active says how many tasks' days had come. */
+export function returnedWords(count: number): string {
+  return count === 1
+    ? "1 task's day has come, so it's in Unsorted."
+    : `${count} tasks' day has come, so they're in Unsorted.`;
+}
+
 /** AC-004.9: a task in a Later project is hidden from its lists until it is active. */
 export function hiddenInLater(name: string): string {
   return `It's in ${name}, which is in Later, so it's hidden until you make that active.`;

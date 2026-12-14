@@ -1,5 +1,10 @@
 import { bringBackWords } from "../../../shared/dates.ts";
-import { deleteQuestion, hiddenInLater, leftProject } from "../../../shared/projects.ts";
+import {
+  deleteQuestion,
+  hiddenInLater,
+  leftProject,
+  returnedWords,
+} from "../../../shared/projects.ts";
 import { taskChanges } from "../../data/changes.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import type { ListItem } from "../../data/tasks.ts";
@@ -16,9 +21,15 @@ export function Later({ accountId }: { accountId: string }) {
           label: "Make active",
           async run() {
             const answer = await projectChanges.move({ id: task.id, from: "later", to: "active" });
-            return answer.ok
-              ? { ok: true, notice: "Made active." }
-              : { ok: false, code: answer.code };
+            if (!answer.ok) return { ok: false, code: answer.code };
+            // AC-005.10: it says how many tasks' days had come while the project waited.
+            return {
+              ok: true,
+              notice:
+                answer.data.returned > 0
+                  ? `Made active. ${returnedWords(answer.data.returned)}`
+                  : "Made active.",
+            };
           },
         },
         {

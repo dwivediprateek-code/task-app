@@ -1,5 +1,5 @@
 import { shortDay } from "../../../shared/dates.ts";
-import { hiddenInLater, leftProject } from "../../../shared/projects.ts";
+import { hiddenInLater, leftProject, returnedWords } from "../../../shared/projects.ts";
 import { taskChanges } from "../../data/changes.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import type { ListItem } from "../../data/tasks.ts";
@@ -17,13 +17,15 @@ export function Trash({ accountId }: { accountId: string }) {
           async run() {
             const answer = await projectChanges.restore({ id: task.id });
             if (!answer.ok) return { ok: false, code: answer.code };
+            const notices: string[] = [];
             if (answer.data.placesReplaced > 0) {
-              return {
-                ok: true,
-                notice: "Restored. Some places were gone, so those tasks are in Anywhere.",
-              };
+              notices.push("Some places were gone, so those tasks are in Anywhere.");
             }
-            return { ok: true, notice: "Restored." };
+            if (answer.data.returned > 0) notices.push(returnedWords(answer.data.returned));
+            return {
+              ok: true,
+              notice: notices.length > 0 ? `Restored. ${notices.join(" ")}` : "Restored.",
+            };
           },
         },
       ];
