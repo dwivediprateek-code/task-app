@@ -21,7 +21,9 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Handed over on | `handedOverOn` | `handed_over_on` | |
 | Due | `dueOn` | `due_on` | deadline |
 | Bring back on | `bringBackOn` | `bring_back_on` | defer, snooze, start date |
+| Coming back | `comingBack`, `coming_back` | never stored | snoozed, deferred |
 | Ready since | `readySince` | `ready_since` | |
+| Today | `request.today`, `todayOn` | never stored | current day, now |
 | Change ID | `changeId` | `last_change_id` | version, revision |
 | Tick, done | `finishTask()` | `done_at` | complete, check |
 | Skip | `skip()` | never stored | snooze, defer |

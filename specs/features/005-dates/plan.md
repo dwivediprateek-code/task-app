@@ -49,8 +49,8 @@ Each task is one small commit that leaves the check green. Write the test first.
 - [x] 14. **Coming back, and dates in the other lists** (AC-005.5, AC-005.8). `features/lists/`, `more.tsx`, `app.tsx`, `app-layout.tsx`, `task-page.tsx`. Browser tests: order, where each returns, also in Later, empty, failed load, count on More, open and close, no "overdue" in Done or Trash, restore messages.
 - [x] 15. **Projects** (AC-005.9, AC-005.10). `project-row.tsx`, `project-page.tsx`, `later.tsx`, `trash.tsx`. Browser tests: "1 coming back", the group, "What's next?" not asked, what Make active says.
 - [x] 16. **The card** (AC-005.2, AC-005.7). `sort-session.ts`, `sorting.tsx`. Session and browser tests: each button, to Someone else and back, digits don't choose a place, leaving asks, Undo, the next card starts closed, "File it" in reach on a phone.
-- [ ] 17. **Midnight and travel** (AC-005.11). Browser tests: a list left open while the day changes, with half-typed words kept, and a device in another zone.
-- [ ] 18. **Everything together.** Extend `whole-journey.spec.ts`: sort with dates, put away, the day comes, sort again, tick. Time Ready with 2,000 dated tasks beside 2,000 without. Update `CHANGELOG.md`, `specs/architecture.md` and the [glossary](../../glossary.md) ("Coming back", `coming_back`; "Today", `request.today`).
+- [x] 17. **Midnight and travel** (AC-005.11). Browser tests: a list left open while the day changes, with half-typed words kept, and a device in another zone.
+- [x] 18. **Everything together.** Extend `whole-journey.spec.ts`: sort with dates, put away, the day comes, sort again, tick. Time Ready with 2,000 dated tasks beside 2,000 without. Update `CHANGELOG.md`, `specs/architecture.md` and the [glossary](../../glossary.md) ("Coming back", `coming_back`; "Today", `request.today`).
 
 ## Test strategy
 
