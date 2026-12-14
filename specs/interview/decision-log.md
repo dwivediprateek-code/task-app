@@ -796,3 +796,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" to the draft, its choices and its one question.
 - **Date:** 2026-12-14
 - **Affects:** feature 006, R-010, data model
+
+## D-085 · Architecture · Cheap
+
+- **Question:** How is feature 006 built?
+- **Answer:** As in its `plan.md` and `design.md`. The main choices: an answer is the same change to the task as on its own list, and only "still waiting" and "keep" are saved by the reset. Progress is one result for each step. The server decides when a step is clear and which week counts, and reading never moves a reset. The first week and a dismissed reminder have their own small table, because the part of the server that handles tasks can't read accounts.
+- **Decided by:** Agent default, awaiting the owner's agreement
+- **Why:** The database change, its undo, each rule and five starts at the same moment were tried on this computer on 2026-12-14. Saving answers twice would let the reset and the task disagree. No new packages, and no one-way doors.
+- **Date:** 2026-12-14
+- **Affects:** feature 006, data model, architecture, adding a step

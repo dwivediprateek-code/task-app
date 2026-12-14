@@ -9,17 +9,19 @@ ACCOUNT ||--o{ RESET : has
 ACCOUNT ||--o{ SESSION : has
 PROJECT |o--o{ TASK : groups
 PLACE |o--o{ TASK : "done at"
-RESET ||--o{ RESET_ANSWER : records
+RESET ||--o{ RESET_ITEM : asks
+ACCOUNT ||--o| RESET_SETTINGS : has
 ```
 
 | Entity | Fields besides ID, account, created and updated |
 |---|---|
-| Account | email, email in lower case (unique), password hash, time zone, reset day, reset line dismissed on, first sorted on |
+| Account | email, email in lower case (unique), password hash, time zone, reset day |
 | Place | name, colour, position, is Anywhere |
 | Project | name, done when, state, state before trash, trashed at, finished at, last looked at, last change |
 | Task | words, note, state, place, project, with whom, handed over on, due on, bring back on, ready since, done at, state before trash, trashed at, whether it was deleted with its project, last looked at, last change, words and note before sorting |
-| Reset | started at, current step, result of each step (clear or skipped), finished at, counted or not, first day of its reset week, the items chosen for steps 4 and 5 |
-| Reset answer | step, item, answer, at |
+| Reset | started at, result of each step (to do, clear, nothing to do or skipped), finished at, first day of the reset week it counted for, if any |
+| Reset item | step (4 or 5), position, the task or project, answered at. Only "still waiting" and "keep" are saved here. Any other answer is the change to the task itself |
+| Reset settings | first day of the week the first loose end was sorted in, week the reset line was dismissed for |
 | Session | token hash, last used at, expires at |
 
 ## Rules
