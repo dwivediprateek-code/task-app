@@ -15,6 +15,8 @@ const privatePlace = "secretplace";
 const privateCookie = "a-cookie-value-nobody-may-see";
 const privateProject = "a project name nobody may write to the log";
 const privateDoneWhen = "a done-when nobody may write to the log";
+const privateDue = "2027-01-20";
+const privateBringBack = "2026-12-20";
 
 let real: TestDatabase;
 let database: Database;
@@ -47,6 +49,8 @@ function expectNothingPrivate(log: string): void {
     privateCookie,
     privateProject,
     privateDoneWhen,
+    privateDue,
+    privateBringBack,
   ]) {
     expect(log).not.toContain(secret);
   }
@@ -70,6 +74,16 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
       code: "23505",
       constraint: "projects_pkey",
       detail: `Key (name)=(${privateProject}) already exists. ${privateDoneWhen}`,
+    });
+  });
+
+  // A failure whose detail would usually name the days that clashed.
+  server.post("/api/tasks/explode-dates", async () => {
+    throw Object.assign(new Error(`duplicate day: ${privateDue} and ${privateBringBack}`), {
+      name: "error",
+      code: "23514",
+      constraint: "due_on_fits",
+      detail: `Key (due_on, bring_back_on)=(${privateDue}, ${privateBringBack}) failed.`,
     });
   });
 
@@ -131,7 +145,13 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
       cookie: `__Host-taskapp-preview=${cookie}`,
       "taskapp-account": accountId,
     },
-    payload: { changeId: uuidv7(), words: privateWords, placeId: place.id },
+    payload: {
+      changeId: uuidv7(),
+      words: privateWords,
+      placeId: place.id,
+      dueOn: privateDue,
+      bringBackOn: privateBringBack,
+    },
   });
   expect(sorted.statusCode).toBe(200);
 
@@ -168,7 +188,12 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
       cookie: `__Host-taskapp-preview=${cookie}`,
       "taskapp-account": accountId,
     },
-    payload: { changeId: uuidv7(), words: privateWords, note: privateNote },
+    payload: {
+      changeId: uuidv7(),
+      words: privateWords,
+      note: privateNote,
+      dueOn: privateDue,
+    },
   });
   expect(edited.statusCode).toBe(200);
 
@@ -260,6 +285,20 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   });
   expect(wrongBody.statusCode).toBe(422);
 
+  const comingBack = await server.inject({
+    method: "GET",
+    url: "/api/tasks?state=coming_back",
+    headers: projectHeaders,
+  });
+  expect(comingBack.statusCode).toBe(200);
+
+  const dateFailure = await server.inject({
+    method: "POST",
+    url: "/api/tasks/explode-dates",
+    headers: projectHeaders,
+  });
+  expect(dateFailure.statusCode).toBe(500);
+
   const failure = await server.inject({
     method: "POST",
     url: "/api/explode",
@@ -297,6 +336,8 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   expect(written).toContain('"constraint":"projects_pkey"');
   expect(written).toContain('"code":"23505"');
   expect(written).toContain('"constraint":"accounts_email_key"');
+  expect(written).toContain('"constraint":"due_on_fits"');
+  expect(written).toContain('"route":"/api/tasks/explode-dates"');
 
   await server.close();
 });
