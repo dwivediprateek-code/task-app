@@ -97,6 +97,16 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
     });
   });
 
+  // A reset failure whose detail would usually name the words that clashed.
+  server.post("/api/resets/explode", async () => {
+    throw Object.assign(new Error(`bad reset: ${privateWords}`), {
+      name: "error",
+      code: "23514",
+      constraint: "reset_has_five_results",
+      detail: `Key (results)=(${privateWords}, ${privateNote}) failed.`,
+    });
+  });
+
   const signUp = (email: string, password: string) =>
     server.inject({
       method: "POST",
@@ -307,6 +317,71 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   expect(failure.statusCode).toBe(500);
   expect(failure.json()).toEqual({ code: "server_error" });
 
+  // Every reset route logs its route, never the words or notes the reset showed.
+  const started = await server.inject({
+    method: "POST",
+    url: "/api/resets",
+    headers: projectHeaders,
+    payload: { id: uuidv7() },
+  });
+  expect([200, 201]).toContain(started.statusCode);
+  const resetId = (started.json().reset?.id ?? started.json().ended?.id) as string;
+  const resetStep = (step: number, result: "clear" | "skipped") =>
+    server.inject({
+      method: "POST",
+      url: `/api/resets/${resetId}/steps/${step}`,
+      headers: projectHeaders,
+      payload: { result },
+    });
+  for (const step of [1, 2, 3, 4, 5]) {
+    expect([200, 409]).toContain((await resetStep(step, "skipped")).statusCode);
+  }
+
+  const redone = await server.inject({
+    method: "POST",
+    url: `/api/resets/${resetId}/redo`,
+    headers: projectHeaders,
+  });
+  expect([200, 409]).toContain(redone.statusCode);
+  const ended = await server.inject({
+    method: "POST",
+    url: `/api/resets/${resetId}/end`,
+    headers: projectHeaders,
+  });
+  expect(ended.statusCode).toBe(409);
+  const answered = await server.inject({
+    method: "POST",
+    url: `/api/resets/${resetId}/answers`,
+    headers: projectHeaders,
+    payload: { step: 4, itemId: uuidv7() },
+  });
+  expect(answered.statusCode).toBe(404);
+  const summary = await server.inject({
+    method: "GET",
+    url: "/api/resets/summary",
+    headers: projectHeaders,
+  });
+  expect(summary.statusCode).toBe(200);
+  const dismissed = await server.inject({
+    method: "POST",
+    url: "/api/resets/dismiss",
+    headers: projectHeaders,
+  });
+  expect(dismissed.statusCode).toBe(200);
+  const resetFailure = await server.inject({
+    method: "POST",
+    url: "/api/resets/explode",
+    headers: { origin },
+  });
+  expect(resetFailure.statusCode).toBe(500);
+  expect(resetFailure.json()).toEqual({ code: "server_error" });
+  const resetView = await server.inject({
+    method: "GET",
+    url: "/api/resets",
+    headers: projectHeaders,
+  });
+  expect(resetView.statusCode).toBe(200);
+
   const written = log.lines.join("");
   expectNothingPrivate(written);
   expect(written).not.toContain(cookie);
@@ -330,6 +405,14 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
     "/api/projects/:id/move",
     "/api/projects/:id/restore",
     "/api/projects/explode",
+    "/api/resets",
+    "/api/resets/summary",
+    "/api/resets/dismiss",
+    "/api/resets/:id/steps/:step",
+    "/api/resets/:id/answers",
+    "/api/resets/:id/redo",
+    "/api/resets/:id/end",
+    "/api/resets/explode",
   ]) {
     expect(written).toContain(`"route":"${route}"`);
   }
