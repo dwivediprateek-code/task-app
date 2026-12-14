@@ -45,7 +45,7 @@ function Row({ task, from }: { task: WeekTask; from: string }) {
  * AC-006.4: last week and next week. Overdue first, then the week ahead by day, with Done closed
  * until pressed. A task that is due and coming back shows once, with both dates.
  */
-export function ResetStepTwo({ view }: { view: ResetView }) {
+export function ResetStepTwo({ view, reload }: { view: ResetView; reload: () => void }) {
   const reset = view.reset;
   const today = useToday();
   const from = useLocation().pathname;
@@ -67,7 +67,10 @@ export function ResetStepTwo({ view }: { view: ResetView }) {
     setSaving(true);
     setProblem(false);
     void resetChanges.clear({ id: reset.id, step: 2, result: "clear" }).then((answer) => {
-      if (!answer.ok) setProblem(true);
+      if (!answer.ok) {
+        if (answer.code === "ran_out" || answer.code === "ended") reload();
+        else setProblem(true);
+      }
       setSaving(false);
     });
   }

@@ -77,6 +77,7 @@ test("AC-006.5 each answer gives a stuck project its next step, and Open comes b
   await use(page.locator("button").filter({ hasText: "Mark them all done" }));
 
   await waitForHeading(page, "You're reset");
+  await expect(page.getByText(/Ddd stuck is finished\./)).toBeVisible();
 });
 
 test("AC-006.5 skipped projects wait for the end of the step", async ({ page, use }) => {

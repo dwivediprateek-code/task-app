@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
 import { uuidv7 } from "uuidv7";
 import { messages } from "../../../shared/messages.ts";
 import { finishQuestion } from "../../../shared/projects.ts";
@@ -19,17 +18,25 @@ import "./reset.css";
  * AC-006.5: give every stuck project a next step, hand it over, move it to Later or finish it.
  * A project skipped here is remembered only while this step is open.
  */
-export function ResetStepThree({ accountId, view }: { accountId: string; view: ResetView }) {
+export function ResetStepThree({
+  accountId,
+  view,
+  reload,
+  onAnswered,
+}: {
+  accountId: string;
+  view: ResetView;
+  reload: () => void;
+  onAnswered: (notice: { text: string; id: string; kind: "task" | "project" }) => void;
+}) {
   const reset = view.reset;
   const projects = reset?.projects ?? [];
   const places = usePlaces(accountId);
-  const from = useLocation().pathname;
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [fields, setFields] = useState<StepProblems>({});
   const [saving, setSaving] = useState(false);
   const [moving, setMoving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ text: string; projectId: string } | null>(null);
   const [choice, setChoice] = useState<{
     projectId: string;
     counts: { tasks: number; done: number };
@@ -38,6 +45,8 @@ export function ResetStepThree({ accountId, view }: { accountId: string; view: R
   const [choiceProblem, setChoiceProblem] = useState<string | null>(null);
   const newId = useRef<{ projectId: string; id: string } | null>(null);
   const clearing = useRef(false);
+  const retriedNotClear = useRef(false);
+  const [clearProblem, setClearProblem] = useState(false);
 
   const project = projects.find((one) => !skipped.has(one.id)) ?? null;
   const draft = useStepDraft(project?.id ?? "reset-step-three");
@@ -45,13 +54,28 @@ export function ResetStepThree({ accountId, view }: { accountId: string; view: R
 
   // AC-006.2: when the last stuck project has its next step, the screen tells the server.
   useEffect(() => {
-    if (reset?.left !== 0 || project !== null || clearing.current) return;
+    if (reset?.left !== 0 || project !== null || clearing.current || clearProblem) return;
     if (saving || moving || choice !== null) return;
     clearing.current = true;
-    void resetChanges.clear({ id: reset.id, step: 3, result: "clear" }).finally(() => {
-      clearing.current = false;
-    });
-  }, [reset, project, saving, moving, choice]);
+    void resetChanges
+      .clear({ id: reset.id, step: 3, result: "clear" })
+      .then((answer) => {
+        if (answer.ok) return;
+        if (answer.code === "not_clear" && !retriedNotClear.current) {
+          retriedNotClear.current = true;
+          reload();
+          return;
+        }
+        if (answer.code === "ran_out" || answer.code === "ended") {
+          reload();
+          return;
+        }
+        setClearProblem(true);
+      })
+      .finally(() => {
+        clearing.current = false;
+      });
+  }, [reset, project, saving, moving, choice, clearProblem, reload]);
 
   if (!reset) return null;
 
@@ -104,11 +128,12 @@ export function ResetStepThree({ accountId, view }: { accountId: string; view: R
       newId.current = null;
       setFields({});
       stepDrafts.clear(project.id);
-      setNotice({
+      onAnswered({
         text: someone
           ? `Handed over: ${draft.withWhom.trim()} has the next step in ${project.name}.`
           : `The next step is in ${project.name}.`,
-        projectId: project.id,
+        id: project.id,
+        kind: "project",
       });
       return;
     }
@@ -146,9 +171,10 @@ export function ResetStepThree({ accountId, view }: { accountId: string; view: R
     setMoving(false);
     if (answer.ok) {
       setChoice(null);
-      setNotice({
+      onAnswered({
         text: to === "later" ? `${project.name} is in Later.` : `${project.name} is finished.`,
-        projectId: project.id,
+        id: project.id,
+        kind: "project",
       });
       return;
     }
@@ -169,22 +195,12 @@ export function ResetStepThree({ accountId, view }: { accountId: string; view: R
     setSkipped((now) => new Set(now).add(project.id));
     setFields({});
     setProblem(null);
-    setNotice(null);
   }
 
   const asked = choice ? (projects.find((one) => one.id === choice.projectId) ?? null) : null;
 
   return (
     <div className="reset-step-body">
-      {notice ? (
-        <p className="reset-filed" role="status">
-          {notice.text}{" "}
-          <Link to={`/projects/${notice.projectId}`} state={{ from }}>
-            Open
-          </Link>
-        </p>
-      ) : null}
-
       {project === null ? (
         <div className="reset-step-body">
           <h3>
@@ -277,6 +293,21 @@ export function ResetStepThree({ accountId, view }: { accountId: string; view: R
             setChoiceProblem(null);
           }}
         />
+      ) : null}
+
+      {clearProblem ? (
+        <div className="reset-problem" role="alert">
+          <p>Not saved. Nothing has changed.</p>
+          <Button
+            type="button"
+            onClick={() => {
+              retriedNotClear.current = false;
+              setClearProblem(false);
+            }}
+          >
+            Try again
+          </Button>
+        </div>
       ) : null}
     </div>
   );

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
 import { shortDay } from "../../../shared/dates.ts";
 import { deleteQuestion } from "../../../shared/projects.ts";
 import { becameStuck } from "../../../shared/reset-steps.ts";
@@ -42,25 +41,21 @@ export function ResetStepFour({
   view,
   last = false,
   reload,
+  onAnswered,
 }: {
   accountId: string;
   view: ResetView;
   last?: boolean;
   reload: () => void;
+  onAnswered: (notice: { text: string; id: string; kind: "task" | "project" }) => void;
 }) {
   const reset = view.reset;
   const step = last ? 5 : 4;
   const item = reset?.items?.[0] ?? null;
   const places = usePlaces(accountId);
   const today = useToday();
-  const from = useLocation().pathname;
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{
-    text: string;
-    id: string;
-    kind: "task" | "project";
-  } | null>(null);
   const [askPlace, setAskPlace] = useState<Retrying | null>(null);
   const [asking, setAsking] = useState<{
     counts: { tasks: number; done: number };
@@ -70,17 +65,40 @@ export function ResetStepFour({
   const [askingProject, setAskingProject] = useState<{ id: string; name: string } | null>(null);
   const [checking, setChecking] = useState(false);
   const clearing = useRef(false);
+  const itemHeading = useRef<HTMLHeadingElement>(null);
+  const retriedNotClear = useRef(false);
+  const [clearProblem, setClearProblem] = useState(false);
 
   // AC-006.2: when the last item has an answer, the screen tells the server.
   useEffect(() => {
-    if (reset?.left !== 0 || clearing.current) return;
+    if (reset?.left !== 0 || clearing.current || clearProblem) return;
     if (saving || checking || askPlace !== null || asking !== null || askingProject !== null)
       return;
     clearing.current = true;
-    void resetChanges.clear({ id: reset.id, step, result: "clear" }).finally(() => {
-      clearing.current = false;
-    });
-  }, [reset, saving, checking, askPlace, asking, askingProject, step]);
+    void resetChanges
+      .clear({ id: reset.id, step, result: "clear" })
+      .then((answer) => {
+        if (answer.ok) return;
+        if (answer.code === "not_clear" && !retriedNotClear.current) {
+          retriedNotClear.current = true;
+          reload();
+          return;
+        }
+        if (answer.code === "ran_out" || answer.code === "ended") {
+          reload();
+          return;
+        }
+        setClearProblem(true);
+      })
+      .finally(() => {
+        clearing.current = false;
+      });
+  }, [reset, saving, checking, askPlace, asking, askingProject, step, clearProblem, reload]);
+
+  const itemKey = item ? `${item.kind}:${item.id}` : null;
+  useEffect(() => {
+    if (itemKey !== null && askingProject === null) itemHeading.current?.focus();
+  }, [itemKey, askingProject]);
 
   if (!reset) return null;
 
@@ -123,8 +141,19 @@ export function ResetStepFour({
     setProblem(null);
     const answer = await resetChanges.answer({ id: reset.id, step, itemId: item.id });
     setSaving(false);
-    if (answer.ok) return;
-    if (answer.code === "not_found" || answer.code === "ended" || answer.code === "ran_out") {
+    if (answer.ok) {
+      onAnswered({
+        text: `${item.words} is kept for later.`,
+        id: item.id,
+        kind: item.kind,
+      });
+      return;
+    }
+    if (answer.code === "ran_out" || answer.code === "ended") {
+      reload();
+      return;
+    }
+    if (answer.code === "not_found") {
       elsewhere();
       return;
     }
@@ -139,10 +168,18 @@ export function ResetStepFour({
     const answer = await resetChanges.answer({ id: reset.id, step, itemId: item.id });
     setSaving(false);
     if (answer.ok) {
-      setNotice({ text: `Still with ${item.withWhom ?? "them"}.`, id: item.id, kind: item.kind });
+      onAnswered({
+        text: `Still with ${item.withWhom ?? "them"}.`,
+        id: item.id,
+        kind: item.kind,
+      });
       return;
     }
-    if (answer.code === "not_found" || answer.code === "ended" || answer.code === "ran_out") {
+    if (answer.code === "ran_out" || answer.code === "ended") {
+      reload();
+      return;
+    }
+    if (answer.code === "not_found") {
       elsewhere();
       return;
     }
@@ -163,7 +200,7 @@ export function ResetStepFour({
       });
       setSaving(false);
       if (answer.ok) {
-        setNotice({
+        onAnswered({
           text:
             to === "done"
               ? `${item.words} is done.`
@@ -207,7 +244,7 @@ export function ResetStepFour({
       if (answer.ok) {
         setAsking(null);
         setRetry(null);
-        setNotice({
+        onAnswered({
           text: to === "active" ? `${item.words} is active.` : `${item.words} is in Trash.`,
           id: item.id,
           kind: "project",
@@ -249,18 +286,6 @@ export function ResetStepFour({
 
   return (
     <div className="reset-step-body">
-      {notice ? (
-        <p className="reset-filed" role="status">
-          {notice.text}{" "}
-          <Link
-            to={notice.kind === "project" ? `/projects/${notice.id}` : `/tasks/${notice.id}`}
-            state={{ from }}
-          >
-            Open
-          </Link>
-        </p>
-      ) : null}
-
       {problem ? (
         <div className="reset-problem" role="alert">
           <p>{problem}</p>
@@ -274,6 +299,7 @@ export function ResetStepFour({
         <ProjectQuestion
           accountId={accountId}
           project={askingProject}
+          onAnswered={onAnswered}
           onDone={() => {
             setAskingProject(null);
             reload();
@@ -283,7 +309,9 @@ export function ResetStepFour({
 
       {!askingProject && item ? (
         <article className="reset-item" aria-labelledby="reset-item-title">
-          <h3 id="reset-item-title">{item.words}</h3>
+          <h3 id="reset-item-title" ref={itemHeading} tabIndex={-1}>
+            {item.words}
+          </h3>
           <p className="reset-hint">{reset.left === 1 ? "1 left" : `${reset.left} left`}</p>
           <p className="reset-hint">
             {item.kind === "project"
@@ -391,6 +419,21 @@ export function ResetStepFour({
         }}
         onCancel={() => setAsking(null)}
       />
+
+      {clearProblem ? (
+        <div className="reset-problem" role="alert">
+          <p>Not saved. Nothing has changed.</p>
+          <Button
+            type="button"
+            onClick={() => {
+              retriedNotClear.current = false;
+              setClearProblem(false);
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

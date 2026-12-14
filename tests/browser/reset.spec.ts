@@ -3,8 +3,10 @@ import {
   aResetAt,
   catchByRequest,
   createProjectByRequest,
+  moveByRequest,
   setResetState,
   signUpByHand,
+  startResetByRequest,
   todayOn,
   waitForHeading,
 } from "./setup.ts";
@@ -72,6 +74,14 @@ test("AC-006.1 a reset that ran out shows Start, not Carry on", async ({ page })
   await page.goto("/reset");
   await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Carry on" })).toHaveCount(0);
+
+  // Opening the step address with a reset that ran out says so and offers Start.
+  await page.goto("/reset/step");
+  await waitForHeading(page, "This reset ran out");
+  await expect(
+    page.getByText("This reset ran out, because it started more than 7 days ago."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
 });
 
 test("AC-001.9 W opens the weekly reset", async ({ page }, testInfo) => {
@@ -126,4 +136,36 @@ test("AC-006.2 each step is marked in words, and skipping says what it costs", a
   await use(page.getByRole("button", { name: "Skip this step" }));
   await waitForHeading(page, "Give every project a next step");
   await expect(page.getByRole("heading", { name: "Give every project a next step" })).toBeVisible();
+});
+
+test("AC-006.13 when 7 days run out while a step is open, the next answer still happens and Start is offered", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const later = await catchByRequest(page, "A later task");
+  await moveByRequest(page, later, "later");
+  const viewAtStart = await startResetByRequest(page);
+  expect(viewAtStart.reset?.at).toBe(5);
+  await page.goto("/reset/step");
+  await waitForHeading(page, "Look through Later");
+
+  const today = await todayOn(page);
+  await setResetState(page, { resetStartedAt: `${daysAway(today, -8)}T09:00:00Z` });
+  await use(page.locator("button").filter({ hasText: /^Delete$/ }));
+
+  await waitForHeading(page, "This reset ran out");
+  await expect(
+    page.getByText("This reset ran out, because it started more than 7 days ago."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+  // Delete still did what it says to the task.
+  const trashed = await page.evaluate(async () => {
+    const session = await fetch("/api/session").then((answer) => answer.json());
+    const answer = await fetch("/api/tasks?state=trashed", {
+      headers: { "taskapp-account": session.account.id },
+    });
+    return answer.json();
+  });
+  expect(trashed.map((task: { id: string }) => task.id)).toContain(later);
 });

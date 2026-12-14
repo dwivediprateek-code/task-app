@@ -17,7 +17,7 @@ import {
 import {
   chaseRows,
   type ListItem,
-  laterSources,
+  laterEligibleKeys,
   looseEndRows,
   taskRowsById,
   twoWeekRows,
@@ -109,12 +109,6 @@ function projectItem(row: ProjectRow): ResetViewItem {
   };
 }
 
-function sourceKey(
-  source: { kind: "task"; task: TaskRow } | { kind: "project"; project: ProjectRow },
-) {
-  return source.kind === "task" ? `task:${source.task.id}` : `project:${source.project.id}`;
-}
-
 /**
  * AC-006.6 and AC-006.7: the items still left, in the order the step fixed when it opened. One no
  * longer in the list it came from counts as answered, so a change on another screen settles it.
@@ -132,7 +126,7 @@ export async function itemsLeft(
   const eligible = new Set(
     step === 4
       ? (await chaseRows(product, today)).map((row) => `task:${row.id}`)
-      : (await laterSources(product, reset.startedAt)).map(sourceKey),
+      : await laterEligibleKeys(product, reset.startedAt),
   );
   const left = unanswered.filter((item) =>
     eligible.has(item.taskId ? `task:${item.taskId}` : `project:${item.projectId ?? ""}`),

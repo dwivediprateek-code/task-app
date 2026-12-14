@@ -20,10 +20,12 @@ export function ProjectQuestion({
   accountId,
   project,
   onDone,
+  onAnswered,
 }: {
   accountId: string;
   project: { id: string; name: string };
   onDone: () => void;
+  onAnswered: (notice: { text: string; id: string; kind: "task" | "project" }) => void;
 }) {
   const places = usePlaces(accountId);
   const draft = useStepDraft(`question:${project.id}`);
@@ -68,6 +70,13 @@ export function ProjectQuestion({
     if (answer.ok) {
       newId.current = null;
       stepDrafts.clear(`question:${project.id}`);
+      onAnswered({
+        text: who
+          ? `Handed over: ${draft.withWhom.trim()} has the next step in ${project.name}.`
+          : `The next step is in ${project.name}.`,
+        id: project.id,
+        kind: "project",
+      });
       onDone();
       return;
     }
@@ -103,6 +112,7 @@ export function ProjectQuestion({
     setFinishing(false);
     if (answer.ok) {
       setChoice(null);
+      onAnswered({ text: `${project.name} is finished.`, id: project.id, kind: "project" });
       onDone();
       return;
     }

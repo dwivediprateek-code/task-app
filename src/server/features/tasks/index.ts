@@ -44,6 +44,7 @@ export {
 export { purgeTrash } from "./purge-trash.ts";
 export {
   chaseRows,
+  laterEligibleKeys,
   laterSources,
   looseEndRows,
   type ResetSource,

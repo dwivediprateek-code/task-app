@@ -686,3 +686,114 @@ describe("AC-006.10 the success measure", () => {
     expect(settings.first_week_starts_on).toBe("2026-11-29");
   });
 });
+
+describe("AC-006.7 and AC-006.13 fixed items stay fixed", () => {
+  test("a restored Later task with an older caught moment does not push a fixed item out", async () => {
+    clock = new Date("2026-12-13T09:00:00Z");
+    const browser = await newAccount("restored-item@example.com");
+    const owner = real.as("owner");
+    const created = Array.from({ length: 10 }, () => uuidv7());
+    await owner
+      .insertInto("tasks")
+      .values(
+        created.map((id, index) => {
+          const created = new Date(`2026-12-01T09:${String(index).padStart(2, "0")}:00Z`);
+          return {
+            id,
+            account_id: browser.accountId,
+            words: `A later row ${index + 1}`,
+            note: "",
+            state: "later" as const,
+            place_id: null,
+            ready_since: null,
+            done_at: null,
+            last_change_id: uuidv7(),
+            words_before_sort: null,
+            note_before_sort: null,
+            with_whom: null,
+            handed_over_on: null,
+            state_before_trash: null,
+            trashed_at: null,
+            project_id: null,
+            trashed_with_project: false,
+            due_on: null,
+            bring_back_on: null,
+            last_looked_at: null,
+            created_at: created,
+            updated_at: created,
+          };
+        }),
+      )
+      .execute();
+    const started = await startHere(browser);
+    expect(started.json().reset.at).toBe(5);
+    const before = (started.json().reset.items as { id: string }[]).map((item) => item.id);
+    expect(before).toHaveLength(10);
+
+    // A Later task trashed before the reset comes back with an older caught moment, so it would
+    // rank first in a fresh top 10. The list fixed when the step opened must stay the same.
+    const undoId = uuidv7();
+    const restoredId = uuidv7();
+    const old = new Date("2026-11-01T09:00:00Z");
+    await owner
+      .insertInto("tasks")
+      .values({
+        id: restoredId,
+        account_id: browser.accountId,
+        words: "Restored later task",
+        note: "",
+        state: "trashed",
+        place_id: null,
+        ready_since: null,
+        done_at: null,
+        last_change_id: undoId,
+        words_before_sort: null,
+        note_before_sort: null,
+        with_whom: null,
+        handed_over_on: null,
+        state_before_trash: "later",
+        trashed_at: clock,
+        project_id: null,
+        trashed_with_project: false,
+        due_on: null,
+        bring_back_on: null,
+        last_looked_at: null,
+        created_at: old,
+        updated_at: old,
+      })
+      .execute();
+    const restored = await server.inject({
+      method: "POST",
+      url: `/api/tasks/${restoredId}/restore`,
+      headers: headersOf(browser),
+      payload: { changeId: uuidv7(), undoes: undoId },
+    });
+    expect(restored.statusCode).toBe(200);
+
+    const after = (await viewHere(browser)).json();
+    expect(after.reset.at).toBe(5);
+    expect(after.reset.left).toBe(10);
+    expect((after.reset.items as { id: string }[]).map((item) => item.id)).toEqual(before);
+    expect(created).toHaveLength(10);
+  });
+
+  test("a repeated answer is answered with the view even after the reset ended", async () => {
+    clock = new Date("2026-12-13T09:00:00Z");
+    const browser = await newAccount("repeat-answer@example.com");
+    const taskId = await insertStoredTask(browser, {
+      state: "with_others",
+      handedOverOn: "2026-12-01",
+    });
+    const started = await startHere(browser);
+    expect(started.json().reset.at).toBe(4);
+    const id = started.json().reset.id as string;
+
+    const first = await answerHere(browser, id, 4, taskId);
+    expect(first.statusCode).toBe(200);
+    expect(first.json().reset).toBeNull();
+
+    const again = await answerHere(browser, id, 4, taskId);
+    expect(again.statusCode).toBe(200);
+    expect(again.json().ended.id).toBe(id);
+  });
+});

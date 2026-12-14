@@ -102,10 +102,7 @@ export async function chaseRows(product: Kysely<ProductTables>, today: string): 
  * AC-006.7: the tasks and projects in Later not looked at since the reset started, at most 10,
  * with a Later project as one item and its tasks left out.
  */
-export async function laterSources(
-  product: Kysely<ProductTables>,
-  resetStartedAt: Date,
-): Promise<ResetSource[]> {
+async function laterPool(product: Kysely<ProductTables>, resetStartedAt: Date) {
   const hidden = await laterProjectIds(product);
   const tasks = await product
     .selectFrom("tasks")
@@ -119,20 +116,44 @@ export async function laterSources(
     )
     .execute();
   const projects = await laterProjectsNotLookedAt(product, resetStartedAt);
+  return {
+    tasks: tasks.filter((row) => !row.project_id || !hidden.has(row.project_id)),
+    projects,
+  };
+}
 
+/** AC-006.13: the unbounded pool a fixed list's items must still belong to, before the limit of 10. */
+export async function laterEligibleKeys(
+  product: Kysely<ProductTables>,
+  resetStartedAt: Date,
+): Promise<Set<string>> {
+  const pool = await laterPool(product, resetStartedAt);
+  return new Set([
+    ...pool.tasks.map((task) => `task:${task.id}`),
+    ...pool.projects.map((project) => `project:${project.id}`),
+  ]);
+}
+
+/**
+ * AC-006.7: the tasks and projects in Later not looked at since the reset started, at most 10,
+ * with a Later project as one item and its tasks left out.
+ */
+export async function laterSources(
+  product: Kysely<ProductTables>,
+  resetStartedAt: Date,
+): Promise<ResetSource[]> {
+  const pool = await laterPool(product, resetStartedAt);
   const entries = [
-    ...tasks
-      .filter((row) => !row.project_id || !hidden.has(row.project_id))
-      .map((task) => ({
-        candidate: {
-          kind: "task" as const,
-          id: task.id,
-          lastLookedAt: task.last_looked_at?.toISOString() ?? null,
-          caughtAt: task.created_at.toISOString(),
-        },
-        source: { kind: "task" as const, task },
-      })),
-    ...projects.map((project) => ({
+    ...pool.tasks.map((task) => ({
+      candidate: {
+        kind: "task" as const,
+        id: task.id,
+        lastLookedAt: task.last_looked_at?.toISOString() ?? null,
+        caughtAt: task.created_at.toISOString(),
+      },
+      source: { kind: "task" as const, task },
+    })),
+    ...pool.projects.map((project) => ({
       candidate: {
         kind: "project" as const,
         id: project.id,

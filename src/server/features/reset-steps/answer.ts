@@ -28,16 +28,17 @@ export async function answerResetItem(
     await takeTurn(product);
     const reset = await resetById(product, id);
     if (!reset) return { ok: false, code: "not_found" };
-    if (reset.finishedAt !== null) return { ok: false, code: "ended" };
-    if (now.getTime() - reset.startedAt.getTime() >= sevenDays) {
-      return { ok: false, code: "ran_out" };
-    }
 
     const items = await itemsOf(product, reset.id, step);
     const item = items.find((one) => one.taskId === itemId || one.projectId === itemId);
     if (!item) return { ok: false, code: "not_found" };
+    // A repeat is safe even after the reset ended or ran out: it already did its work once.
     if (item.answeredAt !== null) {
       return { ok: true, view: await viewIn(product, today, timeZone, now) };
+    }
+    if (reset.finishedAt !== null) return { ok: false, code: "ended" };
+    if (now.getTime() - reset.startedAt.getTime() >= sevenDays) {
+      return { ok: false, code: "ran_out" };
     }
 
     await answerItem(product, reset.id, step, itemId, now);

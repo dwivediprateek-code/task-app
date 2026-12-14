@@ -20,11 +20,13 @@ export function ResetStep({
   view,
   sortCard,
   reload,
+  onAnswered,
 }: {
   accountId: string;
   view: ResetView;
   sortCard?: ReactNode;
   reload: () => void;
+  onAnswered: (notice: { text: string; id: string; kind: "task" | "project" }) => void;
 }) {
   const reset = view.reset;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -72,10 +74,22 @@ export function ResetStep({
       </h2>
 
       {step === 1 ? <ResetStepOne view={view} sortCard={sortCard} /> : null}
-      {step === 2 ? <ResetStepTwo view={view} /> : null}
-      {step === 3 ? <ResetStepThree accountId={accountId} view={view} /> : null}
-      {step === 4 ? <ResetStepFour accountId={accountId} view={view} reload={reload} /> : null}
-      {step === 5 ? <ResetStepFour accountId={accountId} view={view} last reload={reload} /> : null}
+      {step === 2 ? <ResetStepTwo view={view} reload={reload} /> : null}
+      {step === 3 ? (
+        <ResetStepThree accountId={accountId} view={view} reload={reload} onAnswered={onAnswered} />
+      ) : null}
+      {step === 4 ? (
+        <ResetStepFour accountId={accountId} view={view} reload={reload} onAnswered={onAnswered} />
+      ) : null}
+      {step === 5 ? (
+        <ResetStepFour
+          accountId={accountId}
+          view={view}
+          last
+          reload={reload}
+          onAnswered={onAnswered}
+        />
+      ) : null}
 
       {problem ? (
         <div className="reset-problem" role="alert">

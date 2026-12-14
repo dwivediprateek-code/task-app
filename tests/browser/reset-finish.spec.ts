@@ -24,6 +24,7 @@ test("AC-006.8 finishing names the week it counts for, and a second finish in th
   await page.goto("/reset");
   await use(page.getByRole("button", { name: "Start" }));
   await waitForHeading(page, "You're reset");
+  await expect(page.locator("h2").filter({ hasText: "You're reset" })).toBeFocused();
   await expect(page.getByText(`week of ${weekdayDay(week, today)}`)).toBeVisible();
   await expect(
     page

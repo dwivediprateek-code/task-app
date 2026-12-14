@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { type StepResult, stepTitles } from "../../../shared/reset-steps.ts";
 import { weekdayDay } from "../../../shared/reset-weeks.ts";
@@ -15,6 +15,7 @@ import { ResetStep } from "./step.tsx";
 import "./reset.css";
 
 type Ending = NonNullable<ResetView["ended"]>;
+type AnswerNotice = { text: string; id: string; kind: "task" | "project" };
 
 const stepMarks: Record<StepResult, string> = {
   to_do: "",
@@ -27,10 +28,12 @@ function StepList({
   view,
   start,
   carryOn,
+  hideStart = false,
 }: {
   view: ResetView;
   start: () => void;
   carryOn: () => void;
+  hideStart?: boolean;
 }) {
   const reset = view.reset;
 
@@ -39,11 +42,13 @@ function StepList({
       <h1 id="reset-title">Weekly reset</h1>
 
       {reset === null ? (
-        <StartWords view={view} onStart={start} />
+        <StartWords view={view} onStart={start} hideStart={hideStart} />
       ) : (
         <>
           <p className="reset-place">
-            Step {reset.at === "skipped" ? "5" : reset.at} of 5. Your place is saved.
+            {reset.at === "skipped"
+              ? "No steps left to do. Your place is saved."
+              : `Step ${reset.at} of 5. Your place is saved.`}
           </p>
           <ol className="reset-steps">
             {stepTitles.map((title, index) => {
@@ -75,7 +80,15 @@ function StepList({
   );
 }
 
-function StartWords({ view, onStart }: { view: ResetView; onStart: () => void }) {
+function StartWords({
+  view,
+  onStart,
+  hideStart = false,
+}: {
+  view: ResetView;
+  onStart: () => void;
+  hideStart?: boolean;
+}) {
   const today = useToday();
   return (
     <div className="reset-start">
@@ -86,12 +99,38 @@ function StartWords({ view, onStart }: { view: ResetView; onStart: () => void })
       ) : (
         <p>Five short steps. You can stop at any point and carry on within 7 days.</p>
       )}
+      {hideStart ? null : (
+        <div className="reset-actions">
+          <Button type="button" onClick={onStart}>
+            {view.week.counted ? "Start another" : "Start"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * AC-006.13: 7 days ran out while the screen was open. The next answer still did what it said to
+ * the task; here the screen says the reset ran out and offers Start.
+ */
+function ResetRanOut({ onStart }: { onStart: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+  return (
+    <section className="reset-step" aria-labelledby="reset-ran-out-title">
+      <h2 id="reset-ran-out-title" ref={heading} tabIndex={-1}>
+        This reset ran out
+      </h2>
+      <p>This reset ran out, because it started more than 7 days ago.</p>
       <div className="reset-actions">
         <Button type="button" onClick={onStart}>
-          {view.week.counted ? "Start another" : "Start"}
+          Start
         </Button>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -117,7 +156,8 @@ export function Reset({
   const fine = useMedia("(hover: hover) and (pointer: fine)");
   const navigate = useNavigate();
   const [ending, setEnding] = useState<Ending | null>(null);
-  const [filed, setFiled] = useState<{ id: string; words: string } | null>(null);
+  const [answerNotice, setAnswerNotice] = useState<AnswerNotice | null>(null);
+  const lastStep = useRef<{ resetId: string; step: string } | null>(null);
 
   useEffect(() => {
     const current = view.data?.reset?.id ?? null;
@@ -130,14 +170,37 @@ export function Reset({
     if (ended && ended.id === resetSeenHere()) setEnding(ended);
   }, [view.data]);
 
-  // AC-006.12: the last card of step 1 leaves a line about what happened, with Open, until the
-  // next answer. The snapshot is read here before the session is closed.
+  // AC-006.12: one line, kept until the next answer, says what happened to the task or project.
+  // The last card of step 1 is read from the sort snapshot here before the session is closed.
   const stepNow = view.data?.reset?.at ?? null;
+  const openResetId = view.data?.reset?.id ?? null;
   useEffect(() => {
-    if (stepNow === null || stepNow === 1) return;
-    const last = sorting.getSnapshot().lastFiled;
-    if (last) setFiled(last);
-  }, [stepNow]);
+    const last = lastStep.current;
+    if (openResetId === null) {
+      // Filing the last loose end can finish the whole reset at once; its line still shows.
+      if (last?.step === "1") {
+        const filed = sorting.getSnapshot().lastFiled;
+        if (filed) {
+          setAnswerNotice({ text: `${filed.words} was filed.`, id: filed.id, kind: "task" });
+        }
+      }
+      lastStep.current = null;
+      return;
+    }
+    const key = { resetId: openResetId, step: String(stepNow) };
+    if (!last || last.resetId !== openResetId) {
+      lastStep.current = key;
+      setAnswerNotice(null);
+      return;
+    }
+    if (last.step === "1" && key.step !== "1") {
+      const filed = sorting.getSnapshot().lastFiled;
+      if (filed) {
+        setAnswerNotice({ text: `${filed.words} was filed.`, id: filed.id, kind: "task" });
+      }
+    }
+    lastStep.current = key;
+  }, [openResetId, stepNow]);
 
   if (view.isPending && !view.data) {
     return (
@@ -168,6 +231,7 @@ export function Reset({
   function start() {
     void resetChanges.start().then((answer) => {
       if (!answer.ok) return;
+      setAnswerNotice(null);
       // A reset with nothing to do ends at once; its week still gets its finish screen.
       if (answer.data.reset === null && answer.data.ended) {
         noteResetSeen(answer.data.ended.id);
@@ -190,23 +254,34 @@ export function Reset({
           onAllSorted: () => void resetChanges.clear({ id: resetId, step: 1, result: "clear" }),
         };
 
-  const list = <StepList view={data} start={start} carryOn={carryOn} />;
+  const ranOut = data.reset === null && ending === null && (atStep || resetSeenHere() !== null);
+  const list = <StepList view={data} start={start} carryOn={carryOn} hideStart={fine && ranOut} />;
   const step =
     data.reset !== null ? (
       <ResetStep
         accountId={accountId}
         view={data}
         reload={() => void view.refetch()}
+        onAnswered={setAnswerNotice}
         sortCard={resetHandlers && renderSort ? renderSort(resetHandlers) : null}
       />
     ) : ending ? (
       <ResetFinish view={data} ending={ending} />
+    ) : ranOut ? (
+      <ResetRanOut onStart={start} />
     ) : null;
 
-  const filing = filed ? (
+  const filing = answerNotice ? (
     <p className="reset-filed" role="status">
-      {filed.words} was filed.{" "}
-      <Link to={`/tasks/${filed.id}`} state={{ from: fine ? "/reset" : "/reset/step" }}>
+      {answerNotice.text}{" "}
+      <Link
+        to={
+          answerNotice.kind === "project"
+            ? `/projects/${answerNotice.id}`
+            : `/tasks/${answerNotice.id}`
+        }
+        state={{ from: fine ? "/reset" : "/reset/step" }}
+      >
         Open
       </Link>
     </p>

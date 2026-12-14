@@ -50,6 +50,7 @@ test("AC-006.6 each answer in step 4, with a place asked when taking one back", 
   await use(page.locator("button").filter({ hasText: "Still waiting" }));
   await expect(page.getByText("2 left")).toBeVisible();
   await expect(page.getByText("Still with Sam.")).toBeVisible();
+  await expect(page.locator("h3").filter({ hasText: "Handed two" })).toBeFocused();
 
   // Open and back, as AC-006.12 asks.
   await use(page.locator("a").filter({ hasText: "Open" }).first());
@@ -94,6 +95,7 @@ test("AC-006.7 step 5 shows 10 of 12, keeps the same 10 after a stop, and asks f
   // Keeping one moves to the next, and a stop and carry on keeps the same list.
   await use(page.locator("button").filter({ hasText: /^Keep$/ }));
   await expect(page.getByText("9 left")).toBeVisible();
+  await expect(page.getByText(/Later 01 is kept for later\./)).toBeVisible();
   await page.goto("/reset/step");
   await waitForHeading(page, "Look through Later");
   await expect(page.getByText("9 left")).toBeVisible();
@@ -108,6 +110,7 @@ test("AC-006.7 step 5 shows 10 of 12, keeps the same 10 after a stop, and asks f
   // Deleting a Later task takes it out of the step too.
   await use(page.locator("button").filter({ hasText: /^Delete$/ }));
   await expect(page.getByText("7 left")).toBeVisible();
+  await expect(page.getByText(/Later 03 is in Trash\./)).toBeVisible();
   expect(testInfo.project.name).toBeTruthy();
 });
 
@@ -175,4 +178,29 @@ test("AC-006.13 a failed answer stays on the item and Try again saves it", async
   await expect(page.getByText("Not saved. Nothing has changed.")).toBeVisible();
   await use(page.locator("button").filter({ hasText: "Try again" }));
   await expect(page.getByText("1 left")).toBeVisible();
+});
+
+test("AC-006.13 a failed automatic clear says Not saved and Try again clears the step", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  const later = await catchByRequest(page, "A later task");
+  await moveByRequest(page, later, "later");
+  await startResetByRequest(page);
+  await page.goto("/reset/step");
+  await waitForHeading(page, "Look through Later");
+
+  let failed = false;
+  await page.route(/\/api\/resets\/[^/]+\/steps\/\d+$/, (route) => {
+    if (!failed) {
+      failed = true;
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await use(page.locator("button").filter({ hasText: /^Delete$/ }));
+  await expect(page.getByText("Not saved. Nothing has changed.")).toBeVisible();
+  await use(page.locator("button").filter({ hasText: "Try again" }));
+  await waitForHeading(page, "You're reset");
 });

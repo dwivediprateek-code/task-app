@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { weekdayDay } from "../../../shared/reset-weeks.ts";
 import type { ResetView } from "../../data/resets.ts";
@@ -15,11 +16,15 @@ export function ResetFinish({
   ending: NonNullable<ResetView["ended"]>;
 }) {
   const today = useToday();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
   const week = ending.weekStartsOn;
 
   return (
     <section className="reset-finish" aria-labelledby="reset-finish-title">
-      <h2 id="reset-finish-title" tabIndex={-1}>
+      <h2 id="reset-finish-title" ref={heading} tabIndex={-1}>
         {week === null ? "Reset ended" : "You're reset"}
       </h2>
 
