@@ -742,3 +742,21 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" to the draft, its choices and its one question.
 - **Date:** 2026-12-14
 - **Affects:** feature 005, R-005 to R-009
+
+## D-079 · Architecture · Cheap
+
+- **Question:** How is feature 005 built?
+- **Answer:** As in its `plan.md` and `design.md`. The main choices: the server works out today in the account's time zone and says it with every answer. A hidden Ready task is only left out of lists. A Later task returns when its account next asks for anything, under the account's lock, with no nightly job. Dates use the browser's own fields, and clashes are judged when a field is left, not on each key.
+- **Decided by:** Agent default, agreed by the owner in D-080
+- **Why:** The database change, its undo and four devices at the same moment were tried on this computer on 2026-12-14. So was typing dates in all three browser engines, which report wrong days such as the year 0120 while a year is being typed. No new packages, and no one-way doors.
+- **Date:** 2026-12-14
+- **Affects:** feature 005, architecture, every task and project request
+
+## D-080 · Scope · Cheap
+
+- **Question:** Is the plan for feature 005 agreed?
+- **Answer:** Yes, as in D-079, and the build may start.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "next" to the approach and its risks. There are no one-way doors.
+- **Date:** 2026-12-14
+- **Affects:** feature 005, plan and design
