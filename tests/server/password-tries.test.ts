@@ -62,6 +62,12 @@ describe("minutesPaused", () => {
     expect(minutesPaused(tries, at(pauseMs - 60 * 1000 + 1))).toBe(1);
     expect(minutesPaused(tries, at(pauseMs - 60 * 1000 - 1))).toBe(2);
   });
+
+  test("never reports more than 15 minutes when a later try arrived during an earlier check", () => {
+    const newer = new Date(base.getTime() + 150);
+    const tries = [newer, ...Array.from({ length: 9 }, () => base)];
+    expect(minutesPaused(tries, base)).toBe(15);
+  });
 });
 
 describe("subjects", () => {

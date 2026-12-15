@@ -96,6 +96,12 @@ async function addFullContent(account: Account) {
   const projectId = randomUUID();
   const resetId = randomUUID();
   const secretHash = createHash("sha256").update(`link-for-${account.email}`).digest();
+  const place = await owner
+    .selectFrom("places")
+    .select("id")
+    .where("account_id", "=", account.id)
+    .orderBy("position")
+    .executeTakeFirstOrThrow();
   await owner
     .insertInto("projects")
     .values({
@@ -120,9 +126,9 @@ async function addFullContent(account: Account) {
       account_id: account.id,
       words: "A task to lose",
       note: "",
-      state: "unsorted",
-      place_id: null,
-      ready_since: null,
+      state: "ready",
+      place_id: place.id,
+      ready_since: now,
       done_at: null,
       last_change_id: null,
       words_before_sort: null,
@@ -131,7 +137,7 @@ async function addFullContent(account: Account) {
       handed_over_on: null,
       state_before_trash: null,
       trashed_at: null,
-      project_id: null,
+      project_id: projectId,
       trashed_with_project: false,
       due_on: null,
       bring_back_on: null,
@@ -153,15 +159,26 @@ async function addFullContent(account: Account) {
     .execute();
   await owner
     .insertInto("reset_items")
-    .values({
-      account_id: account.id,
-      reset_id: resetId,
-      step: 4,
-      position: 0,
-      task_id: taskId,
-      project_id: null,
-      answered_at: null,
-    })
+    .values([
+      {
+        account_id: account.id,
+        reset_id: resetId,
+        step: 4,
+        position: 0,
+        task_id: taskId,
+        project_id: null,
+        answered_at: null,
+      },
+      {
+        account_id: account.id,
+        reset_id: resetId,
+        step: 5,
+        position: 1,
+        task_id: null,
+        project_id: projectId,
+        answered_at: null,
+      },
+    ])
     .execute();
   await owner
     .insertInto("reset_settings")

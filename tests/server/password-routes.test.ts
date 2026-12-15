@@ -196,6 +196,26 @@ describe("AC-007.1 changing the password", () => {
   });
 });
 
+describe("AC-007.3 a paused answer after a race", () => {
+  test("the 10th failed sign-in says paused even when a password change won the race", async () => {
+    const user = await signUpWith("sign-in-tenth-race@example.com");
+    for (let i = 0; i < 9; i += 1) {
+      expect((await signIn(user.email, "wrong horse")).statusCode).toBe(401);
+    }
+    const gate = holdNext("verify", "correct horse");
+    const pending = signIn(user.email, "correct horse");
+    await gate.entered;
+
+    const changed = await changeFor(user, "correct horse", "a brand new password");
+    expect(changed.statusCode).toBe(204);
+    gate.release();
+
+    const answered = await pending;
+    expect(answered.statusCode).toBe(429);
+    expect(answered.json()).toEqual({ code: "paused", minutes: 15 });
+  });
+});
+
 describe("AC-007.2 a password change that doesn't work", () => {
   test("a wrong current password says so and changes nothing", async () => {
     const mine = await signUpWith("wrong-current@example.com");

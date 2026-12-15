@@ -78,6 +78,11 @@ export async function signIn({
       ...(oldToken ? { oldToken } : {}),
     });
   });
-  if (!session) return { ok: false, code: "wrong_details" };
+  if (!session) {
+    // A try that lost to a password change or a removal is still this email's 10th failed try.
+    const minutes = await pausedNow(accounts, { subject, now });
+    if (minutes > 0) return { ok: false, code: "paused", minutes };
+    return { ok: false, code: "wrong_details" };
+  }
   return { ok: true, account: { id: account.id, email: account.email }, token: session.token };
 }

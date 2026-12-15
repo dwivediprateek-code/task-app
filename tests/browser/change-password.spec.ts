@@ -214,6 +214,72 @@ test("AC-007.2 after 10 wrong current passwords, changing pauses and says so", a
   await expectAccessible();
 });
 
+test("AC-007.1 reopening clears the old message, and Change password cannot close while saving", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await openSettings(page);
+  const toggle = page.getByRole("button", { name: "Change password" });
+  const gate: { release: () => void } = { release: () => undefined };
+  const held = new Promise<void>((resolve) => {
+    gate.release = () => resolve();
+  });
+  const started: { mark: () => void } = { mark: () => undefined };
+  const whenHeld = new Promise<void>((resolve) => {
+    started.mark = () => resolve();
+  });
+  let first = true;
+  await page.route("**/api/password", async (route) => {
+    if (first) {
+      first = false;
+      started.mark();
+      await held;
+    }
+    return route.continue();
+  });
+  await use(toggle);
+  await page.getByLabel("Current password").fill("correct horse");
+  await page.getByLabel("New password").fill("a brand new password");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await whenHeld;
+
+  await expect(toggle).toBeDisabled();
+  await expect(page.getByLabel("Current password")).toBeVisible();
+  gate.release();
+  await expect(page.getByRole("status")).toHaveText(changedMessage);
+  await expect(toggle).toBeEnabled();
+
+  await use(toggle);
+  await expect(page.getByRole("status")).toHaveText("");
+  await expect(page.getByLabel("Current password")).toBeVisible();
+  await use(page.getByRole("button", { name: "Cancel" }));
+  await page.unroute("**/api/password");
+});
+
+test("AC-007.5 if Settings loses to a reset link, it says the current password no longer works", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await openSettings(page);
+  await use(page.getByRole("button", { name: "Change password" }));
+  await page.getByLabel("Current password").fill("correct horse");
+  await page.getByLabel("New password").fill("a brand new password");
+  await page.route("**/api/password", (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "signed_out" }),
+    }),
+  );
+  await use(page.getByRole("button", { name: "Save password" }));
+  await expect(page.getByText(wrongCurrent)).toBeVisible();
+  await expect(page.getByLabel("Current password")).toHaveValue("correct horse");
+  await expect(page.getByLabel("New password")).toHaveValue("a brand new password");
+  await page.unroute("**/api/password");
+});
+
 test("AC-007.1 and AC-007.2 Change password opens with focus; Cancel and success return focus and empty the boxes", async ({
   page,
   use,

@@ -3,11 +3,11 @@ import { z } from "zod";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/open-database.ts";
 import {
+  usePasswordLink as applyPasswordLink,
   changePassword,
   checkPasswordLink,
   type PasswordHasher,
   passwordHasher,
-  usePasswordLink,
 } from "../features/accounts/index.ts";
 import { requiresSignIn, sessionTokenOf, setSessionCookie } from "./signed-in.ts";
 
@@ -76,8 +76,7 @@ export function registerPasswordRoutes(server: FastifyInstance, deps: PasswordDe
     if (!body.success) return reply.code(410).send({ code: "link_ended" });
 
     const oldToken = sessionTokenOf(request, deps.config);
-    // biome-ignore lint/correctness/useHookAtTopLevel: usePasswordLink is a server action, not a React hook.
-    const result = await usePasswordLink({
+    const result = await applyPasswordLink({
       accounts: deps.database.accounts,
       hasher,
       passwordCost: deps.passwordCost,

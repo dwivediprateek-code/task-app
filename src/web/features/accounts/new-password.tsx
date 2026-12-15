@@ -35,10 +35,12 @@ export function NewPassword({ onDone }: { onDone: (account: Account) => void }) 
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
+  const attemptRef = useRef(0);
 
   // Opening a second link in the same tab only changes the part after #, without a reload.
   useEffect(() => {
     const onHashChange = () => {
+      attemptRef.current += 1;
       takeLinkSecret();
       setAttempt((value) => value + 1);
     };
@@ -102,9 +104,12 @@ export function NewPassword({ onDone }: { onDone: (account: Account) => void }) 
       return;
     }
 
+    const startedAttempt = attemptRef.current;
     sendingRef.current = true;
     setSending(true);
     const answer = await savePasswordWithLink(secret, newPassword);
+    // A second link opened while this was on its way owns the tab now.
+    if (attemptRef.current !== startedAttempt || linkSecretNow() !== secret) return;
     sendingRef.current = false;
     setSending(false);
 

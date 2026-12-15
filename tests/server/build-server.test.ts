@@ -68,6 +68,7 @@ test("the product server has no test-only route", async () => {
     "/test/time-zone",
     "/test/reset-state",
     "/test/password-link",
+    "/test/remove-account",
   ]) {
     const response = await server.inject({
       method: "POST",

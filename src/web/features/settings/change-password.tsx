@@ -16,16 +16,24 @@ export function ChangePassword({ email }: { email: string }) {
   const [changed, setChanged] = useState(false);
   const [sending, setSending] = useState(false);
   const sendingRef = useRef(false);
+  const focusAfterClose = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     document.getElementById("change-password-current")?.focus();
   }, [open]);
 
+  useEffect(() => {
+    if (!focusAfterClose.current || open || sending) return;
+    focusAfterClose.current = false;
+    document.getElementById("change-password-button")?.focus();
+  }, [open, sending]);
+
   function openForm() {
     setCurrentError(null);
     setNewError(null);
     setProblem(null);
+    setChanged(false);
     setOpen(true);
   }
 
@@ -36,7 +44,7 @@ export function ChangePassword({ email }: { email: string }) {
     setCurrentPassword("");
     setNewPassword("");
     setOpen(false);
-    document.getElementById("change-password-button")?.focus();
+    focusAfterClose.current = true;
   }
 
   async function submit(event: FormEvent) {
@@ -63,17 +71,17 @@ export function ChangePassword({ email }: { email: string }) {
       setCurrentPassword("");
       setNewPassword("");
       setChanged(true);
+      focusAfterClose.current = true;
       setOpen(false);
-      document.getElementById("change-password-button")?.focus();
       return;
     }
-    // The session check changes the screen for these two, so the form stops here.
-    if (
-      (answer.status === 401 && answer.code === "signed_out") ||
-      (answer.status === 409 && answer.code === "other_account")
-    ) {
+    if (answer.status === 401 && answer.code === "signed_out") {
+      // A reset link may have signed this browser in to the same account, so the screen stays
+      // here; if the session really ended, the screen changes to Sign in instead.
+      setCurrentError(messages.currentPasswordWrong);
       return;
     }
+    if (answer.status === 409 && answer.code === "other_account") return;
     if (answer.status === 422 && answer.fields?.["newPassword"]) {
       setNewError(messages.passwordLength);
       return;
@@ -99,6 +107,7 @@ export function ChangePassword({ email }: { email: string }) {
         id="change-password-button"
         type="button"
         variant="quiet"
+        disabled={sending}
         aria-expanded={open}
         {...(open ? { "aria-controls": "change-password-form" } : {})}
         onClick={() => (open ? closeForm() : openForm())}

@@ -20,7 +20,8 @@ export function minutesPaused(tries: readonly Date[], now: Date): number {
   if (newest - tenth >= pauseMs) return 0;
   const left = newest + pauseMs - now.getTime();
   if (left <= 0) return 0;
-  return Math.ceil(left / 60_000);
+  // A try from a later request may already be stored while an older one is still being checked.
+  return Math.min(pauseMs / 60_000, Math.ceil(left / 60_000));
 }
 
 async function newestTries(db: Kysely<AccountsTables>, subject: Buffer): Promise<Date[]> {

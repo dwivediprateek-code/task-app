@@ -83,6 +83,67 @@ test("AC-007.5 a reload keeps the link working, and a second link in the same ta
   expect(session.account.email).toBe(emailB);
 });
 
+test("AC-007.5 a second link opened while a save is on its way is not cleared by the first answer", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const emailA = await createAccountElsewhere(browser, baseURL);
+  const emailB = await createAccountElsewhere(browser, baseURL);
+  await page.goto("/sign-in");
+  const secretA = await passwordLinkSecretFor(page, emailA);
+  const secretB = await passwordLinkSecretFor(page, emailB);
+  await openResetLink(page, secretA);
+  await expect(page.getByText(`For ${emailA}`)).toBeVisible();
+  await page.getByLabel("New password").fill("first link password");
+
+  const gate: { release: () => void } = { release: () => undefined };
+  const held = new Promise<void>((resolve) => {
+    gate.release = () => resolve();
+  });
+  const started: { mark: () => void } = { mark: () => undefined };
+  const whenHeld = new Promise<void>((resolve) => {
+    started.mark = () => resolve();
+  });
+  await page.route("**/api/password-links/use", async (route) => {
+    const body = route.request().postDataJSON() as { secret?: string };
+    if (body.secret === secretA) {
+      started.mark();
+      await held;
+    }
+    return route.continue();
+  });
+  const responseA = page.waitForResponse((response) => {
+    if (!response.url().endsWith("/api/password-links/use")) return false;
+    const body = response.request().postDataJSON() as { secret?: string };
+    return body.secret === secretA;
+  });
+  await page.getByRole("button", { name: "Save password" }).click();
+  await whenHeld;
+
+  await page.evaluate((secret) => {
+    window.location.hash = `#${secret}`;
+  }, secretB);
+  await expect(page.getByText(`For ${emailB}`)).toBeVisible();
+
+  gate.release();
+  await responseA;
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+  await expect(page.getByText(`For ${emailB}`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ready" })).toHaveCount(0);
+  await expect(page.getByLabel("New password")).toHaveValue("");
+
+  await page.getByLabel("New password").fill("second link password");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  const session = (await page.evaluate(() =>
+    fetch("/api/session").then((answer) => answer.json()),
+  )) as { account: { email: string } };
+  expect(session.account.email).toBe(emailB);
+  await page.unroute("**/api/password-links/use");
+});
+
 test("AC-007.5 the secret is gone after leaving the page", async ({ page, browser, baseURL }) => {
   const email = await createAccountElsewhere(browser, baseURL);
   await page.goto("/sign-in");
