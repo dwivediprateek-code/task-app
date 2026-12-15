@@ -49,7 +49,8 @@ else
   mkdir -p "$stage"
   git -C "$LIVE_SOURCE" archive --format=tar "$sha" | tar -x -C "$stage" \
     || { cleanup_stage; die "could not copy the new version"; }
-  if ! (cd "$stage" && npm ci && npm run -s typecheck && npm run build) >/dev/null 2>&1; then
+  # Releases have no .git, so npm must not try the repo's prepare hook.
+  if ! (cd "$stage" && npm ci --ignore-scripts && npm run -s typecheck && npm run build) >/dev/null 2>&1; then
     cleanup_stage
     die "the new version did not build"
   fi
