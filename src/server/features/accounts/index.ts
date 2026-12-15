@@ -1,3 +1,4 @@
+export { type ChangePasswordResult, changePassword } from "./change-password.ts";
 export { emailKey } from "./email-key.ts";
 export {
   defaultPasswordCost,
@@ -8,14 +9,17 @@ export {
 } from "./passwords.ts";
 export {
   deleteExpiredSessions,
+  endOtherSessions,
   endSession,
   newSessionToken,
   readSession,
   sessionCookieSeconds,
+  sessionIsFor,
   sessionLifetimeMs,
   startSession,
   type UsedSession,
 } from "./sessions.ts";
+export { setPassword } from "./set-password.ts";
 export { type SignInResult, signIn } from "./sign-in.ts";
 export { type SignUpFields, type SignUpResult, signUp } from "./sign-up.ts";
 export { signedUpAt } from "./signed-up.ts";

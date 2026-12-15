@@ -40,6 +40,30 @@ export async function endSession(db: Kysely<AccountsTables>, token: string): Pro
   await db.deleteFrom("sessions").where("token_hash", "=", tokenHash(token)).execute();
 }
 
+/** Ends every session of the account except the one this browser is keeping (AC-007.1). */
+export async function endOtherSessions(
+  db: Kysely<AccountsTables>,
+  { accountId, keepToken }: { accountId: string; keepToken?: string },
+): Promise<void> {
+  let query = db.deleteFrom("sessions").where("account_id", "=", accountId);
+  if (keepToken) query = query.where("token_hash", "!=", tokenHash(keepToken));
+  await query.execute();
+}
+
+/** Whether this browser's session is still there for this account (AC-007.2). */
+export async function sessionIsFor(
+  db: Kysely<AccountsTables>,
+  { token, accountId }: { token: string; accountId: string },
+): Promise<boolean> {
+  const session = await db
+    .selectFrom("sessions")
+    .select("id")
+    .where("token_hash", "=", tokenHash(token))
+    .where("account_id", "=", accountId)
+    .executeTakeFirst();
+  return !!session;
+}
+
 export type UsedSession = { accountId: string; renewed: boolean };
 
 /**

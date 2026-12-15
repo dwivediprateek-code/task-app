@@ -16,6 +16,7 @@ const publicRoutes = [
 ];
 const triedFromSecondAccount = [
   "DELETE /api/session",
+  "POST /api/password",
   "GET /api/places",
   "GET /api/projects",
   "GET /api/projects/:id",
