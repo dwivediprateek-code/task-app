@@ -1,12 +1,15 @@
 import type { Kysely } from "kysely";
+import { isWellFormedEmail } from "../../../shared/account-details.ts";
 import type { AccountsTables } from "../../db/tables.ts";
 import { emailKey } from "./email-key.ts";
 import type { PasswordHasher } from "./passwords.ts";
 import { startSession } from "./sessions.ts";
+import { forgetTries, pausedNow, reserveTry, signInSubject } from "./tries.ts";
 
 export type SignInResult =
   | { ok: true; account: { id: string; email: string }; token: string }
-  | { ok: false; code: "wrong_details" };
+  | { ok: false; code: "wrong_details" }
+  | { ok: false; code: "paused"; minutes: number };
 
 /**
  * AC-001.2: a wrong email and a wrong password give the same answer after the same password
@@ -29,27 +32,52 @@ export async function signIn({
   unknownEmailHash: string;
   oldToken?: string;
 }): Promise<SignInResult> {
+  // AC-007.3: a badly formed email can't have an account, so it is never counted.
+  if (!isWellFormedEmail(email)) {
+    await hasher.verify(password, unknownEmailHash);
+    return { ok: false, code: "wrong_details" };
+  }
+
+  const subject = signInSubject(email);
+  const reserved = await reserveTry(accounts, { subject, now });
+  if (!reserved.ok) return { ok: false, code: "paused", minutes: reserved.minutes };
+
   const account = await accounts
     .selectFrom("accounts")
     .select(["id", "email", "password_hash"])
     .where("email_key", "=", emailKey(email))
     .executeTakeFirst();
 
-  if (!account) {
+  let passwordRight = false;
+  if (account) {
+    passwordRight = await hasher.verify(password, account.password_hash);
+  } else {
     await hasher.verify(password, unknownEmailHash);
-    return { ok: false, code: "wrong_details" };
   }
-  if (!(await hasher.verify(password, account.password_hash))) {
+
+  if (!account || !passwordRight) {
+    const minutes = await pausedNow(accounts, { subject, now });
+    if (minutes > 0) return { ok: false, code: "paused", minutes };
     return { ok: false, code: "wrong_details" };
   }
 
-  // Signing in ends any session this browser already had, in one transaction with the new one.
-  const { token } = await accounts.transaction().execute((transaction) =>
-    startSession(transaction, {
-      accountId: account.id,
+  // AC-007.1: a change or removal that got there first wins. The row is locked before the session
+  // starts, and the hash is checked again, so an old password never leaves a session behind.
+  const session = await accounts.transaction().execute(async (transaction) => {
+    const row = await transaction
+      .selectFrom("accounts")
+      .select(["id", "email", "password_hash"])
+      .where("id", "=", account.id)
+      .forShare()
+      .executeTakeFirst();
+    if (!row || row.password_hash !== account.password_hash) return null;
+    await forgetTries(transaction, [subject]);
+    return startSession(transaction, {
+      accountId: row.id,
       now,
       ...(oldToken ? { oldToken } : {}),
-    }),
-  );
-  return { ok: true, account: { id: account.id, email: account.email }, token };
+    });
+  });
+  if (!session) return { ok: false, code: "wrong_details" };
+  return { ok: true, account: { id: account.id, email: account.email }, token: session.token };
 }

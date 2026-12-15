@@ -9,6 +9,7 @@ import {
   type PasswordHasher,
   readSession,
   signIn,
+  signInSubject,
   signUp,
   startSession,
   verifyPassword,
@@ -352,6 +353,150 @@ describe("AC-001.2 signing in and out", () => {
       .where("account_id", "=", result.account.id)
       .execute();
     expect(sessions).toHaveLength(0);
+  });
+});
+
+describe("AC-007.3 pause after failed tries", () => {
+  function signInAttempt(email: string, password: string, when = now) {
+    return signIn({
+      accounts: database.accounts,
+      hasher,
+      now: when,
+      email,
+      password,
+      unknownEmailHash,
+    });
+  }
+
+  function rowsFor(email: string) {
+    return owner
+      .selectFrom("failed_tries")
+      .select("id")
+      .where("subject", "=", signInSubject(email))
+      .execute();
+  }
+
+  test("the 10th wrong answer says paused, and the right password is then refused", async () => {
+    const email = "pause@example.com";
+    expect((await signUpHere({ email })).ok).toBe(true);
+    for (let i = 0; i < 9; i += 1) {
+      expect(await signInAttempt(email, "wrong horse")).toEqual({
+        ok: false,
+        code: "wrong_details",
+      });
+    }
+    expect(await signInAttempt(email, "wrong horse")).toEqual({
+      ok: false,
+      code: "paused",
+      minutes: 15,
+    });
+
+    count();
+    expect(await signInAttempt(email, "correct horse", at(now, 5 * 60 * 1000))).toEqual({
+      ok: false,
+      code: "paused",
+      minutes: 10,
+    });
+    expect(calls.verify).toBe(0);
+    expect(await rowsFor(email)).toHaveLength(10);
+  });
+
+  test("tries during a pause don't extend it, and afterwards the count starts again from none", async () => {
+    const email = "not-longer@example.com";
+    expect((await signUpHere({ email })).ok).toBe(true);
+    for (let i = 0; i < 10; i += 1) await signInAttempt(email, "wrong horse");
+    expect(await rowsFor(email)).toHaveLength(10);
+
+    expect(await signInAttempt(email, "wrong horse", at(now, 10 * 60 * 1000))).toEqual({
+      ok: false,
+      code: "paused",
+      minutes: 5,
+    });
+    expect(await rowsFor(email)).toHaveLength(10);
+
+    expect(await signInAttempt(email, "wrong horse", at(now, 15 * 60 * 1000))).toEqual({
+      ok: false,
+      code: "wrong_details",
+    });
+    expect((await signInAttempt(email, "correct horse", at(now, 15 * 60 * 1000))).ok).toBe(true);
+    expect(await rowsFor(email)).toEqual([]);
+  });
+
+  test("a right password clears the count", async () => {
+    const email = "right-clears@example.com";
+    expect((await signUpHere({ email })).ok).toBe(true);
+    for (let i = 0; i < 9; i += 1) await signInAttempt(email, "wrong horse");
+    expect((await signInAttempt(email, "correct horse")).ok).toBe(true);
+    expect(await rowsFor(email)).toEqual([]);
+
+    for (let i = 0; i < 9; i += 1) {
+      expect(await signInAttempt(email, "wrong horse")).toEqual({
+        ok: false,
+        code: "wrong_details",
+      });
+    }
+    expect((await signInAttempt(email, "correct horse")).ok).toBe(true);
+  });
+
+  test("an unknown email gives the same answers after the same password work", async () => {
+    const known = "known-pause@example.com";
+    const unknown = "nobody-pause@example.com";
+    expect((await signUpHere({ email: known })).ok).toBe(true);
+
+    count();
+    for (let i = 0; i < 10; i += 1) {
+      const fromUnknown = await signInAttempt(unknown, "wrong horse");
+      const fromKnown = await signInAttempt(known, "wrong horse");
+      expect(fromUnknown).toEqual(fromKnown);
+    }
+    expect(calls.verify).toBe(20);
+    expect(await signInAttempt(unknown, "correct horse")).toEqual({
+      ok: false,
+      code: "paused",
+      minutes: 15,
+    });
+    expect(await signInAttempt(known, "correct horse")).toEqual({
+      ok: false,
+      code: "paused",
+      minutes: 15,
+    });
+  });
+
+  test("a badly formed email is never counted", async () => {
+    const before = await owner.selectFrom("failed_tries").select("id").execute();
+    count();
+    expect(await signInAttempt("not an email", "wrong horse")).toEqual({
+      ok: false,
+      code: "wrong_details",
+    });
+    expect(calls.verify).toBe(1);
+    for (let i = 0; i < 12; i += 1) {
+      expect(await signInAttempt("not an email", "wrong horse")).toEqual({
+        ok: false,
+        code: "wrong_details",
+      });
+    }
+    expect(await owner.selectFrom("failed_tries").select("id").execute()).toHaveLength(
+      before.length,
+    );
+  });
+
+  test("another email, signed-in people and sign-up are unaffected", async () => {
+    const paused = "paused-one@example.com";
+    const signedUp = await signUpHere({ email: paused });
+    expect(signedUp.ok).toBe(true);
+    if (!signedUp.ok) return;
+    for (let i = 0; i < 10; i += 1) await signInAttempt(paused, "wrong horse");
+    expect(await signInAttempt(paused, "correct horse")).toEqual({
+      ok: false,
+      code: "paused",
+      minutes: 15,
+    });
+
+    expect(await readSession(database.accounts, { token: signedUp.token, now })).not.toBeNull();
+    expect((await signUpHere({ email: "other-safe@example.com" })).ok).toBe(true);
+    expect((await signInAttempt("other-safe@example.com", "correct horse")).ok).toBe(true);
+    expect((await signUpHere({ email: "new-while-paused@example.com" })).ok).toBe(true);
   });
 });
 

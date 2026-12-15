@@ -99,7 +99,12 @@ export function registerSessionRoutes(server: FastifyInstance, deps: SessionDeps
       unknownEmailHash: deps.unknownEmailHash,
       ...(oldToken ? { oldToken } : {}),
     });
-    if (!result.ok) return reply.code(401).send({ code: "wrong_details" });
+    if (!result.ok) {
+      if (result.code === "paused") {
+        return reply.code(429).send({ code: "paused", minutes: result.minutes });
+      }
+      return reply.code(401).send({ code: "wrong_details" });
+    }
 
     setSessionCookie(reply, deps.config, result.token);
     return { account: result.account };
