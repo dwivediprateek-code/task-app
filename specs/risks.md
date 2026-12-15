@@ -6,7 +6,7 @@
 | 2 | **Real use starts too late for the success measure** | Medium | High | Ordered so the weekly reset comes before extras. See the dates in the [roadmap](roadmap.md). After 007 on 15 December, 008 still fits before 16 January | After feature 008 |
 | 3 | One account sees another's tasks | Low | Severe | Enforced in the database and the code, and tested on every route | Every feature |
 | 4 | We write our own sign-in and get it wrong | Low | High | Small, uses only standard parts, and got independent reviews for 001 and 007 (ADR 0005) | Any change to sign-in, reset links or removal |
-| 5 | The app upsets your other apps on this computer | Low | High | Own ports, containers, cookies and link, and no settings that act on the whole computer name | Feature 008 (001 was checked) |
+| 5 | The app upsets your other apps on this computer | Low | High | Own ports, containers, cookies and link, and no settings that act on the whole computer name | When adding another app or changing a link (001 and 008 checked) |
 | 6 | Your other apps can receive this app's sign-in cookie, because they share a computer name | Certain, low harm | Low now | Fine while every app is yours | Must change before anyone else's data |
 | 7 | iPhone clears unsent thoughts | Low | Medium | Home Screen install, and a "Waiting to send" mark | Feature 010 |
 | 8 | Real Safari behaves differently from the test version | Medium | Medium | The owner tries each feature on a real iPhone | Every feature |
@@ -17,6 +17,7 @@
 | 13 | **A Later task changes by itself when its day comes, so a bug could lose its place, project or dates without anyone pressing anything** | Low | Medium | One function does it, inside the account's lock; the tests count every other task before and after, and the note line says what the task lost | If bring-back code changes, or before real use |
 | 14 | The 005 date-line browser tests fail when the computer's local day is ahead of UTC for a few hours after local midnight (before UTC midnight) | Certain in that window | Low: check fails on older tests, nothing a person sees | Run `TZ=UTC bash scripts/check.sh` in that window; the product uses the account's day and is not affected | Fix the two 005 tests to pick zones against UTC as well as the local day |
 | 15 | A live update or restore damages real tasks | Low | Severe | Stop the app before copying, check each copy by restoring it into a throwaway database, restore on any failure, keep the last 10 owner-only copies and the previous release; every update path is tested on `test_` databases before touching live | Before changing how releases or copies work |
+| 16 | A later change to `livectl` or the systemd unit does not reach the installed live copy through `livectl update` | Medium | Low: start, stop, logs or boot settings can drift from the tested release | Update the installed `livectl` and unit alongside a release that changes them, and test both on a temporary live root first | Before changing `scripts/live.sh` or `taskapp-live.service.in` |
 
 ## Debt taken on purpose
 
