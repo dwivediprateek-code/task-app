@@ -895,3 +895,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** The database roles already stop the server from changing an email, making a reset link or removing an account (D-091). Keeping the owner and superuser passwords out of the service process is the same boundary in the operating system, and costs one more file.
 - **Date:** 2026-12-15
 - **Affects:** feature 008, N-003, N-004
+
+## D-096 · Architecture · Costly
+
+- **Question:** Is the live deployment layout in feature 008's plan agreed?
+- **Answer:** Yes: immutable releases under `taskapp-live` selected by a `current` symlink; a systemd user unit with lingering; a separate live database container and volume; stop, copy, check, migrate and switch on update, with rollback; the last 10 owner-only copies; runtime and admin secrets split. Recorded in [ADR 0009](../adr/0009-live-copy-releases.md).
+- **Decided by:** Owner accepted the recommendation ("go") to the plan summary.
+- **Why:** It keeps real use apart from the preview and makes rollback a symlink switch instead of a rebuild. It adds no package or database migration, and the owner already approved the live machine changes and address in D-093.
+- **Date:** 2026-12-15
+- **Affects:** feature 008, N-003, N-004, N-005, N-007

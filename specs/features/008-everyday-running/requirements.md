@@ -1,6 +1,6 @@
 # 008 Everyday running
 
-Status: Draft
+Status: Approved
 Implements: N-003, N-004, N-005, N-007
 Devices: phone, desktop
 
@@ -103,6 +103,7 @@ Each one a person can see is checked by touch on a phone, and by keyboard and mo
 - Both copies may run at the same time, and neither changes the other's address, link, cookie name, database or files.
 - The live app listens only on `127.0.0.1`; Tailscale carries the phone and desktop traffic.
 - No new package is needed for this feature unless the plan names one and the owner approves it.
+- The live release, service and backup layout is recorded in [ADR 0009](../../../docs/adr/0009-live-copy-releases.md).
 
 ## Out of scope
 
