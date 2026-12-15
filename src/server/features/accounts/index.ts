@@ -1,6 +1,14 @@
 export { type ChangePasswordResult, changePassword } from "./change-password.ts";
 export { emailKey } from "./email-key.ts";
 export {
+  type CheckedPasswordLink,
+  checkPasswordLink,
+  type MadePasswordLink,
+  makePasswordLink,
+  type UsePasswordLinkResult,
+  usePasswordLink,
+} from "./password-links.ts";
+export {
   defaultPasswordCost,
   hashPassword,
   type PasswordHasher,
