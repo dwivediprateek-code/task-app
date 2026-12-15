@@ -83,6 +83,7 @@ The product never names or hints at the method that inspired it (D-024).
   - 1 to 8 places. Names are 1 to 20 characters and unique within the account, ignoring case.
   - Eight fixed colours. Two places can't share one.
   - "Anywhere" can't be renamed or deleted. Deleting another place moves its tasks to Anywhere, after saying how many.
+  - Places are changed in Settings. A new place goes at the end with the first free colour. Choosing a colour another place has swaps the two. Places move by dragging, or by "Move up" and "Move down" (D-097).
 
 ### R-005 Sort a loose end
 
@@ -153,7 +154,7 @@ The product never names or hints at the method that inspired it (D-024).
 - **Requirement:** a task can have a due date, a "bring back on" date, or both.
 - **Why:** D-017
 - **Rules and limits:**
-  - Dates are days without a time, in the account's time zone. The zone is set from the browser at sign-up and can be changed in Settings.
+  - Dates are days without a time, in the account's time zone. The zone is set from the browser at sign-up and can be changed in Settings. A change keeps every saved date and moves only "today". Settings offers this device's zone when it differs (D-098).
   - **Due** never hides a task. It shows "due today", "due Friday" or "overdue since 4 Dec".
   - **Bring back on** hides a Ready task until that day starts, then it appears in Ready.
   - It also works for Later: on that day the task becomes a loose end again, to be sorted afresh. Its note says the due date and project it had (D-075). With others tasks can't have one.
@@ -180,7 +181,7 @@ The product never names or hints at the method that inspired it (D-024).
   - Progress is saved on the server after every answer. A cleared step stays cleared, even if something new is added.
   - If an answer in step 4 or 5 leaves a project stuck, the app asks "What's next for (project)?" as in R-006. "Not now" doesn't stop the reset from counting (D-082).
   - An unfinished reset can be resumed for 7 days from its start. After that, or after one ends, the next one started begins from step 1.
-  - Reset day is Sunday unless changed in Settings. After a change, the current reset week runs until the new day next comes round, and past weeks keep the dates they had. A **reset week** starts on reset day and lasts until the next one, in the account's time zone, so a Sunday reset done on Monday still counts for that week.
+  - Reset day is Sunday unless changed in Settings. After a change, the current reset week runs until the new day next comes round, and past weeks keep the dates they had. "Next comes round" is after today, so the week runs 1 to 13 days. A change not yet started can be replaced or cancelled (D-099). A **reset week** starts on reset day and lasts until the next one, in the account's time zone, so a Sunday reset done on Monday still counts for that week.
   - A reset counts for the reset week it ends in. Any number can be done, but one week counts once.
   - Until the current reset week has a counted reset, Ready shows one line: "Time for your weekly reset", or "Carry on with your weekly reset" if one is unfinished. Dismissing it hides it for the rest of that reset week. It first shows on the first reset day after the day of sign-up.
 

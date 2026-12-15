@@ -904,3 +904,48 @@ After the spec is frozen, change notes go here too.
 - **Why:** It keeps real use apart from the preview and makes rollback a symlink switch instead of a rebuild. It adds no package or database migration, and the owner already approved the live machine changes and address in D-093.
 - **Date:** 2026-12-15
 - **Affects:** feature 008, N-003, N-004, N-005, N-007
+
+## D-097 · Experience · Cheap
+
+- **Question:** How should changing places work where the frozen R-004 leaves it open?
+- **Answer:** Places are changed in a "Places" section at the top of Settings. A new place goes at the end, with the first colour no other place has. Choosing a colour another place has swaps the two and says so. Places move by dragging with a mouse or a finger, and by "Move up" and "Move down" buttons for the keyboard and screen readers. Names lose spaces at either end, and no place but Anywhere can be called Anywhere. Deleting asks first with the number of tasks, in any state, that will move to Anywhere, then says how many did. There is no undo for it. Every change saves straight away, except a name, which saves on its button or Enter.
+- **Decided by:** Agent default, except dragging, which the owner added ("go, add dragging")
+- **Why:** With 8 places all 8 colours are used, so without a swap no colour could ever change. The agent proposed buttons only, to avoid a new package or a lot of hand-made code. The owner wants dragging as well, so the buttons stay for keyboard and screen readers, and the plan weighs a package against hand-made code. Undo would mean remembering which tasks moved; asking first costs less.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, R-004, AC-009.1 to AC-009.8
+
+## D-098 · Business rules · Cheap
+
+- **Question:** What does changing the time zone change?
+- **Answer:** Only "today". Every saved date stays the same date, and what is overdue, due today, coming back, and the reset week follow the new zone. A Later task that already came back to Unsorted stays there. The zone is chosen from the full list the browser knows, and Settings offers this device's zone when it differs from the account's. Nowhere else mentions it.
+- **Decided by:** Agent default
+- **Why:** Dates are days without a time (R-009), so moving them would change what the person wrote. Undoing a return to Unsorted would mean guessing what was sorted since. One line in Settings is enough for someone who travels, without nagging on every screen.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, R-009, AC-009.9
+
+## D-099 · Business rules · Cheap
+
+- **Question:** How does a reset day change work, given that past weeks keep their dates?
+- **Answer:** "Until the new day next comes round" means after today, so the current reset week ends the day before the next one and lasts 1 to 13 days. Settings says when this week ends and when the new weeks start. Choosing again before then replaces the change, and choosing the current day cancels it. Each change is kept, with the first day it starts a week, so past weeks and "Resets finished" can be worked out. "Resets finished" counts reset weeks of any length. A dismissed reminder stays hidden for the whole stretched week. The first reminder after sign-up follows the new day.
+- **Decided by:** Agent default. Adds detail to the frozen R-010
+- **Why:** Starting the new week today would split today across two weeks, and a reset done this morning could land in the wrong one. Keeping each change is the only way past weeks keep their dates without storing every week. A change during the six measured weeks shifts the target dates by a few days, which the success measure already allows by counting reset weeks.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, R-010, success measure, data model, AC-009.10, AC-009.11
+
+## D-100 · Scope · Cheap
+
+- **Question:** Does the spec for feature 009 need an independent review?
+- **Answer:** No. The independent code review in `sdd-validate` still happens, and looks hardest at which week a reset counts for after a reset day change.
+- **Decided by:** Agent default
+- **Why:** It doesn't touch sign-in, payments or new personal data. The database change adds a table, a column and rules that every saved place already meets. Moving tasks to Anywhere is something the person asks for, after being told how many.
+- **Date:** 2026-12-15
+- **Affects:** feature 009
+
+## D-101 · Scope · Cheap
+
+- **Question:** Is the spec for feature 009 approved?
+- **Answer:** Yes, with D-097 to D-100 and dragging added to reordering, including the detail they add to the frozen R-004, R-009 and R-010.
+- **Decided by:** Owner, who replied "go, add dragging" to the draft
+- **Why:** The draft offered buttons only for reordering. The owner kept the rest and asked for dragging too.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, R-004, R-009, R-010, data model
