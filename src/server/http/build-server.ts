@@ -8,9 +8,14 @@ import Fastify, { type FastifyInstance, LogController, type RouteOptions } from 
 import type { Health } from "../../shared/health.ts";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/open-database.ts";
-import { defaultPasswordCost, hashPassword } from "../features/accounts/index.ts";
+import {
+  defaultPasswordCost,
+  hashPassword,
+  type PasswordHasher,
+} from "../features/accounts/index.ts";
 import { registerErrorsAndLogs } from "./errors-and-logs.ts";
 import { isOwnAddress } from "./own-address.ts";
+import { registerPasswordRoutes } from "./password-routes.ts";
 import { registerPlaceRoutes } from "./place-routes.ts";
 import { registerProjectRoutes } from "./project-routes.ts";
 import { registerResetRoutes } from "./reset-routes.ts";
@@ -31,6 +36,8 @@ type Options = {
   logStream?: Writable;
   /** Only the every-route test gives this: it needs to see each route as it is added. */
   onRoute?: (route: RouteOptions) => void;
+  /** Only tests give this: a hasher that can wait, so a race can be held open. */
+  hasher?: PasswordHasher;
 };
 
 export async function buildServer({
@@ -42,6 +49,7 @@ export async function buildServer({
   log = false,
   logStream,
   onRoute,
+  hasher,
 }: Options): Promise<FastifyInstance> {
   const server = Fastify({
     logger: log ? (logStream ? { level: "info", stream: logStream } : true) : false,
@@ -103,6 +111,14 @@ export async function buildServer({
     now,
     passwordCost,
     unknownEmailHash,
+    ...(hasher ? { hasher } : {}),
+  });
+  registerPasswordRoutes(server, {
+    database,
+    config,
+    now,
+    passwordCost,
+    ...(hasher ? { hasher } : {}),
   });
   registerPlaceRoutes(server, { database, config, now });
   registerProjectRoutes(server, { database, config, now });

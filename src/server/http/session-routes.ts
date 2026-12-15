@@ -42,10 +42,9 @@ export function registerSessionRoutes(server: FastifyInstance, deps: SessionDeps
     if (!token) return { account: null };
 
     const session = await readSession(deps.database.accounts, { token, now: deps.now() });
-    if (!session) {
-      clearSessionCookie(reply, deps.config);
-      return { account: null };
-    }
+    // AC-007.5: a check that finds no session never clears the cookie. Another tab may have just
+    // signed this browser in; only signing out clears the cookie.
+    if (!session) return { account: null };
     if (session.renewed) setSessionCookie(reply, deps.config, token);
 
     const account = await deps.database.accounts
@@ -53,11 +52,8 @@ export function registerSessionRoutes(server: FastifyInstance, deps: SessionDeps
       .select(["id", "email"])
       .where("id", "=", session.accountId)
       .executeTakeFirst();
-    if (!account) {
-      // The session outlived its account; don't keep a cookie that can never work.
-      clearSessionCookie(reply, deps.config);
-      return { account: null };
-    }
+    // The session outlived its account; it does nothing and the next sign-in replaces it.
+    if (!account) return { account: null };
     return { account };
   });
 
@@ -99,7 +95,12 @@ export function registerSessionRoutes(server: FastifyInstance, deps: SessionDeps
       unknownEmailHash: deps.unknownEmailHash,
       ...(oldToken ? { oldToken } : {}),
     });
-    if (!result.ok) return reply.code(401).send({ code: "wrong_details" });
+    if (!result.ok) {
+      if (result.code === "paused") {
+        return reply.code(429).send({ code: "paused", minutes: result.minutes });
+      }
+      return reply.code(401).send({ code: "wrong_details" });
+    }
 
     setSessionCookie(reply, deps.config, result.token);
     return { account: result.account };

@@ -55,7 +55,7 @@ One server program sends the screens and answers their requests. There are no ot
 1. Every product table has `account_id` and a database rule: a row is visible only if it belongs to the account named for this request. If no account is named, nothing is visible.
 2. The server does all product work through one function that opens a transaction, names the account, then runs. Nothing else can get a product connection.
 3. Links between records include the account, for example (`account_id`, `project_id`), so a task can't point at someone else's project.
-4. Three database roles. **Owner** changes tables. **Accounts** handles sign-in and can't read tasks. It may add a new account's places, but not read them, so both are saved together. **Product** handles tasks and can't read password hashes. Neither working role owns tables or can switch the rules off.
+4. Three database roles. **Owner** changes tables and is the only one that makes reset links or removes accounts. **Accounts** handles sign-in and can't read tasks. It may add a new account's places, but not read them, so both are saved together; it may change only an account's password hash and `updated_at`, never its email; it can read and delete reset links and count failed tries. **Product** handles tasks and can't read password hashes, reset links or failed tries. Neither working role owns tables or can switch the rules off.
 5. Tests try every route from a second account. A new route with no such test fails the check.
 
 ## Sign-in
@@ -63,6 +63,11 @@ One server program sends the screens and answers their requests. There are no ot
 A random 256-bit token sits in a cookie that scripts can't read, and only its hash is stored. Every change must come from the app's own address, checked by the server against a list in its settings.
 
 Tabs share one cookie, so each page also says which account it was opened for. If the browser has since signed in to another, the server refuses and does nothing.
+
+- Signing in, changing the password, using a reset link and removing an account all lock the account's row, so whichever comes second sees what the first did. A sign-in starts a session only if the password hash it checked is still the stored one.
+- Failed tries for signing in and for changing the password are counted separately in PostgreSQL before the password is checked, so tries sent at the same moment can't pass the limit of 10 in 15 minutes. They are stored as a hash of the email or account, never in readable form.
+- A reset link's 256-bit secret sits after `#`, which browsers never send; the page moves it into that tab's `sessionStorage` and out of the address bar before the router starts. Only its hash is stored, one per account. A newer link replaces it; setting a password ends every earlier session and both kinds of pause. Only the owner role can make a link or remove an account.
+- A check that finds no session never clears the cookie: one already on its way from another tab must not wipe a new sign-in. Only signing out clears it.
 
 ## Sharing this computer with other apps
 
@@ -89,7 +94,7 @@ Tests use throwaway databases named `test_…` and refuse to run against any oth
 - Moments are in UTC, and days are worked out in the account's time zone. A due date or a "bring back on" day is a plain day, with no time and no time zone, and compares as text.
 - The server sends the day it is with every task and project answer, so a device set to another time zone never decides which day it is.
 - "Bring back on" for a Later task is applied when that account's lists are next loaded. It gives the same result however often it runs, and works if the computer was off that day. A Later project's tasks wait for the project instead.
-- At server start and once a day, the server removes Trash older than 30 days in small batches. Old sessions are removed at start and every hour.
+- At server start and once a day, the server removes Trash older than 30 days in small batches. Old sessions, failed tries over an hour old and reset links past their hour are removed at start and every hour.
 
 ## Changes sent by a device
 

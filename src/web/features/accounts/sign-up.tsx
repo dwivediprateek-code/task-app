@@ -6,7 +6,7 @@ import { signUpHere, useSignedIn } from "../../data/session.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { Button } from "../../ui/button.tsx";
 import { TextField } from "../../ui/field.tsx";
-import { PasswordField } from "./password-field.tsx";
+import { PasswordField } from "../../ui/password-field.tsx";
 import "./accounts.css";
 
 type Problems = { email?: string; password?: string; form?: string };

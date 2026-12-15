@@ -1,6 +1,10 @@
 import { readConfig } from "./config.ts";
 import { openDatabase } from "./db/open-database.ts";
-import { deleteExpiredSessions } from "./features/accounts/index.ts";
+import {
+  deleteExpiredLinks,
+  deleteExpiredSessions,
+  deleteOldTries,
+} from "./features/accounts/index.ts";
 import { purgeTrash } from "./features/tasks/index.ts";
 import { buildServer } from "./http/build-server.ts";
 
@@ -9,10 +13,17 @@ const database = openDatabase(config);
 
 const server = await buildServer({ database, config, log: true });
 
-// AC-001.3: old sessions are tidied at start and every hour. A database outage at boot
-// must not stop the server: /api/health is how the owner sees that it is unreachable.
+async function tidyAccounts(): Promise<void> {
+  const now = new Date();
+  await deleteExpiredSessions(database.accounts, now);
+  await deleteOldTries(database.accounts, now);
+  await deleteExpiredLinks(database.accounts, now);
+}
+
+// AC-001.3 and AC-007: old sessions, tries and links are tidied at start and every hour. A
+// database outage at boot must not stop the server: /api/health is how the owner sees that it is unreachable.
 try {
-  await deleteExpiredSessions(database.accounts, new Date());
+  await tidyAccounts();
 } catch {
   // The next hourly pass tries again.
 }
@@ -23,7 +34,7 @@ try {
 }
 const cleanUp = setInterval(
   () => {
-    deleteExpiredSessions(database.accounts, new Date()).catch(() => undefined);
+    tidyAccounts().catch(() => undefined);
   },
   60 * 60 * 1000,
 );

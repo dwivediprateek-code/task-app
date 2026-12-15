@@ -2,6 +2,7 @@
  * The tables as Kysely sees them. Columns arrive with the feature that uses them.
  * Sign-in uses `AccountsTables`; product work uses `ProductTables`.
  */
+import type { GeneratedAlways } from "kysely";
 import type { ProjectState } from "../../shared/projects.ts";
 
 export type AccountRow = {
@@ -117,11 +118,29 @@ export type ResetSettingRow = {
   dismissed_week_starts_on: string | null;
 };
 
+/** One account's reset link, stored only as the hash of its secret (R-001, 0008). */
+export type PasswordLinkRow = {
+  account_id: string;
+  /** Only the SHA-256 of the link's secret, never the secret itself. */
+  secret_hash: Buffer;
+  expires_at: Date;
+};
+
+/** One failed try, counted before its password is checked (R-001, 0008). */
+export type FailedTryRow = {
+  id: GeneratedAlways<string>;
+  /** A SHA-256 of what was tried, never the email or account in readable form. */
+  subject: Buffer;
+  tried_at: Date;
+};
+
 /** What signing in may read and write. */
 export type AccountsTables = {
   accounts: AccountRow;
   sessions: SessionRow;
   places: PlaceRow;
+  password_links: PasswordLinkRow;
+  failed_tries: FailedTryRow;
 };
 
 /** What product work may read and write. The product connection never leaves open-database.ts. */

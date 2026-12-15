@@ -29,6 +29,22 @@ test("a failed answer keeps the question's counts", async () => {
   });
 });
 
+test("AC-007.3 a paused answer keeps the minutes left", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify({ code: "paused", minutes: 12 }), {
+          status: 429,
+          headers: { "content-type": "application/json" },
+        }),
+    ),
+  );
+
+  const answer = await request("/api/session", null, { method: "POST" });
+  expect(answer).toEqual({ ok: false, status: 429, code: "paused", minutes: 12 });
+});
+
 test("AC-001.7 no answer in 10 seconds is a failure, not a wait forever", async () => {
   const controller = new AbortController();
   const timeout = vi.spyOn(AbortSignal, "timeout");

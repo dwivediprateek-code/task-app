@@ -9,6 +9,7 @@ import { useResetSummary } from "../../data/use-reset.ts";
 import { Button } from "../../ui/button.tsx";
 import { ShortcutList } from "../../ui/shortcut-list.tsx";
 import { ShortcutSwitch } from "../../ui/shortcut-switch.tsx";
+import { ChangePassword } from "./change-password.tsx";
 import "./settings.css";
 
 /**
@@ -54,6 +55,7 @@ export function Settings({
 
       <h2>Account</h2>
       <p className="settings-email">{account.email}</p>
+      <ChangePassword email={account.email} />
 
       {finished ? (
         <>

@@ -1,5 +1,7 @@
 import { passwordMaximum, passwordMinimum } from "./account-details.ts";
 
+const minutesText = (minutes: number) => `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+
 /** The words a person reads. Kept in one place so both screens and tests say the same thing. */
 export const messages = {
   signUpNotice: "Whoever runs this computer can read what you store here.",
@@ -27,4 +29,14 @@ export const messages = {
     `Shorten the name by ${remove} ${remove === 1 ? "character" : "characters"}.`,
   doneWhenTooLong: (remove: number) =>
     `Shorten "Done when" by ${remove} ${remove === 1 ? "character" : "characters"}.`,
+  signInPaused: (minutes: number) =>
+    `Too many tries for this email. Try again in ${minutesText(minutes)}.`,
+  changePaused: (minutes: number) => `Too many tries. Try again in ${minutesText(minutes)}.`,
+  passwordHelp: "Forgot your password? Ask whoever runs this app for a reset link.",
+  passwordChanged: "Password changed. Your other devices are signed out.",
+  currentPasswordWrong: "That isn't your current password.",
+  changeUnconfirmed:
+    "Couldn't confirm the change. Your password may already have changed, so try the new one as your current password.",
+  linkEnded: "This link no longer works. Ask whoever runs this app for a new one.",
+  linkUnconfirmed: "Couldn't confirm it. Your new password may already be set.",
 } as const;

@@ -1,7 +1,9 @@
 import { Writable } from "node:stream";
+import { sql } from "kysely";
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
+import { makePasswordLink } from "../../src/server/features/accounts/index.ts";
 import { buildServer } from "../../src/server/http/build-server.ts";
 import { createTestDatabase, type TestDatabase } from "../test-database.ts";
 
@@ -17,6 +19,9 @@ const privateProject = "a project name nobody may write to the log";
 const privateDoneWhen = "a done-when nobody may write to the log";
 const privateDue = "2027-01-20";
 const privateBringBack = "2026-12-20";
+const privateNewPassword = "new-password-nobody-may-see";
+const privateResetPassword = "reset-password-nobody-may-see";
+let privateSecret = "";
 
 let real: TestDatabase;
 let database: Database;
@@ -38,7 +43,7 @@ class Collector extends Writable {
   }
 }
 
-function expectNothingPrivate(log: string): void {
+function expectNothingPrivate(log: string, extras: string[] = []): void {
   for (const secret of [
     privateEmail,
     privatePassword,
@@ -51,6 +56,7 @@ function expectNothingPrivate(log: string): void {
     privateDoneWhen,
     privateDue,
     privateBringBack,
+    ...extras,
   ]) {
     expect(log).not.toContain(secret);
   }
@@ -382,8 +388,83 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   });
   expect(resetView.statusCode).toBe(200);
 
+  // Account safety routes log their route, never a password, link secret or email.
+  const changed = await server.inject({
+    method: "POST",
+    url: "/api/password",
+    headers: projectHeaders,
+    payload: { currentPassword: privatePassword, newPassword: privateNewPassword },
+  });
+  expect(changed.statusCode).toBe(204);
+
+  const link = await makePasswordLink(real.as("owner"), {
+    email: privateEmail,
+    now: new Date("2026-12-13T09:00:00Z"),
+  });
+  expect(link.ok).toBe(true);
+  if (!link.ok) throw new Error("no reset link");
+  privateSecret = link.secret;
+
+  const checked = await server.inject({
+    method: "POST",
+    url: "/api/password-links/check",
+    headers: { origin },
+    payload: { secret: privateSecret },
+  });
+  expect(checked.statusCode).toBe(200);
+
+  const usedLink = await server.inject({
+    method: "POST",
+    url: "/api/password-links/use",
+    headers: { origin, cookie: `__Host-taskapp-preview=${cookie}` },
+    payload: { secret: privateSecret, newPassword: privateResetPassword },
+  });
+  expect(usedLink.statusCode).toBe(200);
+  const resetCookie =
+    usedLink.cookies.find(({ name }) => name === "__Host-taskapp-preview")?.value ?? privateCookie;
+  const resetHeaders = {
+    origin,
+    cookie: `__Host-taskapp-preview=${resetCookie}`,
+    "taskapp-account": accountId,
+  };
+
+  // A 500 from each new route keeps the route and status, and nothing typed.
+  await sql`revoke update (password_hash, updated_at) on accounts from taskapp_accounts`.execute(
+    real.as("owner"),
+  );
+  await sql`revoke select on password_links from taskapp_accounts`.execute(real.as("owner"));
+  try {
+    const failedChange = await server.inject({
+      method: "POST",
+      url: "/api/password",
+      headers: resetHeaders,
+      payload: { currentPassword: privateResetPassword, newPassword: privateNewPassword },
+    });
+    expect(failedChange.statusCode).toBe(500);
+    expect(failedChange.json()).toEqual({ code: "server_error" });
+
+    for (const path of ["/api/password-links/check", "/api/password-links/use"]) {
+      const failed = await server.inject({
+        method: "POST",
+        url: path,
+        headers: { origin },
+        payload: { secret: privateSecret, newPassword: privateNewPassword },
+      });
+      expect(failed.statusCode).toBe(500);
+      expect(failed.json()).toEqual({ code: "server_error" });
+    }
+  } finally {
+    await sql`grant update (password_hash, updated_at) on accounts to taskapp_accounts`.execute(
+      real.as("owner"),
+    );
+    await sql`grant select on password_links to taskapp_accounts`.execute(real.as("owner"));
+  }
+
   const written = log.lines.join("");
-  expectNothingPrivate(written);
+  expectNothingPrivate(written, [privateSecret, privateNewPassword, privateResetPassword]);
+  expect(written).toContain('"route":"/api/password"');
+  expect(written).toContain('"route":"/api/password-links/check"');
+  expect(written).toContain('"route":"/api/password-links/use"');
   expect(written).not.toContain(cookie);
   // Enough to follow what happened, and nothing more.
   expect(written).toContain('"route":"/api/accounts"');

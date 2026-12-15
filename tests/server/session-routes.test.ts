@@ -116,14 +116,14 @@ describe("AC-001.2 and AC-001.3 sessions over HTTP", () => {
     expect(response.json().account.email).toBe("who@example.com");
   });
 
-  test("an unknown session cookie is cleared and reads as signed out", async () => {
+  test("an unknown session cookie reads as signed out and is not cleared", async () => {
     const response = await send({
       method: "GET",
       url: "/api/session",
       headers: cookieHeader("not-a-real-token"),
     });
     expect(response.json()).toEqual({ account: null });
-    expect(String(response.headers["set-cookie"])).toContain("Expires=Thu, 01 Jan 1970");
+    expect(response.headers["set-cookie"]).toBeUndefined();
   });
 
   test("signing in ends this browser's old session", async () => {
@@ -271,6 +271,64 @@ describe("AC-001.12 a page opened for another account", () => {
       headers: cookieHeader(token),
     });
     expect(still.json().account.id).toBe(accountA);
+  });
+});
+
+describe("AC-007.3 pause over HTTP", () => {
+  test("the 10th wrong answer says paused, the right password is refused, and signed-in people carry on", async () => {
+    clock = new Date("2026-12-13T12:00:00Z");
+    const email = "pause-route@example.com";
+    const signedUp = await signUp(email);
+    expect(signedUp.statusCode).toBe(201);
+    const token = cookieOf(signedUp);
+
+    for (let i = 0; i < 9; i += 1) {
+      const attempt = await signIn(email, "wrong horse");
+      expect(attempt.statusCode).toBe(401);
+      expect(attempt.json()).toEqual({ code: "wrong_details" });
+    }
+    const tenth = await signIn(email, "wrong horse");
+    expect(tenth.statusCode).toBe(429);
+    expect(tenth.json()).toEqual({ code: "paused", minutes: 15 });
+
+    clock = new Date("2026-12-13T12:05:00Z");
+    const refused = await signIn(email, "correct horse");
+    expect(refused.statusCode).toBe(429);
+    expect(refused.json()).toEqual({ code: "paused", minutes: 10 });
+
+    const still = await send({
+      method: "GET",
+      url: "/api/session",
+      headers: cookieHeader(token),
+    });
+    expect(still.statusCode).toBe(200);
+    expect(still.json().account.email).toBe(email);
+  });
+
+  test("a new server still pauses", async () => {
+    clock = new Date("2026-12-13T13:00:00Z");
+    const email = "restart@example.com";
+    expect((await signUp(email)).statusCode).toBe(201);
+    for (let i = 0; i < 10; i += 1) await signIn(email, "wrong horse");
+
+    const rebuilt = await buildServer({
+      database,
+      config: { ...real.config, APP_ORIGINS: [origin] },
+      now: () => clock,
+      passwordCost: 4,
+    });
+    try {
+      const refused = await rebuilt.inject({
+        method: "POST",
+        url: "/api/session",
+        headers: { origin },
+        payload: { email, password: "correct horse" },
+      });
+      expect(refused.statusCode).toBe(429);
+      expect(refused.json()).toEqual({ code: "paused", minutes: 15 });
+    } finally {
+      await rebuilt.close();
+    }
   });
 });
 

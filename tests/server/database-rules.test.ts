@@ -23,7 +23,8 @@ test("R-002 the rule check notices each kind of mistake", async () => {
   await sql
     .raw(`
       -- Start from nothing, so the deliberately broken tables can use the real names.
-      drop table reset_items, resets, reset_settings, tasks, places, projects, sessions, accounts;
+      drop table reset_items, resets, reset_settings, tasks, places, projects, sessions,
+        failed_tries, password_links, accounts;
       drop function current_account();
 
       create table accounts (id uuid primary key, password_hash text not null);
@@ -559,5 +560,110 @@ describe("R-010 the database keeps a reset's progress honest", () => {
         .where("account_id", "=", accountId)
         .execute(),
     ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("R-001 the accounts role can change a password and handle links and tries", () => {
+  let accountId: string;
+  const at = new Date("2026-12-15T09:00:00Z");
+  const secretHash = Buffer.alloc(32, 7);
+
+  beforeAll(async () => {
+    accountId = randomUUID();
+    await real
+      .as("owner")
+      .insertInto("accounts")
+      .values({
+        id: accountId,
+        email: "safety@example.com",
+        email_key: "safety@example.com",
+        password_hash: "scrypt$17$8$1$a$b",
+        time_zone: "Europe/London",
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+  });
+
+  test("the owner can make a link, and the accounts role can read and delete it but not make one", async () => {
+    const owner = real.as("owner");
+    await owner
+      .insertInto("password_links")
+      .values({ account_id: accountId, secret_hash: secretHash, expires_at: at })
+      .execute();
+
+    const accounts = real.as("accounts");
+    const found = await accounts
+      .selectFrom("password_links")
+      .select(["account_id", "secret_hash", "expires_at"])
+      .where("account_id", "=", accountId)
+      .executeTakeFirstOrThrow();
+    expect(found.secret_hash).toEqual(secretHash);
+
+    await expect(
+      accounts
+        .insertInto("password_links")
+        .values({ account_id: accountId, secret_hash: Buffer.alloc(32, 8), expires_at: at })
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      accounts
+        .updateTable("password_links")
+        .set({ expires_at: new Date(at.getTime() + 1000) })
+        .where("account_id", "=", accountId)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+
+    await accounts.deleteFrom("password_links").where("account_id", "=", accountId).execute();
+    expect(await owner.selectFrom("password_links").selectAll().execute()).toEqual([]);
+  });
+
+  test("the accounts role can add, read and delete failed tries", async () => {
+    const accounts = real.as("accounts");
+    await accounts
+      .insertInto("failed_tries")
+      .values({ subject: secretHash, tried_at: at })
+      .execute();
+    const tries = await accounts.selectFrom("failed_tries").selectAll().execute();
+    expect(tries.map((row) => row.subject)).toEqual([secretHash]);
+    expect(typeof tries[0]?.id).toBe("string");
+
+    await accounts.deleteFrom("failed_tries").where("subject", "=", secretHash).execute();
+    expect(await real.as("owner").selectFrom("failed_tries").selectAll().execute()).toEqual([]);
+  });
+
+  test("the accounts role can change a password, but never an email and never remove an account", async () => {
+    const accounts = real.as("accounts");
+    await accounts
+      .updateTable("accounts")
+      .set({ password_hash: "scrypt$4$8$1$c$d", updated_at: at })
+      .where("id", "=", accountId)
+      .execute();
+
+    await expect(
+      accounts
+        .updateTable("accounts")
+        .set({ email: "changed@example.com" })
+        .where("id", "=", accountId)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      accounts
+        .updateTable("accounts")
+        .set({ email_key: "changed@example.com" })
+        .where("id", "=", accountId)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      accounts.deleteFrom("accounts").where("id", "=", accountId).execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  test("the product role can read neither table", async () => {
+    for (const table of ["failed_tries", "password_links"] as const) {
+      await expect(
+        sql`select * from ${sql.table(table)}`.execute(real.as("product")),
+      ).rejects.toThrow(/permission denied/);
+    }
   });
 });

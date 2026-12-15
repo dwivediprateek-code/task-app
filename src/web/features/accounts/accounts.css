@@ -31,8 +31,20 @@
   font-weight: 700;
 }
 
+/* Firefox can render a 44px flex field fractionally short on the auth pages. */
+.account-form .field-input {
+  min-height: calc(var(--touch) + 1px);
+}
+
 .account-switch {
   margin-top: 0.5rem;
+}
+
+.account-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .account-switch a {

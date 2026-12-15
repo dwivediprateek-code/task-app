@@ -36,7 +36,11 @@ async function fetchSession(): Promise<Account | null> {
   return answer.data.account;
 }
 
-export function useSession(): { state: SessionState; tryAgain: () => void } {
+export function useSession(): {
+  state: SessionState;
+  tryAgain: () => void;
+  checkedAt: number;
+} {
   const query = useQuery({
     queryKey: ["session"],
     queryFn: fetchSession,
@@ -48,23 +52,26 @@ export function useSession(): { state: SessionState; tryAgain: () => void } {
   });
 
   const tryAgain = () => void query.refetch();
+  const checkedAt = query.dataUpdatedAt;
 
   if (query.data !== undefined) {
     const server = query.data;
-    if (!server) return { state: { kind: "signed-out" }, tryAgain };
+    if (!server) return { state: { kind: "signed-out" }, tryAgain, checkedAt };
     if (pageAccount && pageAccount.id !== server.id) {
-      return { state: { kind: "other-account", account: server }, tryAgain };
+      return { state: { kind: "other-account", account: server }, tryAgain, checkedAt };
     }
-    return { state: { kind: "signed-in", account: server }, tryAgain };
+    return { state: { kind: "signed-in", account: server }, tryAgain, checkedAt };
   }
-  if (query.isError) return { state: { kind: "unreachable" }, tryAgain };
-  return { state: { kind: "checking" }, tryAgain };
+  if (query.isError) return { state: { kind: "unreachable" }, tryAgain, checkedAt };
+  return { state: { kind: "checking" }, tryAgain, checkedAt };
 }
 
 /** A screen that signs someone in makes this page theirs from now on. */
 export function useSignedIn(): (account: Account) => void {
   const client = useQueryClient();
   return (account) => {
+    // AC-007.5: a check already on its way must not replace the account just signed in to.
+    void client.cancelQueries({ queryKey: ["session"] });
     pageAccount = account;
     client.setQueryData<Account | null>(["session"], account);
   };

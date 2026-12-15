@@ -6,6 +6,11 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDatabase } from "../../src/server/db/open-database.ts";
+import {
+  accountForRemoval,
+  makePasswordLink,
+  removeAccount,
+} from "../../src/server/features/accounts/index.ts";
 import { buildServer } from "../../src/server/http/build-server.ts";
 import { createTestDatabase } from "../test-database.ts";
 
@@ -163,6 +168,29 @@ server.post("/test/time-zone", async (request, reply) => {
     .set({ time_zone: body.timeZone })
     .where("id", "=", accountId)
     .execute();
+  return { ok: true };
+});
+
+// Makes a reset link for a browser test. It never exists in the product.
+server.post("/test/password-link", async (request, reply) => {
+  const body = request.body as { email?: string };
+  if (typeof body?.email !== "string") return reply.code(422).send({ code: "invalid" });
+  const made = await makePasswordLink(owner, { email: body.email, now: new Date() });
+  if (!made.ok) return reply.code(404).send({ code: "no_account" });
+  return { email: made.email, secret: made.secret, expiresAt: made.expiresAt };
+});
+
+// Removes an account for a browser test. It never exists in the product.
+server.post("/test/remove-account", async (request, reply) => {
+  const body = request.body as { email?: string };
+  if (typeof body?.email !== "string") return reply.code(422).send({ code: "invalid" });
+  const account = await accountForRemoval(owner, body.email);
+  if (!account) return reply.code(404).send({ code: "no_account" });
+  const removed = await removeAccount(owner, {
+    accountId: account.id,
+    emailKey: account.emailKey,
+  });
+  if (!removed.ok) return reply.code(404).send({ code: "no_account" });
   return { ok: true };
 });
 
