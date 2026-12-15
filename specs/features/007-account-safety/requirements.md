@@ -1,6 +1,6 @@
 # 007 Account safety
 
-Status: Approved
+Status: Implementing
 Implements: R-001 (password change, pause, reset link), permissions (remove an account), N-002
 Devices: phone, desktop
 
