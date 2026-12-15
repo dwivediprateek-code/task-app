@@ -3,12 +3,28 @@
 set -euo pipefail
 
 LIVE_ROOT="${LIVE_ROOT:-/home/prateekdwivedi/taskapp-live}"
+LIVE_BACKUPS="${LIVE_BACKUPS:-/home/prateekdwivedi/taskapp-live-backups}"
 LIVE_SERVICE="${LIVE_SERVICE:-taskapp-live}"
 LIVE_DB_CONTAINER="${LIVE_DB_CONTAINER:-taskapp-live-db}"
 LIVE_HEALTH_URL="${LIVE_HEALTH_URL:-}"
 LIVE_HEALTH_TRIES="${LIVE_HEALTH_TRIES:-60}"
+TMP_RESTORE_DB=""
+TMP_RESTORE_CONTAINER_FILE=""
 die() { echo "live: $*" >&2; exit 1; }
 usage() { die "usage: live.sh start|stop|logs|update"; }
+
+cleanup_temp() {
+  if [ -n "$TMP_RESTORE_DB" ]; then
+    docker exec -e PGPASSWORD="${DB_SUPERUSER_PASSWORD:-}" "$LIVE_DB_CONTAINER" \
+      dropdb -U postgres --if-exists --force "$TMP_RESTORE_DB" >/dev/null 2>&1 || true
+    TMP_RESTORE_DB=""
+  fi
+  if [ -n "$TMP_RESTORE_CONTAINER_FILE" ]; then
+    docker exec "$LIVE_DB_CONTAINER" rm -f "$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 || true
+    TMP_RESTORE_CONTAINER_FILE=""
+  fi
+}
+trap cleanup_temp EXIT
 
 load_runtime() {
   [ -f "$LIVE_ROOT/runtime.env" ] || die "live settings are missing"
@@ -18,6 +34,126 @@ load_runtime() {
   set +a
   : "${APP_PORT:?live settings are missing APP_PORT}"
   [ -n "$LIVE_HEALTH_URL" ] || LIVE_HEALTH_URL="http://127.0.0.1:$APP_PORT/api/health"
+}
+
+load_settings() {
+  [ -f "$LIVE_ROOT/runtime.env" ] && [ -f "$LIVE_ROOT/admin.env" ] \
+    || die "live settings are missing"
+  set -a
+  # shellcheck disable=SC1091
+  . "$LIVE_ROOT/runtime.env"
+  # shellcheck disable=SC1091
+  . "$LIVE_ROOT/admin.env"
+  set +a
+}
+
+backup_file() {
+  local label="$1" stamp tmp file
+  [[ "$label" =~ ^[A-Za-z0-9._-]+$ ]] || die "the backup label has characters that are not allowed"
+  mkdir -p "$LIVE_BACKUPS"
+  chmod 700 "$LIVE_BACKUPS"
+  umask 077
+  stamp="$(date -u +%Y%m%dT%H%M%S%NZ)"
+  file="$LIVE_BACKUPS/$stamp-$label.dump"
+  tmp="$file.tmp"
+  docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    pg_dump -U taskapp_owner -d "$DB_NAME" --format=custom >"$tmp" 2>/dev/null \
+    || { rm -f "$tmp"; die "could not copy the live database"; }
+  mv "$tmp" "$file"
+  chmod 600 "$file"
+  echo "$file"
+}
+
+do_backup() {
+  load_settings
+  [ -n "${DB_OWNER_PASSWORD:-}" ] || die "the owner database password is missing"
+  local file
+  file="$(backup_file "${1:-manual}")" || exit 1
+  echo "live: copied the database to $file"
+}
+
+counts_of() {
+  local db="$1" table value out=""
+  for table in accounts tasks; do
+    value="$(docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \
+      psql -qXAt -U taskapp_owner -d "$db" -c "select count(*) from $table")" || return 1
+    out="${out:+$out,}$value"
+  done
+  echo "$out"
+}
+
+do_check_backup() {
+  load_settings
+  local file="${1:-}"
+  [ -f "$file" ] || die "the backup file is missing"
+  local name="test_live_restore_$$_$RANDOM"
+  TMP_RESTORE_DB="$name"
+  TMP_RESTORE_CONTAINER_FILE="/tmp/$name.dump"
+  docker cp "$file" "$LIVE_DB_CONTAINER:$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
+    || die "could not read the backup file"
+  docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    createdb -U postgres -O taskapp_owner "$name" >/dev/null 2>&1 \
+    || die "could not make a throwaway database for the backup check"
+  docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    pg_restore -U taskapp_owner -d "$name" --exit-on-error --no-owner \
+    "$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
+    || die "the backup could not be restored"
+  local live_counts restored_counts
+  live_counts="$(counts_of "$DB_NAME")" || die "could not read the live database"
+  restored_counts="$(counts_of "$name")" || die "could not read the restored backup"
+  [ "$live_counts" = "$restored_counts" ] || die "the restored backup does not match the live data"
+  cleanup_temp
+  echo "live: backup is readable"
+}
+
+do_restore() {
+  load_settings
+  local file="${1:-}"
+  [ -f "$file" ] || die "the backup file is missing"
+  local name="test_live_restore_$$_$RANDOM"
+  TMP_RESTORE_DB="$name"
+  TMP_RESTORE_CONTAINER_FILE="/tmp/$name.dump"
+  docker cp "$file" "$LIVE_DB_CONTAINER:$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
+    || die "could not read the backup file"
+  docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    createdb -U postgres -O taskapp_owner "$name" >/dev/null 2>&1 \
+    || die "could not make a throwaway database for the backup check"
+  docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    pg_restore -U taskapp_owner -d "$name" --exit-on-error --no-owner \
+    "$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
+    || die "the backup could not be restored"
+  docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    dropdb -U postgres --if-exists --force "$TMP_RESTORE_DB" >/dev/null 2>&1 || true
+  TMP_RESTORE_DB=""
+  docker cp "$file" "$LIVE_DB_CONTAINER:$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
+    || die "could not copy the backup for restore"
+  docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    dropdb -U postgres --if-exists --force "$DB_NAME" >/dev/null 2>&1 \
+    || die "could not clear the live database"
+  docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    createdb -U postgres -O taskapp_owner "$DB_NAME" >/dev/null 2>&1 \
+    || die "could not recreate the live database"
+  docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    pg_restore -U taskapp_owner -d "$DB_NAME" --exit-on-error --no-owner \
+    "$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
+    || die "could not restore the live database"
+  cleanup_temp
+  echo "live: restored the database from $(basename "$file")"
+}
+
+do_prune_backups() {
+  mkdir -p "$LIVE_BACKUPS"
+  local file base index=0
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    base="$(basename "$file")"
+    if [ "$index" -lt 10 ] || { [ -n "${LIVE_KEEP_BACKUP:-}" ] && [ "$file" = "$LIVE_KEEP_BACKUP" ]; }; then
+      index=$((index + 1))
+      continue
+    fi
+    rm -f "$file"
+    index=$((index + 1))
+  done < <(find "$LIVE_BACKUPS" -maxdepth 1 -type f -name '*.dump' | LC_ALL=C sort -r)
 }
 
 healthy() {
@@ -59,6 +195,14 @@ case "${1:-}" in
   logs)
     journalctl --user -u "$LIVE_SERVICE" -n "${LINES:-100}" --no-pager \
       || die "could not read the live log" ;;
+  backup)
+    do_backup "${2:-manual}" ;;
+  check-backup)
+    do_check_backup "${2:-}" ;;
+  restore)
+    do_restore "${2:-}" ;;
+  prune-backups)
+    do_prune_backups ;;
   update)
     exec "$LIVE_ROOT/current/scripts/live-update.sh" ;;
   *) usage ;;
