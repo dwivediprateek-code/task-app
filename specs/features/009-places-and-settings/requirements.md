@@ -1,6 +1,6 @@
 # 009 Places and settings
 
-Status: Validated
+Status: Done
 Implements: R-004 (changing places), R-009 (changing the time zone), R-010 (changing reset day), R-002, R-011, N-002
 Devices: phone, desktop
 
