@@ -5,7 +5,7 @@ set -euo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LIVE_ROOT="${LIVE_ROOT:-/home/prateekdwivedi/taskapp-live}"
-LIVE_BACKUPS="${LIVE_BACKUPS:-/home/prateekdwivedi/taskapp-live-backups}"
+LIVE_BACKUPS="${LIVE_BACKUPS:-${LIVE_ROOT}-backups}"
 LIVE_SERVICE="${LIVE_SERVICE:-taskapp-live}"
 LIVE_DB_CONTAINER="${LIVE_DB_CONTAINER:-taskapp-live-db}"
 LIVE_HEALTH_URL="${LIVE_HEALTH_URL:-}"
@@ -28,6 +28,7 @@ umask 077
 mkdir -p "$LIVE_ROOT/releases" "$LIVE_BACKUPS"
 exec 9>"$LIVE_ROOT/update.lock"
 flock -n 9 || die "an update is already running"
+find "$LIVE_ROOT/releases" -maxdepth 1 -type d -name '.stage-*' -exec rm -rf {} + 2>/dev/null || true
 
 command -v git >/dev/null || die "git is not installed"
 sha="$(git -C "$LIVE_SOURCE" rev-parse --verify "main^{commit}" 2>/dev/null)" \
@@ -55,6 +56,9 @@ else
   done
   # Releases have no .git, so npm must not try the repo's prepare hook. Run the project
   # checks that need no browser before stopping or changing the running live copy.
+  build_log="$LIVE_ROOT/last-update.log"
+  : >"$build_log"
+  chmod 600 "$build_log"
   if ! (
     cd "$stage" &&
       npm ci --ignore-scripts &&
@@ -64,9 +68,12 @@ else
       npm run -s secrets &&
       ./node_modules/.bin/tsx scripts/check-words.ts "${check_files[@]}" &&
       npm run build
-  ) >/dev/null 2>&1; then
+  ) >"$build_log" 2>&1; then
     cleanup_stage
-    die "the new version did not build or pass its checks"
+    if [ -n "$previous" ]; then
+      die "the new version did not build or pass its checks; live is still $(basename "$previous"); output is in $build_log"
+    fi
+    die "the new version did not build or pass its checks; live is stopped and has no previous version; output is in $build_log"
   fi
   [ -f "$stage/dist/web/index.html" ] || { cleanup_stage; die "the new version built no screens"; }
   if [ -d "$release" ]; then
@@ -100,14 +107,14 @@ rollback() {
     ln -sfn "$previous" "$LIVE_ROOT/current.next"
     mv -Tf "$LIVE_ROOT/current.next" "$LIVE_ROOT/current"
     if ! start_service; then
-      die "the update failed ($reason), and the previous version did not start"
+      die "the update failed ($reason), and the previous version did not start; the copy is ${backup:-none}"
     fi
     if [ "$new_release" = 1 ]; then rm -rf "$release"; fi
     echo "live: update failed ($reason); kept $(basename "$previous") and its data" >&2
   else
     rm -f "$LIVE_ROOT/current"
     if [ "$new_release" = 1 ]; then rm -rf "$release"; fi
-    echo "live: update failed ($reason); live is stopped and has no previous version" >&2
+    echo "live: update failed ($reason); live is stopped and has no previous version; the copy is ${backup:-none}" >&2
   fi
   exit 1
 }
@@ -115,7 +122,10 @@ rollback() {
 if ! stop_service; then
   cleanup_stage
   if [ "$new_release" = 1 ]; then rm -rf "$release"; fi
-  die "could not stop the live app"
+  if [ -n "$previous" ]; then
+    die "could not stop the live app; live is still $(basename "$previous")"
+  fi
+  die "could not stop the live app; live has no previous version"
 fi
 
 if ! backup_out="$(bash "$script_dir/live.sh" backup "$sha" 2>&1)"; then
@@ -126,6 +136,7 @@ backup="$(printf '%s\n' "$backup_out" | sed -n 's/^live: copied the database to 
 
 if ! bash "$script_dir/live.sh" check-backup "$backup" >/dev/null 2>&1; then
   rm -f "$backup"
+  backup=""
   rollback "the database copy could not be checked" no
 fi
 
@@ -149,7 +160,7 @@ for dir in "$LIVE_ROOT/releases"/*; do
   if [ -n "$previous" ] && [ "releases/$base" = "$previous" ]; then continue; fi
   rm -rf "$dir"
 done
-bash "$script_dir/live.sh" prune-backups >/dev/null 2>&1 || true
+LIVE_KEEP_BACKUP="$backup" bash "$script_dir/live.sh" prune-backups >/dev/null 2>&1 || true
 
 echo "$backup_out"
 echo "live: updated to $sha"

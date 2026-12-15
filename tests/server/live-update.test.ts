@@ -1,6 +1,16 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, test } from "vitest";
@@ -112,8 +122,16 @@ exit 0
     join(fakeBin, "systemctl"),
     `#!/usr/bin/env bash
 printf 'systemctl %s\\n' "$*" >> "$FAKE_LOG"
-if [ "\${1:-} \${2:-} \${3:-}" = "--user start taskapp-live" ] && [ -n "\${FAKE_START_HOOK:-}" ]; then
-  "$FAKE_START_HOOK"
+if [ "\${1:-} \${2:-} \${3:-}" = "--user stop taskapp-live" ]; then
+  if [ -n "\${FAKE_STOP_FAIL:-}" ]; then exit 1; fi
+fi
+if [ "\${1:-} \${2:-} \${3:-}" = "--user start taskapp-live" ]; then
+  if [ -n "\${FAKE_SYSTEMCTL_FAIL_SHA:-}" ] && [[ "$(readlink "$LIVE_ROOT/current" 2>/dev/null || true)" == *"$FAKE_SYSTEMCTL_FAIL_SHA"* ]]; then
+    exit 1
+  fi
+  if [ -n "\${FAKE_START_HOOK:-}" ]; then
+    "$FAKE_START_HOOK"
+  fi
 fi
 exit 0
 `,
@@ -246,10 +264,26 @@ test("AC-008.4 a failed build leaves the running release and data untouched", as
   const result = runUpdate(live, { FAKE_NPM_FAIL: "1" });
   expect(result.status).toBe(1);
   expect(result.stderr.trim()).toMatch(/did not build/);
+  expect(result.stderr).toContain(oldSha);
+  const buildLog = join(live.root, "last-update.log");
+  expect(result.stderr).toContain(buildLog);
+  expect((await stat(buildLog)).mode & 0o777).toBe(0o600);
   expect(await current(live)).toBe(`releases/${oldSha}`);
   expect(await accountCount()).toBe(1);
   const calls = await readFile(live.log, "utf8");
   expect(calls).not.toContain("systemctl --user stop");
+});
+
+test("AC-008.4 a failed stop leaves the current release and data untouched", async () => {
+  const live = await setupLive(oldSha);
+  await commitNew();
+  const result = runUpdate(live, { FAKE_STOP_FAIL: "1" });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/could not stop the live app/);
+  expect(result.stderr).toContain(oldSha);
+  expect(await current(live)).toBe(`releases/${oldSha}`);
+  expect(await readdir(join(live.root, "releases"))).toEqual([oldSha]);
+  expect(await accountCount()).toBe(1);
 });
 
 test("AC-008.4 a failed browser-free check leaves the running release and data untouched", async () => {
@@ -258,10 +292,22 @@ test("AC-008.4 a failed browser-free check leaves the running release and data u
   const result = runUpdate(live, { FAKE_LINT_FAIL: "1", FAKE_HEALTHY_SHA: next });
   expect(result.status).toBe(1);
   expect(result.stderr.trim()).toMatch(/did not build/);
+  expect(result.stderr).toContain(oldSha);
   expect(await current(live)).toBe(`releases/${oldSha}`);
   expect(await accountCount()).toBe(1);
   const calls = await readFile(live.log, "utf8");
   expect(calls).not.toContain("systemctl --user stop");
+});
+
+test("AC-008.4 a failed build on first install leaves live stopped and says so", async () => {
+  const live = await setupLive(null);
+  const next = await commitNew();
+  const result = runUpdate(live, { FAKE_LINT_FAIL: "1" });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/did not build/);
+  expect(result.stderr).toMatch(/no previous version/);
+  expect(await current(live)).toBe("");
+  expect(await readdir(join(live.root, "releases"))).not.toContain(next);
 });
 
 test("AC-008.4 a health failure restores the previous release and its data", async () => {
@@ -279,6 +325,20 @@ test("AC-008.4 a health failure restores the previous release and its data", asy
     [oldSha, next].sort().filter((x) => x !== next),
   );
   expect((await readdir(live.backups)).filter((name) => name.endsWith(".dump"))).toHaveLength(1);
+});
+
+test("AC-008.4 if going back fails, live stays stopped and the copy is named", async () => {
+  const live = await setupLive(oldSha);
+  await commitNew();
+  const result = runUpdate(live, {
+    FAKE_HEALTHY_SHA: "",
+    FAKE_SYSTEMCTL_FAIL_SHA: oldSha,
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/previous version did not start/);
+  const backups = (await readdir(live.backups)).filter((name) => name.endsWith(".dump"));
+  expect(backups).toHaveLength(1);
+  expect(result.stderr).toContain(join(live.backups, backups[0] ?? ""));
 });
 
 test("AC-008.4 a second update while one is running is refused", async () => {
@@ -310,6 +370,9 @@ test("AC-008.4 a failed first install leaves live stopped and says so", async ()
   const result = runUpdate(live, { FAKE_HEALTHY_SHA: "" });
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/no previous version/);
+  const backups = (await readdir(live.backups)).filter((name) => name.endsWith(".dump"));
+  expect(backups).toHaveLength(1);
+  expect(result.stderr).toContain(join(live.backups, backups[0] ?? ""));
   expect(await current(live)).toBe("");
   expect(await accountCount()).toBe(1);
   expect(await readdir(join(live.root, "releases"))).not.toContain(next);

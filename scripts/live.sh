@@ -2,12 +2,14 @@
 # The live copy's one command: start, stop, logs and update.
 set -euo pipefail
 
-LIVE_ROOT="${LIVE_ROOT:-/home/prateekdwivedi/taskapp-live}"
-LIVE_BACKUPS="${LIVE_BACKUPS:-/home/prateekdwivedi/taskapp-live-backups}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+LIVE_ROOT="${LIVE_ROOT:-$script_dir}"
+LIVE_BACKUPS="${LIVE_BACKUPS:-${LIVE_ROOT}-backups}"
 LIVE_SERVICE="${LIVE_SERVICE:-taskapp-live}"
 LIVE_DB_CONTAINER="${LIVE_DB_CONTAINER:-taskapp-live-db}"
 LIVE_HEALTH_URL="${LIVE_HEALTH_URL:-}"
 LIVE_HEALTH_TRIES="${LIVE_HEALTH_TRIES:-60}"
+export LIVE_ROOT LIVE_BACKUPS LIVE_SERVICE LIVE_DB_CONTAINER LIVE_HEALTH_URL LIVE_HEALTH_TRIES
 TMP_RESTORE_DB=""
 TMP_RESTORE_CONTAINER_FILE=""
 die() { echo "live: $*" >&2; exit 1; }
@@ -87,10 +89,24 @@ counts_of() {
   echo "$out"
 }
 
+cleanup_stale_restore_dbs() {
+  local stale
+  while IFS= read -r stale; do
+    case "$stale" in
+      test_live_restore_*)
+        docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+          dropdb -U postgres --if-exists --force "$stale" >/dev/null 2>&1 || true ;;
+    esac
+  done < <(docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    psql -qXAt -U postgres -d postgres \
+    -c "select datname from pg_database where datname like 'test_live_restore_%'" 2>/dev/null || true)
+}
+
 do_check_backup() {
   load_settings
   local file="${1:-}"
   [ -f "$file" ] || die "the backup file is missing"
+  cleanup_stale_restore_dbs
   local name="test_live_restore_$$_$RANDOM"
   TMP_RESTORE_DB="$name"
   TMP_RESTORE_CONTAINER_FILE="/tmp/$name.dump"
@@ -115,7 +131,9 @@ do_restore() {
   load_settings
   local file="${1:-}"
   [ -f "$file" ] || die "the backup file is missing"
+  cleanup_stale_restore_dbs
   local name="test_live_restore_$$_$RANDOM"
+  local previous="${DB_NAME}_old_$$"
   TMP_RESTORE_DB="$name"
   TMP_RESTORE_CONTAINER_FILE="/tmp/$name.dump"
   docker cp "$file" "$LIVE_DB_CONTAINER:$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
@@ -127,21 +145,35 @@ do_restore() {
     pg_restore -U taskapp_owner -d "$name" --exit-on-error --no-owner \
     "$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
     || die "the backup could not be restored"
+  # Keep the live database under its old name until the checked copy is in place.
+  if ! docker exec -i -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    psql -qX -v ON_ERROR_STOP=1 -U postgres -d postgres \
+    -v db="$DB_NAME" -v old="$previous" >/dev/null 2>&1 <<'SQL'
+select pg_terminate_backend(pid) from pg_stat_activity
+  where datname = :'db' and pid <> pg_backend_pid();
+select format('alter database %I rename to %I', :'db', :'old') \gexec
+SQL
+  then
+    die "could not move the live database aside; the live data is unchanged"
+  fi
+  if ! docker exec -i -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    psql -qX -v ON_ERROR_STOP=1 -U postgres -d postgres \
+    -v db="$DB_NAME" -v restored="$name" >/dev/null 2>&1 <<'SQL'
+select format('alter database %I rename to %I', :'restored', :'db') \gexec
+SQL
+  then
+    docker exec -i -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
+      psql -qX -v ON_ERROR_STOP=1 -U postgres -d postgres \
+      -v db="$DB_NAME" -v old="$previous" >/dev/null 2>&1 <<'SQL' || true
+select pg_terminate_backend(pid) from pg_stat_activity
+  where datname = :'old' and pid <> pg_backend_pid();
+select format('alter database %I rename to %I', :'old', :'db') \gexec
+SQL
+    die "could not put the restored database in place; the live data is unchanged"
+  fi
   docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
-    dropdb -U postgres --if-exists --force "$TMP_RESTORE_DB" >/dev/null 2>&1 || true
+    dropdb -U postgres --if-exists --force "$previous" >/dev/null 2>&1 || true
   TMP_RESTORE_DB=""
-  docker cp "$file" "$LIVE_DB_CONTAINER:$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
-    || die "could not copy the backup for restore"
-  docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
-    dropdb -U postgres --if-exists --force "$DB_NAME" >/dev/null 2>&1 \
-    || die "could not clear the live database"
-  docker exec -e PGPASSWORD="$DB_SUPERUSER_PASSWORD" "$LIVE_DB_CONTAINER" \
-    createdb -U postgres -O taskapp_owner "$DB_NAME" >/dev/null 2>&1 \
-    || die "could not recreate the live database"
-  docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \
-    pg_restore -U taskapp_owner -d "$DB_NAME" --exit-on-error --no-owner \
-    "$TMP_RESTORE_CONTAINER_FILE" >/dev/null 2>&1 \
-    || die "could not restore the live database"
   cleanup_temp
   echo "live: restored the database from $(basename "$file")"
 }
@@ -177,6 +209,7 @@ case "${1:-}" in
   start)
     load_runtime
     command -v docker >/dev/null || die "docker is not installed"
+    command -v curl >/dev/null || die "curl is not installed"
     if ! docker container inspect "$LIVE_DB_CONTAINER" >/dev/null 2>&1; then
       die "the live database is missing; run the setup first"
     fi
@@ -222,6 +255,8 @@ case "${1:-}" in
     fi
     ;;
   update)
+    [ -f "$LIVE_ROOT/current/scripts/live-update.sh" ] \
+      || die "the live app is not installed"
     exec "$LIVE_ROOT/current/scripts/live-update.sh" ;;
   *) usage ;;
 esac

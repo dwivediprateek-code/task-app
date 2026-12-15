@@ -109,6 +109,73 @@ test("AC-008.3 a corrupt copy is refused and changes nothing", async () => {
   expect(await countAccounts()).toBe(1);
 });
 
+test("AC-008.3 a valid copy that does not match the live data is refused", async () => {
+  const extraId = randomUUID();
+  const now = new Date("2026-12-15T09:00:00Z");
+  await real
+    .as("owner")
+    .insertInto("accounts")
+    .values({
+      id: extraId,
+      email: "backup-extra@example.com",
+      email_key: "backup-extra@example.com",
+      password_hash: "scrypt$4$8$1$a$b",
+      time_zone: "UTC",
+      created_at: now,
+      updated_at: now,
+    })
+    .execute();
+  try {
+    const checked = runLive(["check-backup", backupFile]);
+    expect(checked.status).toBe(1);
+    expect(checked.stderr.trim().split("\n")).toHaveLength(1);
+    expect(checked.stderr).toMatch(/does not match the live data/);
+  } finally {
+    await real.as("owner").deleteFrom("accounts").where("id", "=", extraId).execute();
+  }
+});
+
+test("AC-008.4 a leftover restore-check database is removed", async () => {
+  const stale = "test_live_restore_999999_1";
+  spawnSync("docker", [
+    "exec",
+    "taskapp-dev-db",
+    "dropdb",
+    "-U",
+    "postgres",
+    "--if-exists",
+    "--force",
+    stale,
+  ]);
+  spawnSync("docker", [
+    "exec",
+    "taskapp-dev-db",
+    "createdb",
+    "-U",
+    "postgres",
+    "-O",
+    "taskapp_owner",
+    stale,
+  ]);
+  const checked = runLive(["check-backup", backupFile]);
+  expect(checked.status, checked.stderr).toBe(0);
+  const found = spawnSync(
+    "docker",
+    [
+      "exec",
+      "taskapp-dev-db",
+      "psql",
+      "-qXAt",
+      "-U",
+      "postgres",
+      "-c",
+      `select datname from pg_database where datname = '${stale}'`,
+    ],
+    { encoding: "utf8" },
+  ).stdout.trim();
+  expect(found).toBe("");
+});
+
 test("AC-008.4 restore puts the database back as it was", async () => {
   await real.as("owner").deleteFrom("accounts").where("id", "=", accountId).execute();
   expect(await countAccounts()).toBe(0);

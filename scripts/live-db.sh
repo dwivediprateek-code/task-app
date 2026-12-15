@@ -5,7 +5,7 @@
 set -euo pipefail
 
 LIVE_ROOT="${LIVE_ROOT:-/home/prateekdwivedi/taskapp-live}"
-LIVE_BACKUPS="${LIVE_BACKUPS:-/home/prateekdwivedi/taskapp-live-backups}"
+LIVE_BACKUPS="${LIVE_BACKUPS:-${LIVE_ROOT}-backups}"
 LIVE_DB_CONTAINER="${LIVE_DB_CONTAINER:-taskapp-live-db}"
 LIVE_DB_VOLUME="${LIVE_DB_VOLUME:-taskapp-live-db}"
 LIVE_DB_IMAGE="${LIVE_DB_IMAGE:-postgres:18.7-alpine}"

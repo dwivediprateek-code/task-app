@@ -2,6 +2,8 @@
 Description=Task app live
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=30
+StartLimitBurst=10
 
 [Service]
 Type=simple

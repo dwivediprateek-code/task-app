@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseConfig, readConfig } from "../../src/server/config.ts";
+import { parseConfig } from "../../src/server/config.ts";
 import { connect } from "../../src/server/db/connect.ts";
 
 const liveRuntime = {
@@ -20,8 +20,8 @@ test("AC-008.5 the live service starts without the owner password", () => {
 });
 
 test("AC-008.7 an owner command without its admin password says so plainly", () => {
-  const { DB_OWNER_PASSWORD: _owner, ...runtime } = readConfig();
-  expect(() => connect({ ...runtime }, "owner")).toThrow(/owner database password/i);
+  const runtime = parseConfig(liveRuntime);
+  expect(() => connect(runtime, "owner")).toThrow(/owner database password/i);
 });
 
 test("AC-008.5 a missing address is refused, never replaced by the preview's address", () => {

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -146,4 +146,42 @@ test("AC-008.6 a missing settings file is one plain sentence", async () => {
   expect(result.code).toBe(1);
   expect(result.stderr.trim()).toMatch(/settings/i);
   expect(result.stderr.trim().split("\n")).toHaveLength(1);
+});
+
+test("AC-008.5 the installed livectl uses its own folder and refuses update before install", async () => {
+  const live = await fakeLive();
+  await copyFile("scripts/live.sh", join(live.root, "livectl"));
+  await chmod(join(live.root, "livectl"), 0o700);
+  const { LIVE_ROOT: _root, ...baseEnv } = process.env;
+  const installed = (args: string[]) =>
+    new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+      const child = spawn(join(live.root, "livectl"), args, {
+        cwd: tmpdir(),
+        env: {
+          ...baseEnv,
+          PATH: `${live.bin}:${process.env["PATH"] ?? ""}`,
+          FAKE_LOG: live.log,
+        },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString();
+      });
+      child.stderr.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString();
+      });
+      child.on("error", reject);
+      child.on("close", (code) => resolve({ code, stdout, stderr }));
+    });
+
+  const update = await installed(["update"]);
+  expect(update.code).toBe(1);
+  expect(update.stderr.trim()).toBe("live: the live app is not installed");
+
+  const started = await installed(["start"]);
+  expect(started.code, started.stderr).toBe(0);
+  expect(started.stdout).toContain("live: answering at https://live.example:10444");
+  expect(await readFile(live.log, "utf8")).toContain("systemctl --user start taskapp-live");
 });

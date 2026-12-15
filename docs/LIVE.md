@@ -27,6 +27,8 @@ Each is one command and needs no sudo. `start` also starts the database if it is
 
 `./livectl update` copies the clean `main` branch into a new release folder, builds it, and checks it. Only then does it stop the app, make a copy of the live database, restore-check that copy, run any database changes, switch to the new release and check health. If anything fails, the previous release and its copy of the data are put back.
 
+If the build or its checks fail, the output is in `/home/prateekdwivedi/taskapp-live/last-update.log`, readable only by you. The command says what failed and which version is live.
+
 The last 10 checked database copies are kept in `/home/prateekdwivedi/taskapp-live-backups`, readable only by you. The current and previous release stay in `/home/prateekdwivedi/taskapp-live/releases`.
 
 ## What is on this computer

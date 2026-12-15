@@ -178,6 +178,8 @@ test("AC-008.1 and AC-008.2 install creates the live layout, unit, link and firs
   expect(unit).toContain(`WorkingDirectory=${root}/current`);
   expect(unit).toContain(`EnvironmentFile=${root}/runtime.env`);
   expect(unit).toContain(`ExecStart=${root}/current/node_modules/.bin/tsx src/server/main.ts`);
+  expect(unit).toContain("StartLimitIntervalSec=30");
+  expect(unit).toContain("StartLimitBurst=10");
   expect(await readlink(join(root, "current"))).toBe(`releases/${sha}`);
   expect(await readdir(join(root, "releases"))).toEqual([sha]);
   expect((await readdir(backups)).filter((name) => name.endsWith(".dump"))).toHaveLength(1);
