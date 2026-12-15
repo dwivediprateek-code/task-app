@@ -25,7 +25,7 @@ ACCOUNT ||--o| RESET_SETTINGS : has
 | Reset settings | first day of the week the first loose end was sorted in, week the reset line was dismissed for |
 | Session | token hash, last used at, expires at |
 | Password link | hash of its secret, expires at. At most one for each account |
-| Failed try | what it was for (sign-in or changing the password), the email in scrambled form or the account, when. Sign-in tries belong to no account, because the email may not have one |
+| Failed try | what was tried (signing in to one email, or changing one account's password) in scrambled form, when. It belongs to no account, because the email may not have one |
 
 ## Rules
 

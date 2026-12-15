@@ -558,7 +558,7 @@ After the spec is frozen, change notes go here too.
 
 - **Question:** How is feature 001 built?
 - **Answer:** As in its `plan.md` and `design.md`. The main choices: each page tells the server which account it was opened for, sign-in shows in place instead of using a return address, notes load when opened, the accounts role may add places but not read them, and browser tests run over HTTPS. The matching rules approved in D-057 are ADR 0008.
-- **Decided by:** Agent default, awaiting the owner's agreement to the plan
+- **Decided by:** Agent default, agreed by the owner in D-092
 - **Why:** The database rules, password cost, time zone check and address check were each tried on this computer on 2026-12-13. No new packages.
 - **Date:** 2026-12-13
 - **Affects:** feature 001, architecture
@@ -612,7 +612,7 @@ After the spec is frozen, change notes go here too.
 
 - **Question:** How is feature 002 built?
 - **Answer:** As in its `plan.md` and `design.md`. The main choices: each change of a task's state carries an ID made on the device, the words and note from before sorting are kept until the task next changes, a card waits for the server before the next one shows, and the half-filled card lives outside the screen.
-- **Decided by:** Agent default, awaiting the owner's agreement to the plan
+- **Decided by:** Agent default, agreed by the owner in D-092
 - **Why:** One ID settles both "was this already done?" and "has it changed since?". The database change, asking before Back, and selecting on tap were each tried on this computer on 2026-12-13. No new packages, and no one-way doors.
 - **Date:** 2026-12-13
 - **Affects:** feature 002, data model, architecture, every later change to a task
@@ -850,3 +850,21 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "go" to the summary, which listed the removal and the three changes to the frozen spec.
 - **Date:** 2026-12-15
 - **Affects:** feature 007, R-001, R-003, privacy, data model
+
+## D-091 · Architecture · Cheap
+
+- **Question:** How is feature 007 built?
+- **Answer:** As in its `plan.md` and `design.md`. The main choices: a try is written down before its password is checked. Signing in, changing the password, using a link and removing an account take turns on the account's row. The running server has no permission to make a link or remove an account, only the commands do. The link's secret sits after the `#`, which is never sent. Checking who is signed in no longer clears the cookie, because that could wipe a newer one from another tab.
+- **Decided by:** Agent default, agreed by the owner in D-092
+- **Why:** The database change, its undo, the permissions, 60 tries at the same moment, both sign-in races and removing a full account were tried on this computer on 2026-12-15. Gemini 4 Neon then reviewed the design and found 14 problems, 6 marked as blocking the build. All are fixed in the design, and the two that depended on how a library behaves were tested first. No new packages, and no one-way doors.
+- **Date:** 2026-12-15
+- **Affects:** feature 007, data model, architecture, the 001 cookie test
+
+## D-092 · Scope · Cheap
+
+- **Question:** Is the plan for feature 007 agreed?
+- **Answer:** Yes, as in D-091, and the build may start.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "next" to the approach, its risks and the estimate. There are no one-way doors.
+- **Date:** 2026-12-15
+- **Affects:** feature 007, plan and design
