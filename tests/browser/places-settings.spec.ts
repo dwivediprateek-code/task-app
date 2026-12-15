@@ -522,3 +522,138 @@ test("AC-009.4 a slow move keeps focus on the button, and never moves focus to a
   // Home's row stayed open and in place: the late answer moved nothing else.
   await expect(page.locator(".place-row").nth(3)).toContainText("Home");
 });
+
+test("AC-009.4 a drag lands where it's dropped while another place is open, and a cancelled touch or second finger moves nothing", async ({
+  page,
+  hasTouch,
+}) => {
+  await signUpByHand(page);
+  await openSettings(page);
+  const rows = page.locator(".place-row");
+  const names = () => page.locator(".place-row-name").allTextContents();
+
+  // Errands' editor is open and tall. Grabbing Computer closes it, so the rows move up under the
+  // pointer; the drop must follow the rows as they are now.
+  await page.getByRole("button", { name: "Edit Errands" }).click();
+  await expect(page.locator(".place-row-editor")).toBeVisible();
+  const handle = page.getByRole("button", { name: "Drag to reorder Computer" });
+  const box = await handle.boundingBox();
+  if (!box) throw new Error("missing handle");
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  if (hasTouch) {
+    await handle.evaluate(
+      (el, at) =>
+        el.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            pointerId: 7,
+            pointerType: "touch",
+            isPrimary: true,
+            button: 0,
+            buttons: 1,
+            clientX: at.x,
+            clientY: at.y,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+      { x, y },
+    );
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+  }
+  await expect(page.locator(".place-row-editor")).toHaveCount(0);
+  const home = await rows.nth(3).boundingBox();
+  if (!home) throw new Error("missing Home");
+  const dropY = home.y + home.height * 0.75;
+  if (hasTouch) {
+    await page.evaluate(
+      (at) => {
+        const init = {
+          pointerId: 7,
+          pointerType: "touch",
+          isPrimary: true,
+          button: 0,
+          clientX: at.x,
+          clientY: at.y,
+          bubbles: true,
+          cancelable: true,
+        };
+        window.dispatchEvent(new PointerEvent("pointermove", { ...init, buttons: 1 }));
+        window.dispatchEvent(new PointerEvent("pointerup", { ...init, buttons: 0 }));
+      },
+      { x, y: dropY },
+    );
+  } else {
+    await page.mouse.move(x, dropY, { steps: 8 });
+    await page.mouse.up();
+  }
+  await expect(page.getByText("Computer moved to position 4 of 5.")).toBeVisible();
+  expect(await names()).toEqual(["Calls", "Errands", "Home", "Computer", "Anywhere"]);
+
+  // The browser cancels a touch (a call comes in, say): nothing moves.
+  const before = await names();
+  const anywhere = await page
+    .getByRole("button", { name: "Drag to reorder Anywhere" })
+    .boundingBox();
+  const top = await rows.nth(0).boundingBox();
+  if (!anywhere || !top) throw new Error("missing rows");
+  await page.getByRole("button", { name: "Drag to reorder Anywhere" }).evaluate(
+    (el, at) => {
+      const init = (id: number, y: number, primary: boolean) => ({
+        pointerId: id,
+        pointerType: "touch",
+        isPrimary: primary,
+        button: 0,
+        buttons: 1,
+        clientX: at.x,
+        clientY: y,
+        bubbles: true,
+        cancelable: true,
+      });
+      el.dispatchEvent(new PointerEvent("pointerdown", init(8, at.y, true)));
+      window.dispatchEvent(new PointerEvent("pointermove", init(8, at.top, true)));
+      window.dispatchEvent(new PointerEvent("pointercancel", init(8, at.top, true)));
+    },
+    { x: anywhere.x + 10, y: anywhere.y + 10, top: top.y + 5 },
+  );
+  await page.waitForTimeout(300);
+  expect(await names()).toEqual(before);
+
+  // A second finger on another handle, while the first rests, starts no drag of its own.
+  const calls = page.getByRole("button", { name: "Drag to reorder Calls" });
+  const callsBox = await calls.boundingBox();
+  if (!callsBox) throw new Error("missing Calls");
+  await calls.evaluate(
+    (el, at) => {
+      const init = (id: number, y: number, primary: boolean, buttons: number) => ({
+        pointerId: id,
+        pointerType: "touch",
+        isPrimary: primary,
+        button: 0,
+        buttons,
+        clientX: at.x,
+        clientY: y,
+        bubbles: true,
+        cancelable: true,
+      });
+      const anywhereHandle = document.querySelector(
+        'button[aria-label="Drag to reorder Anywhere"]',
+      );
+      anywhereHandle?.dispatchEvent(new PointerEvent("pointerdown", init(9, at.rest, true, 1)));
+      el.dispatchEvent(new PointerEvent("pointerdown", init(10, at.y, false, 1)));
+      window.dispatchEvent(new PointerEvent("pointermove", init(10, at.bottom, false, 1)));
+      window.dispatchEvent(new PointerEvent("pointerup", init(10, at.bottom, false, 0)));
+      window.dispatchEvent(new PointerEvent("pointerup", init(9, at.rest, true, 0)));
+    },
+    {
+      x: callsBox.x + 10,
+      y: callsBox.y + 10,
+      rest: anywhere.y + 10,
+      bottom: anywhere.y + anywhere.height,
+    },
+  );
+  await page.waitForTimeout(300);
+  expect(await names()).toEqual(before);
+});

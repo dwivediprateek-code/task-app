@@ -43,6 +43,8 @@ export function useDragOrder({
 
   function start(fromIndex: number, event: ReactPointerEvent<HTMLElement>) {
     if (disabled) return;
+    // One drag at a time: a second finger, or a second pointer, starts nothing.
+    if (!event.isPrimary || cleanupRef.current !== null) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
 
     const listEl = listRef.current;

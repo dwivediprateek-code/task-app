@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { messages } from "../../../shared/messages.ts";
 import {
   colourLabel,
@@ -377,7 +378,8 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                     className="place-drag-handle"
                     aria-label={`Drag to reorder ${place.name}`}
                     onPointerDown={(event) => {
-                      if (openId !== null) closeRow();
+                      // Close an open row first, so the drag measures the rows as they will be.
+                      if (openId !== null) flushSync(closeRow);
                       startDrag(index, event);
                     }}
                   >
