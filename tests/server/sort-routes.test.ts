@@ -416,11 +416,11 @@ describe("AC-002.7 and AC-002.12 places and Ready", () => {
     });
     expect(places.statusCode).toBe(200);
     expect(places.json()).toEqual([
-      { id: browser.places[0], name: "Computer", colour: "blue" },
-      { id: browser.places[1], name: "Calls", colour: "green" },
-      { id: browser.places[2], name: "Errands", colour: "yellow" },
-      { id: browser.places[3], name: "Home", colour: "coral" },
-      { id: browser.places[4], name: "Anywhere", colour: "lilac" },
+      { id: browser.places[0], name: "Computer", colour: "blue", isAnywhere: false },
+      { id: browser.places[1], name: "Calls", colour: "green", isAnywhere: false },
+      { id: browser.places[2], name: "Errands", colour: "yellow", isAnywhere: false },
+      { id: browser.places[3], name: "Home", colour: "coral", isAnywhere: false },
+      { id: browser.places[4], name: "Anywhere", colour: "lilac", isAnywhere: true },
     ]);
 
     const later = await catchHere(browser, { words: "Later" });
