@@ -120,7 +120,8 @@
   background: var(--paper);
 }
 
-.place-form-actions {
+.place-form-actions,
+.place-row-controls {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;

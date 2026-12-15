@@ -58,9 +58,17 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
   const [colourRetry, setColourRetry] = useState<{ placeId: string; colour: PlaceColour } | null>(
     null,
   );
+  const [moving, setMoving] = useState(false);
+  const [moveRetry, setMoveRetry] = useState<{
+    place: PlaceItem;
+    targetIndex: number;
+    direction: "up" | "down" | "drag";
+  } | null>(null);
 
   const editInputRef = useRef<HTMLInputElement>(null);
   const addInputRef = useRef<HTMLInputElement>(null);
+  const moveUpRef = useRef<HTMLButtonElement>(null);
+  const moveDownRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (openId) {
@@ -80,6 +88,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
     setEditError(null);
     setEditFailed(false);
     setColourRetry(null);
+    setMoveRetry(null);
     setNotice(null);
   }
 
@@ -88,6 +97,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
     setEditError(null);
     setEditFailed(false);
     setColourRetry(null);
+    setMoveRetry(null);
   }
 
   function startAdding() {
@@ -215,6 +225,36 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
     setColourRetry({ placeId, colour });
   }
 
+  async function moveRow(place: PlaceItem, targetIndex: number, direction: "up" | "down" | "drag") {
+    if (moving) return;
+    setMoving(true);
+    setMoveRetry(null);
+    setNotice(null);
+    const answer = await placeChanges.move(place.id, targetIndex);
+    setMoving(false);
+    if (answer.ok) {
+      const landed = answer.data.findIndex((p) => p.id === place.id);
+      if (landed !== -1) {
+        setNotice(`${place.name} moved to position ${landed + 1} of ${answer.data.length}.`);
+      }
+      if (direction === "up" || direction === "down") {
+        requestAnimationFrame(() => {
+          const preferred = direction === "up" ? moveUpRef.current : moveDownRef.current;
+          const fallback = direction === "up" ? moveDownRef.current : moveUpRef.current;
+          (preferred ?? fallback)?.focus();
+        });
+      }
+      return;
+    }
+    if (answer.code === "not_found") {
+      setNotice("That place has been deleted on another device.");
+      setOpenId(null);
+      void placesQuery.refetch();
+      return;
+    }
+    setMoveRetry({ place, targetIndex, direction });
+  }
+
   const usedColours = new Set(places.map((p) => p.colour));
   const atLimit = places.length >= maxPlaces;
 
@@ -224,8 +264,10 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
         <p className="places-loading">Loading places…</p>
       ) : (
         <ul className="places-list">
-          {places.map((place) => {
+          {places.map((place, index) => {
             const isOpen = openId === place.id;
+            const isFirst = index === 0;
+            const isLast = index === places.length - 1;
             return (
               <li className="place-row" key={place.id} data-place-id={place.id}>
                 <div className="place-row-summary">
@@ -352,6 +394,52 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                         </div>
                       ) : null}
                     </fieldset>
+
+                    {places.length > 1 ? (
+                      <div className="place-row-controls">
+                        {!isFirst ? (
+                          <Button
+                            ref={moveUpRef}
+                            type="button"
+                            variant="quiet"
+                            disabled={moving}
+                            onClick={() => void moveRow(place, index - 1, "up")}
+                          >
+                            Move up
+                          </Button>
+                        ) : null}
+                        {!isLast ? (
+                          <Button
+                            ref={moveDownRef}
+                            type="button"
+                            variant="quiet"
+                            disabled={moving}
+                            onClick={() => void moveRow(place, index + 1, "down")}
+                          >
+                            Move down
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {moveRetry && moveRetry.place.id === place.id ? (
+                      <div className="place-inline-error" role="alert">
+                        <p className="field-error">Not saved. Try again.</p>
+                        <Button
+                          type="button"
+                          variant="quiet"
+                          onClick={() =>
+                            void moveRow(
+                              moveRetry.place,
+                              moveRetry.targetIndex,
+                              moveRetry.direction,
+                            )
+                          }
+                        >
+                          {messages.tryAgain}
+                        </Button>
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </li>

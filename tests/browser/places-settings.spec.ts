@@ -177,3 +177,60 @@ test("AC-009.3 recolour to a free colour, swap with another place, and each butt
   await expect(page.locator(".place-row").nth(1)).toContainText("Pink");
   await expectAccessible();
 });
+
+test("AC-009.4 Move up and Move down keep focus, hide at ends, and Ready, Sort and number keys follow", async ({
+  page,
+  use,
+  hasTouch,
+  expectAccessible,
+}) => {
+  await signUpByHand(page);
+  const initialPlaces = await placesOn(page);
+  const computer = initialPlaces[0];
+  const errands = initialPlaces[2];
+  if (!computer || !errands) throw new Error("missing default places");
+  await fileByRequest(page, { original: "Computer task", placeId: computer.id });
+  await fileByRequest(page, { original: "Errands task", placeId: errands.id });
+  await catchByRequest(page, "Sort me with key 1");
+  await openSettings(page);
+
+  // First place has no Move up; last place has no Move down.
+  await use(page.getByRole("button", { name: "Edit Computer" }));
+  await expect(page.getByRole("button", { name: "Move up" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Move down" })).toBeVisible();
+  await expectAccessible();
+
+  await use(page.getByRole("button", { name: "Edit Anywhere" }));
+  await expect(page.getByRole("button", { name: "Move down" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Move up" })).toBeVisible();
+
+  // Move Errands (index 2) up to index 1: focus stays on Move up on desktop.
+  await use(page.getByRole("button", { name: "Edit Errands" }));
+  const moveUp = page.getByRole("button", { name: "Move up" });
+  await use(moveUp);
+  await expect(page.locator(".place-row").nth(1)).toContainText("Errands");
+  if (!hasTouch) {
+    await expect(moveUp).toBeFocused();
+  }
+
+  // Move Errands up again to index 0 -> first place now.
+  await use(moveUp);
+  await expect(page.locator(".place-row").nth(0)).toContainText("Errands");
+  await expect(page.getByRole("button", { name: "Move up" })).toHaveCount(0);
+
+  // Ready shows Errands first.
+  await page.goto("/ready");
+  await expect(page.locator(".ready-place-heading, .ready-band-button").first()).toContainText(
+    "Errands",
+  );
+
+  // Sort card shows Errands first, and pressing key 1 on desktop chooses Errands.
+  await page.goto("/unsorted");
+  await use(page.getByRole("link", { name: "Start sorting" }));
+  await expect(page.locator(".place-button").first()).toContainText("Errands");
+  if (!hasTouch) {
+    await page.locator("h1").click();
+    await page.keyboard.press("1");
+    await expect(page.getByRole("radio", { name: "Errands" })).toBeChecked();
+  }
+});
