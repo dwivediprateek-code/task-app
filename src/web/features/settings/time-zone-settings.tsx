@@ -2,15 +2,8 @@ import { useMemo, useState } from "react";
 import { messages } from "../../../shared/messages.ts";
 import { weekdayDay } from "../../../shared/reset-weeks.ts";
 import { settingsChanges, useSettings } from "../../data/settings.ts";
+import { browserZoneName, sameZone, zoneChoices } from "../../data/time-zones.ts";
 import { Button } from "../../ui/button.tsx";
-
-function supportedZones(extras: readonly (string | undefined)[]): string[] {
-  const list = Intl.supportedValuesOf("timeZone");
-  const missing = extras.filter(
-    (zone): zone is string => typeof zone === "string" && zone.length > 0 && !list.includes(zone),
-  );
-  return missing.length > 0 ? [...new Set(missing), ...list] : list;
-}
 
 /** AC-009.9 and AC-009.12: choose the account's time zone and show today in it. */
 export function TimeZoneSettings({ accountId }: { accountId: string }) {
@@ -21,9 +14,9 @@ export function TimeZoneSettings({ accountId }: { accountId: string }) {
 
   const deviceZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
   const currentZone = settings.data?.timeZone ?? "";
-  const shownZone = pendingZone ?? currentZone;
+  const shownZone = currentZone || pendingZone ? browserZoneName(pendingZone ?? currentZone) : "";
   const zones = useMemo(
-    () => supportedZones([currentZone, pendingZone ?? undefined, deviceZone]),
+    () => zoneChoices([currentZone, pendingZone, deviceZone]),
     [currentZone, pendingZone, deviceZone],
   );
 
@@ -48,7 +41,9 @@ export function TimeZoneSettings({ accountId }: { accountId: string }) {
   }
 
   const today = settings.data?.today;
-  const differsFromDevice = Boolean(deviceZone && currentZone && deviceZone !== currentZone);
+  const differsFromDevice = Boolean(
+    deviceZone && currentZone && !sameZone(deviceZone, currentZone),
+  );
 
   return (
     <div className="settings-section-body">

@@ -1,5 +1,12 @@
 import { expect, test } from "./app-test.ts";
-import { fileByRequest, openSettings, placesOn, setDates, signUpByHand } from "./setup.ts";
+import {
+  accountIdOn,
+  fileByRequest,
+  openSettings,
+  placesOn,
+  setDates,
+  signUpByHand,
+} from "./setup.ts";
 
 test("AC-009.9 and AC-009.12 change time zone, today's words change, due date stays, device zone button only when different, failed save retries", async ({
   page,
@@ -62,4 +69,38 @@ test("AC-009.9 and AC-009.12 change time zone, today's words change, due date st
     await expect(select).toHaveValue(deviceZone);
     await expect(page.getByRole("button", { name: /Use this device's zone/ })).toHaveCount(0);
   }
+});
+
+test("AC-009.9 an older name for the device's zone counts as the same zone", async ({
+  browser,
+}) => {
+  // Chrome and Safari can name one zone differently, such as Asia/Calcutta and Asia/Kolkata.
+  const context = await browser.newContext({ timezoneId: "Asia/Kolkata" });
+  const page = await context.newPage();
+  await signUpByHand(page);
+  const older = await page.evaluate(() => {
+    const here = new Intl.DateTimeFormat("en", { timeZone: "Asia/Kolkata" }).resolvedOptions()
+      .timeZone;
+    return here === "Asia/Kolkata" ? "Asia/Calcutta" : "Asia/Kolkata";
+  });
+  const accountId = await accountIdOn(page);
+  const saved = await page.evaluate(
+    async ({ timeZone, accountId }) =>
+      (
+        await fetch("/api/settings/time-zone", {
+          method: "PUT",
+          headers: { "content-type": "application/json", "taskapp-account": accountId },
+          body: JSON.stringify({ timeZone }),
+        })
+      ).ok,
+    { timeZone: older, accountId },
+  );
+  expect(saved).toBe(true);
+
+  await openSettings(page);
+  await expect(page.getByRole("button", { name: /Use this device's zone/ })).toHaveCount(0);
+  const select = page.getByLabel("Time zone");
+  // The account's zone is chosen, under whichever name this browser lists it.
+  expect(["Asia/Kolkata", "Asia/Calcutta"]).toContain(await select.inputValue());
+  await context.close();
 });

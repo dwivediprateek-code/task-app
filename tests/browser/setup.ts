@@ -28,7 +28,7 @@ export async function openSettings(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 }
 
-async function accountIdOn(page: Page): Promise<string> {
+export async function accountIdOn(page: Page): Promise<string> {
   const session = (await page.evaluate(() =>
     fetch("/api/session").then((answer) => answer.json()),
   )) as { account: { id: string } };
