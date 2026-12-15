@@ -73,11 +73,16 @@ do_backup() {
 }
 
 counts_of() {
-  local db="$1" table value out=""
-  for table in accounts tasks; do
+  local db="$1" tables table value out=""
+  tables="$(docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \
+    psql -qXAt -U taskapp_owner -d "$db" \
+    -c "select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name" 2>/dev/null)" \
+    || return 1
+  for table in $tables; do
     value="$(docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \
-      psql -qXAt -U taskapp_owner -d "$db" -c "select count(*) from $table")" || return 1
-    out="${out:+$out,}$value"
+      psql -qXAt -U taskapp_owner -d "$db" -c "select count(*) from \"$table\"" 2>/dev/null)" \
+      || return 1
+    out="${out}${table}:${value};"
   done
   echo "$out"
 }
