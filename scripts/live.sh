@@ -11,7 +11,7 @@ LIVE_HEALTH_TRIES="${LIVE_HEALTH_TRIES:-60}"
 TMP_RESTORE_DB=""
 TMP_RESTORE_CONTAINER_FILE=""
 die() { echo "live: $*" >&2; exit 1; }
-usage() { die "usage: live.sh start|stop|logs|update"; }
+usage() { die "usage: live.sh start|stop|logs|update|password-link|remove-account"; }
 
 cleanup_temp() {
   if [ -n "$TMP_RESTORE_DB" ]; then
@@ -208,6 +208,19 @@ case "${1:-}" in
     do_restore "${2:-}" ;;
   prune-backups)
     do_prune_backups ;;
+  password-link | remove-account)
+    load_settings
+    command_name="$1"
+    shift
+    [ "${1:-}" = "--" ] && shift
+    tsx_bin="$LIVE_ROOT/current/node_modules/.bin/tsx"
+    [ -x "$tsx_bin" ] || die "the live app is not installed"
+    if [ "$command_name" = "password-link" ]; then
+      exec "$tsx_bin" "$LIVE_ROOT/current/src/server/commands/password-link.ts" "$@"
+    else
+      exec "$tsx_bin" "$LIVE_ROOT/current/src/server/commands/remove-account.ts" "$@"
+    fi
+    ;;
   update)
     exec "$LIVE_ROOT/current/scripts/live-update.sh" ;;
   *) usage ;;
