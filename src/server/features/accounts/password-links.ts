@@ -60,6 +60,11 @@ export async function makePasswordLink(
   });
 }
 
+/** Links at or past their expiry are already dead; this only tidies the table. */
+export async function deleteExpiredLinks(db: Kysely<AccountsTables>, now: Date): Promise<void> {
+  await db.deleteFrom("password_links").where("expires_at", "<=", now).execute();
+}
+
 /** Answers the account's email or link_ended. Never changes anything. */
 export async function checkPasswordLink(
   accounts: Kysely<AccountsTables>,

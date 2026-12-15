@@ -5,6 +5,7 @@ import { type Database, openDatabase } from "../../src/server/db/open-database.t
 import type { Tables } from "../../src/server/db/tables.ts";
 import {
   changeSubject,
+  deleteExpiredLinks,
   hashPassword,
   makePasswordLink,
   type PasswordHasher,
@@ -237,6 +238,21 @@ describe("AC-007.4 making a reset link", () => {
       .execute();
     expect(rows).toHaveLength(1);
     expect(rows[0]?.secret_hash).toEqual(createHash("sha256").update(newer.secret).digest());
+  });
+
+  test("old links are deleted and fresh ones stay", async () => {
+    const oldAccount = await signUpWith("link-old@example.com");
+    const freshAccount = await signUpWith("link-fresh@example.com");
+    await linkFor(oldAccount.email, new Date(base.getTime() - hour));
+    await linkFor(freshAccount.email, new Date(base.getTime() - 1000));
+
+    await deleteExpiredLinks(database.accounts, base);
+    const rows = await owner
+      .selectFrom("password_links")
+      .select("account_id")
+      .where("account_id", "in", [oldAccount.accountId, freshAccount.accountId])
+      .execute();
+    expect(rows.map((row) => row.account_id)).toEqual([freshAccount.accountId]);
   });
 
   test("an email with no account says no account and makes no link", async () => {

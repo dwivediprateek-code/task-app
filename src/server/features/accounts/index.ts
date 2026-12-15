@@ -3,6 +3,7 @@ export { emailKey } from "./email-key.ts";
 export {
   type CheckedPasswordLink,
   checkPasswordLink,
+  deleteExpiredLinks,
   type MadePasswordLink,
   makePasswordLink,
   type UsePasswordLinkResult,
