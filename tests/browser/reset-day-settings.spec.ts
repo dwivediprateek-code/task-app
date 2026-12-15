@@ -80,15 +80,19 @@ test("AC-009.11 Ready reminder line and finish screen follow a reset day change"
   const schedule = planResetDayChange(today, [], 1);
   const stretchedStart = weekStartsOn(today, schedule);
   const nextStart = nextWeekStartsOn(today, schedule);
+  // Saved before moving on, and moved on through the app's own links as a person would, so no
+  // request is cut off by a page load.
+  await expect(page.getByText(/^This week runs until/)).toBeVisible();
 
   // Ready shows the reset line; dismissing hides it for the stretched week.
-  await page.goto("/ready");
+  await use(page.getByRole("link", { name: "Ready" }));
   await expect(page.getByText("Time for your weekly reset")).toBeVisible();
   await use(page.locator("button").filter({ hasText: "Not this week" }));
   await expect(page.getByText("Time for your weekly reset")).toHaveCount(0);
 
   // Finishing a reset in the stretched week names its real first day and the new next reset day.
-  await page.goto("/reset");
+  await use(page.getByRole("link", { name: "More" }));
+  await use(page.getByRole("link", { name: /Weekly reset/ }));
   await use(page.getByRole("button", { name: "Start" }));
   await expect(
     page.getByText(
