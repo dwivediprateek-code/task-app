@@ -14,6 +14,7 @@
 }
 
 .place-row {
+  position: relative;
   display: grid;
   gap: 0.5rem;
   border: 1px solid var(--ink);
@@ -22,12 +23,62 @@
   padding: 0.25rem 0.5rem;
 }
 
+.place-row-dragging {
+  z-index: 5;
+  box-shadow: 0 6px 16px rgba(27, 41, 56, 0.2);
+}
+
+.place-row-drop-before::before,
+.place-row-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--ink);
+  border-radius: 2px;
+}
+
+.place-row-drop-before::before {
+  top: -4px;
+}
+
+.place-row-drop-after::after {
+  bottom: -4px;
+}
+
+.places-list-dragging {
+  user-select: none;
+}
+
 .place-row-summary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-height: var(--touch);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.place-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 45px;
+  min-height: 45px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.place-row-dragging .place-drag-handle {
+  cursor: grabbing;
 }
 
 .place-swatch {

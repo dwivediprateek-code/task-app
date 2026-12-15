@@ -234,3 +234,146 @@ test("AC-009.4 Move up and Move down keep focus, hide at ends, and Ready, Sort a
     await expect(page.getByRole("radio", { name: "Errands" })).toBeChecked();
   }
 });
+
+test("AC-009.4 drag reorder by mouse and touch Pointer Events, Escape, drop outside, scrolling row does not drag, 8 rows fit on phone", async ({
+  page,
+  hasTouch,
+  expectAccessible,
+}) => {
+  await signUpByHand(page);
+  await openSettings(page);
+
+  const rows = page.locator(".place-row");
+  await expect(rows).toHaveCount(5);
+
+  // Drag handle has touch-action: none and is skipped by Tab.
+  const firstHandle = page.getByRole("button", { name: "Drag to reorder Computer" });
+  await expect(firstHandle).toHaveAttribute("tabindex", "-1");
+  expect(await firstHandle.evaluate((el) => getComputedStyle(el).touchAction)).toBe("none");
+
+  // Helper to dispatch Pointer Events (touch on phone, mouse on desktop) from one row's handle to a target Y.
+  async function pointerDrag(
+    handleSelector: string,
+    targetX: number,
+    targetY: number,
+    options: { escape?: boolean } = {},
+  ) {
+    const pointerType = hasTouch ? "touch" : "mouse";
+    const box = await page.locator(handleSelector).boundingBox();
+    if (!box) throw new Error(`missing handle ${handleSelector}`);
+    const startX = box.x + box.width / 2;
+    const startY = box.y + box.height / 2;
+
+    if (!hasTouch) {
+      await page.mouse.move(startX, startY);
+      await page.mouse.down();
+      await page.mouse.move(targetX, targetY, { steps: 6 });
+      if (options.escape) {
+        await page.keyboard.press("Escape");
+        await page.mouse.up();
+      } else {
+        await page.mouse.up();
+      }
+      return;
+    }
+
+    await page.locator(handleSelector).evaluate(
+      (el, args) => {
+        const init = (x: number, y: number): PointerEventInit => ({
+          pointerId: 42,
+          pointerType: args.pointerType,
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+          clientX: x,
+          clientY: y,
+          bubbles: true,
+          cancelable: true,
+        });
+        el.dispatchEvent(new PointerEvent("pointerdown", init(args.startX, args.startY)));
+        window.dispatchEvent(
+          new PointerEvent("pointermove", init(args.targetX, (args.startY + args.targetY) / 2)),
+        );
+        window.dispatchEvent(new PointerEvent("pointermove", init(args.targetX, args.targetY)));
+        if (args.escape) {
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+          );
+        }
+        window.dispatchEvent(
+          new PointerEvent("pointerup", { ...init(args.targetX, args.targetY), buttons: 0 }),
+        );
+      },
+      { pointerType, startX, startY, targetX, targetY, escape: Boolean(options.escape) },
+    );
+  }
+
+  // Drag Calls (row 1) above Computer (row 0) -> Calls becomes position 1 of 5.
+  const row0Box = await rows.nth(0).boundingBox();
+  if (!row0Box) throw new Error("missing row 0");
+  await pointerDrag('button[aria-label="Drag to reorder Calls"]', row0Box.x + 20, row0Box.y + 5);
+  await expect(rows.nth(0)).toContainText("Calls");
+  await expect(rows.nth(1)).toContainText("Computer");
+  await expect(page.getByText("Calls moved to position 1 of 5.")).toBeVisible();
+
+  // Drag with Escape leaves order unchanged.
+  const row3Box = await rows.nth(3).boundingBox();
+  if (!row3Box) throw new Error("missing row 3");
+  await pointerDrag(
+    'button[aria-label="Drag to reorder Calls"]',
+    row3Box.x + 20,
+    row3Box.y + row3Box.height - 5,
+    { escape: true },
+  );
+  await expect(rows.nth(0)).toContainText("Calls");
+
+  // Dropping more than one row's height outside the list (above it, inside the viewport) leaves order unchanged.
+  const listBox = await page.locator(".places-list").boundingBox();
+  if (!listBox) throw new Error("missing list");
+  await pointerDrag(
+    'button[aria-label="Drag to reorder Calls"]',
+    listBox.x + 20,
+    Math.max(2, listBox.y - 120),
+  );
+  await expect(rows.nth(0)).toContainText("Calls");
+
+  // Touching/dragging on the place name (not the handle) does NOT start a drag.
+  const nameBox = await rows.nth(0).locator(".place-row-name").boundingBox();
+  if (!nameBox) throw new Error("missing name box");
+  await page.mouse.move(nameBox.x + 10, nameBox.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(nameBox.x + 10, row3Box.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect(rows.nth(0)).toContainText("Calls");
+
+  // Add 3 places so we have 8 rows total, and verify all 8 rows fit within the iPhone 15 viewport height.
+  for (const [name, colour] of [
+    ["Office", "pink"],
+    ["Studio", "aqua"],
+    ["Garden", "sand"],
+  ] as const) {
+    await page.evaluate(
+      async ({ name, colour }) => {
+        const session = (await fetch("/api/session").then((r) => r.json())) as {
+          account: { id: string };
+        };
+        await fetch("/api/places", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "taskapp-account": session.account.id,
+          },
+          body: JSON.stringify({ id: crypto.randomUUID(), name, colour }),
+        });
+      },
+      { name, colour },
+    );
+  }
+  await page.reload();
+  await expect(rows).toHaveCount(8);
+  const fullListBox = await page.locator(".places-list").boundingBox();
+  const viewport = page.viewportSize();
+  if (!fullListBox || !viewport) throw new Error("missing list or viewport");
+  expect(fullListBox.height).toBeLessThanOrEqual(viewport.height);
+  await expectAccessible();
+});

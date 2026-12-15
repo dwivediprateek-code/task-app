@@ -12,6 +12,7 @@ import {
 import { type PlaceItem, placeChanges } from "../../data/places.ts";
 import { usePlaces } from "../../data/use-places.ts";
 import { Button } from "../../ui/button.tsx";
+import { useDragOrder } from "./use-drag-order.ts";
 import "./places-settings.css";
 
 function placeErrorText(
@@ -69,6 +70,20 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
   const addInputRef = useRef<HTMLInputElement>(null);
   const moveUpRef = useRef<HTMLButtonElement>(null);
   const moveDownRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const rowRefs = useRef<Array<HTMLLIElement | null>>([]);
+  rowRefs.current.length = places.length;
+
+  const { drag, start: startDrag } = useDragOrder({
+    listRef,
+    rowRefs,
+    disabled: moving,
+    onDrop: (fromIndex, toIndex) => {
+      const moved = places[fromIndex];
+      if (!moved) return;
+      void moveRow(moved, toIndex, "drag");
+    },
+  });
 
   useEffect(() => {
     if (openId) {
@@ -263,14 +278,39 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
       {placesQuery.isPending ? (
         <p className="places-loading">Loading places…</p>
       ) : (
-        <ul className="places-list">
+        <ul ref={listRef} className={`places-list${drag ? " places-list-dragging" : ""}`}>
           {places.map((place, index) => {
             const isOpen = openId === place.id;
             const isFirst = index === 0;
             const isLast = index === places.length - 1;
+            const isDragged = drag?.fromIndex === index;
+            const dropBefore = drag?.dropSlot === index;
+            const dropAfter = isLast && drag?.dropSlot === places.length;
             return (
-              <li className="place-row" key={place.id} data-place-id={place.id}>
+              <li
+                ref={(el) => {
+                  rowRefs.current[index] = el;
+                }}
+                className={`place-row${isDragged ? " place-row-dragging" : ""}${
+                  dropBefore ? " place-row-drop-before" : ""
+                }${dropAfter ? " place-row-drop-after" : ""}`}
+                style={isDragged ? { transform: `translateY(${drag.offsetY}px)` } : undefined}
+                key={place.id}
+                data-place-id={place.id}
+              >
                 <div className="place-row-summary">
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    className="place-drag-handle"
+                    aria-label={`Drag to reorder ${place.name}`}
+                    onPointerDown={(event) => {
+                      if (openId !== null) closeRow();
+                      startDrag(index, event);
+                    }}
+                  >
+                    ⠿
+                  </button>
                   <span className="place-swatch" data-colour={place.colour} aria-hidden="true" />
                   <span className="place-colour-word">{colourLabel(place.colour)}</span>
                   <span className="place-row-name">{place.name}</span>
@@ -452,6 +492,19 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
         <p className="places-notice" role="status">
           {notice}
         </p>
+      ) : null}
+
+      {moveRetry && moveRetry.direction === "drag" ? (
+        <div className="place-inline-error" role="alert">
+          <p className="field-error">Not saved. Try again.</p>
+          <Button
+            type="button"
+            variant="quiet"
+            onClick={() => void moveRow(moveRetry.place, moveRetry.targetIndex, "drag")}
+          >
+            {messages.tryAgain}
+          </Button>
+        </div>
       ) : null}
 
       {adding ? (
