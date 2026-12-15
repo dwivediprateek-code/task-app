@@ -79,15 +79,23 @@ Browsers treat `computer:443` and `computer:10443` as the same site for some thi
 
 ## Two separate copies
 
-| | Preview | Live (from feature 008) |
+| | Preview | Live |
 |---|---|---|
 | For | Trying features, with pretend tasks | Real use |
 | App | `127.0.0.1:4310` screens, `4311` server | `127.0.0.1:4320` |
 | Database | Container `taskapp-dev-db`, `127.0.0.1:5544` | Container `taskapp-live-db`, `127.0.0.1:5545` |
-| Link | A new Tailscale port | Its own Tailscale port, which never changes |
-| Started by | T3 Code's Dev button | The computer, as a background service |
+| Link | Tailscale port `10443` | Fixed Tailscale port `10444` |
+| Started by | T3 Code's Dev button | systemd user service `taskapp-live` |
 
 Tests use throwaway databases named `test_…` and refuse to run against any other name. All six ports, with 4330 for tests, were free on 2026-12-13. If one is taken, the app stops with a message and never moves to another.
+
+## The live copy
+
+The live copy lives in `/home/prateekdwivedi/taskapp-live`, with `livectl` for start, stop, logs, update and the owner commands. Releases are clean commits of `main` unpacked under `releases/<sha>` and selected by a `current` symlink. Updates build first, then stop the app, copy the database to `/home/prateekdwivedi/taskapp-live-backups`, restore-check the copy in a throwaway database, migrate, switch the symlink and health-check; any failure restores the previous release and data. The last 10 checked copies are kept owner-only.
+
+The service is a systemd user unit with lingering enabled. Its settings file has only the accounts and product database passwords; a separate owner-only admin file has the owner and superuser passwords for update and commands. The fixed Tailscale mapping on `10444` is registered once by `scripts/live-link.sh`.
+
+The live database uses the container's own `pg_dump` and `pg_restore`, so moving the app does not need a host PostgreSQL client. The [live copy guide](../docs/LIVE.md) lists the commands for the owner.
 
 ## Time and clean-up
 

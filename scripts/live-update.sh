@@ -30,8 +30,9 @@ exec 9>"$LIVE_ROOT/update.lock"
 flock -n 9 || die "an update is already running"
 
 command -v git >/dev/null || die "git is not installed"
-sha="$(git -C "$LIVE_SOURCE" rev-parse --verify 'main^{commit}' 2>/dev/null)" \
-  || die "the live source has no main branch"
+ref="${LIVE_REF:-main}"
+sha="$(git -C "$LIVE_SOURCE" rev-parse --verify "${ref}^{commit}" 2>/dev/null)" \
+  || die "the live source has no main branch or requested commit"
 
 stage="$LIVE_ROOT/releases/.stage-$$"
 release_rel="releases/$sha"

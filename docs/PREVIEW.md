@@ -4,7 +4,7 @@
 
 It opens only on the owner's devices signed in to Tailscale, and is never public. It works while the preview is running: press **Dev** in T3 Code, or run `bash scripts/dev.sh`.
 
-Everything typed here is pretend. The live app comes with feature 008, at its own address and with its own data.
+Everything typed here is pretend. The live app is separate, at its own address and with its own data; see [LIVE.md](LIVE.md).
 
 | Part | Address on this computer |
 |---|---|

@@ -4,6 +4,13 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Everyday running
+
+- There is now a live app for real use at `https://prateek-ubuntu.tailbfa444.ts.net:10444`, starting empty and separate from the preview. It starts with the computer and comes back by itself after a crash or restart.
+- `/home/prateekdwivedi/taskapp-live/livectl` has one command each to start, stop, read logs or update the live copy. Updates build and check a clean `main` release, copy and verify the live database first, then switch; any failure restores the previous version and data. The last 10 owner-only copies are kept.
+- `livectl password-link -- email` and `livectl remove-account -- email` work on live accounts and print the live address.
+- The preview stays separate at `https://prateek-ubuntu.tailbfa444.ts.net:10443`; anything in it stays pretend.
+
 ### Account safety
 
 - Change your password in Settings, under the email. Your other devices are signed out, and this browser stays signed in.
