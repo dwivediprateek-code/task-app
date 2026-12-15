@@ -16,6 +16,11 @@ export {
   verifyPassword,
 } from "./passwords.ts";
 export {
+  accountForRemoval,
+  type RemovedAccount,
+  removeAccount,
+} from "./remove-account.ts";
+export {
   deleteExpiredSessions,
   endOtherSessions,
   endSession,
