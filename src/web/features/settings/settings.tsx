@@ -11,6 +11,7 @@ import { ShortcutList } from "../../ui/shortcut-list.tsx";
 import { ShortcutSwitch } from "../../ui/shortcut-switch.tsx";
 import { ChangePassword } from "./change-password.tsx";
 import { PlacesSettings } from "./places-settings.tsx";
+import { ResetDaySettings } from "./reset-day-settings.tsx";
 import { TimeZoneSettings } from "./time-zone-settings.tsx";
 import "./settings.css";
 
@@ -59,6 +60,7 @@ export function Settings({
       <PlacesSettings accountId={account.id} />
 
       <h2>Weekly reset</h2>
+      <ResetDaySettings accountId={account.id} />
       {finished ? <p className="settings-reset">{finished}</p> : null}
 
       <h2>Time zone</h2>
