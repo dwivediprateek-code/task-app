@@ -657,3 +657,32 @@ test("AC-009.4 a drag lands where it's dropped while another place is open, and 
   await page.waitForTimeout(300);
   expect(await names()).toEqual(before);
 });
+
+test("AC-009.12 a place that failed to save is forgotten on sign-out, so the next account's add is its own", async ({
+  page,
+  use,
+}) => {
+  await signUpByHand(page);
+  await openSettings(page);
+  const sentIds: string[] = [];
+  await page.route("**/api/places", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    sentIds.push((route.request().postDataJSON() as { id: string }).id);
+    return sentIds.length === 1 ? route.abort() : route.continue();
+  });
+
+  await use(page.getByRole("button", { name: "Add a place" }));
+  await page.locator("#new-place-name").fill("Gym");
+  await use(page.getByRole("button", { name: "Save" }));
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+
+  await use(page.getByRole("button", { name: "Sign out" }));
+  await signUpByHand(page);
+  await openSettings(page);
+  await use(page.getByRole("button", { name: "Add a place" }));
+  await page.locator("#new-place-name").fill("Gym");
+  await use(page.getByRole("button", { name: "Save" }));
+  await expect(page.locator(".place-row-name").getByText("Gym", { exact: true })).toBeVisible();
+  expect(sentIds).toHaveLength(2);
+  expect(sentIds[1]).not.toBe(sentIds[0]);
+});
