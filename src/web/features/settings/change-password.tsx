@@ -1,0 +1,153 @@
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { isAcceptablePassword } from "../../../shared/account-details.ts";
+import { messages } from "../../../shared/messages.ts";
+import { changePasswordHere } from "../../data/password.ts";
+import { Button } from "../../ui/button.tsx";
+import { PasswordField } from "../../ui/password-field.tsx";
+
+/** AC-007.1 and AC-007.2: change the password from Settings, keeping this browser signed in. */
+export function ChangePassword({ email }: { email: string }) {
+  const [open, setOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [currentError, setCurrentError] = useState<string | null>(null);
+  const [newError, setNewError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [changed, setChanged] = useState(false);
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+
+  useEffect(() => {
+    if (!open) return;
+    document.getElementById("change-password-current")?.focus();
+  }, [open]);
+
+  function openForm() {
+    setCurrentError(null);
+    setNewError(null);
+    setProblem(null);
+    setOpen(true);
+  }
+
+  function closeForm() {
+    setCurrentError(null);
+    setNewError(null);
+    setProblem(null);
+    setCurrentPassword("");
+    setNewPassword("");
+    setOpen(false);
+    document.getElementById("change-password-button")?.focus();
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    // AC-007.2: two presses in one moment send once. Sending again after a failure is a new try.
+    if (sendingRef.current) return;
+    setCurrentError(null);
+    setNewError(null);
+    setProblem(null);
+
+    // AC-007.2: the length is checked first, so a wrong length is never a try at the current one.
+    if (!isAcceptablePassword(newPassword)) {
+      setNewError(messages.passwordLength);
+      return;
+    }
+
+    sendingRef.current = true;
+    setSending(true);
+    const answer = await changePasswordHere(currentPassword, newPassword);
+    sendingRef.current = false;
+    setSending(false);
+
+    if (answer.ok) {
+      setCurrentPassword("");
+      setNewPassword("");
+      setChanged(true);
+      setOpen(false);
+      document.getElementById("change-password-button")?.focus();
+      return;
+    }
+    // The session check changes the screen for these two, so the form stops here.
+    if (
+      (answer.status === 401 && answer.code === "signed_out") ||
+      (answer.status === 409 && answer.code === "other_account")
+    ) {
+      return;
+    }
+    if (answer.status === 422 && answer.fields?.["newPassword"]) {
+      setNewError(messages.passwordLength);
+      return;
+    }
+    if (answer.status === 422 && answer.fields?.["currentPassword"]) {
+      setCurrentError(messages.currentPasswordWrong);
+      return;
+    }
+    if (answer.code === "paused" && answer.minutes !== undefined) {
+      setProblem(messages.changePaused(answer.minutes));
+      return;
+    }
+    if (answer.code === "unreachable" || answer.code === "error" || answer.code === "unexpected") {
+      setProblem(messages.changeUnconfirmed);
+      return;
+    }
+    setProblem(messages.somethingWrong);
+  }
+
+  return (
+    <div className="settings-change-password">
+      <Button
+        id="change-password-button"
+        type="button"
+        variant="quiet"
+        aria-expanded={open}
+        {...(open ? { "aria-controls": "change-password-form" } : {})}
+        onClick={() => (open ? closeForm() : openForm())}
+      >
+        Change password
+      </Button>
+      <p className="settings-status" role="status">
+        {changed ? messages.passwordChanged : ""}
+      </p>
+      {open ? (
+        <form
+          id="change-password-form"
+          className="change-password-form"
+          onSubmit={submit}
+          noValidate
+        >
+          {/* Password managers know which account this is for. */}
+          <input type="text" autoComplete="username" value={email} readOnly hidden />
+          <PasswordField
+            id="change-password-current"
+            label="Current password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={setCurrentPassword}
+            {...(currentError ? { error: currentError } : {})}
+          />
+          <PasswordField
+            id="change-password-new"
+            label="New password"
+            autoComplete="new-password"
+            value={newPassword}
+            onChange={setNewPassword}
+            {...(newError ? { error: newError } : {})}
+          />
+          {problem ? (
+            <div className="settings-problem" role="alert">
+              <p>{problem}</p>
+            </div>
+          ) : null}
+          <div className="settings-row">
+            <Button type="submit" disabled={sending}>
+              Save password
+            </Button>
+            <Button type="button" variant="quiet" disabled={sending} onClick={closeForm}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : null}
+    </div>
+  );
+}
