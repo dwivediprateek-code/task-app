@@ -1,0 +1,383 @@
+import { useEffect, useRef, useState } from "react";
+import { messages } from "../../../shared/messages.ts";
+import {
+  colourLabel,
+  firstFreeColour,
+  maxPlaces,
+  type PlaceColour,
+  placeColours,
+  validatePlaceName,
+} from "../../../shared/places.ts";
+import { type PlaceItem, placeChanges } from "../../data/places.ts";
+import { usePlaces } from "../../data/use-places.ts";
+import { Button } from "../../ui/button.tsx";
+import "./places-settings.css";
+
+function placeErrorText(
+  code: string,
+  typedName: string,
+  places: readonly PlaceItem[],
+  excludeId?: string,
+): string {
+  if (code === "name_empty") return "Give the place a name.";
+  if (code === "name_too_long") return "Use 20 characters or fewer.";
+  if (code === "name_taken") {
+    const trimmed = typedName.trim();
+    const match = places.find(
+      (p) => p.id !== excludeId && p.name.toLowerCase() === trimmed.toLowerCase(),
+    );
+    return `You already have a place called ${match ? match.name : trimmed}.`;
+  }
+  if (code === "colour_taken") return "Another place has just taken that colour. Choose another.";
+  if (code === "anywhere_fixed") return "Anywhere can't be renamed or deleted.";
+  if (code === "too_many") return "8 places is the most.";
+  if (code === "not_found") return "That place has been deleted on another device.";
+  return "Not saved. Try again.";
+}
+
+export function PlacesSettings({ accountId }: { accountId: string }) {
+  const placesQuery = usePlaces(accountId);
+  const places = placesQuery.data ?? [];
+
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editFailed, setEditFailed] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [adding, setAdding] = useState(false);
+  const [addName, setAddName] = useState("");
+  const [addColour, setAddColour] = useState<PlaceColour>("pink");
+  const [addError, setAddError] = useState<string | null>(null);
+  const [addFailed, setAddFailed] = useState(false);
+  const [savingAdd, setSavingAdd] = useState(false);
+
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const editInputRef = useRef<HTMLInputElement>(null);
+  const addInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (openId) {
+      const current = places.find((p) => p.id === openId);
+      if (!current && placesQuery.data) {
+        setOpenId(null);
+      }
+    }
+  }, [openId, places, placesQuery.data]);
+
+  function openRow(place: PlaceItem) {
+    setAdding(false);
+    setAddError(null);
+    setAddFailed(false);
+    setOpenId(place.id);
+    setEditName(place.name);
+    setEditError(null);
+    setEditFailed(false);
+    setNotice(null);
+  }
+
+  function closeRow() {
+    setOpenId(null);
+    setEditError(null);
+    setEditFailed(false);
+  }
+
+  function startAdding() {
+    const free = firstFreeColour(places.map((p) => p.colour));
+    if (!free) return;
+    closeRow();
+    placeChanges.resetAddId();
+    setAdding(true);
+    setAddName("");
+    setAddColour(free);
+    setAddError(null);
+    setAddFailed(false);
+    setNotice(null);
+    requestAnimationFrame(() => addInputRef.current?.focus());
+  }
+
+  function cancelAdding() {
+    placeChanges.resetAddId();
+    setAdding(false);
+    setAddName("");
+    setAddError(null);
+    setAddFailed(false);
+  }
+
+  async function submitAdd() {
+    if (savingAdd) return;
+    const check = validatePlaceName(addName);
+    if (!check.ok) {
+      setAddError(placeErrorText(check.code, addName, places));
+      setAddFailed(false);
+      return;
+    }
+    const existing = places.find((p) => p.name.toLowerCase() === check.name.toLowerCase());
+    if (existing) {
+      setAddError(placeErrorText("name_taken", check.name, places));
+      setAddFailed(false);
+      return;
+    }
+
+    setSavingAdd(true);
+    setAddError(null);
+    setAddFailed(false);
+    const answer = await placeChanges.add({ name: check.name, colour: addColour });
+    setSavingAdd(false);
+    if (answer.ok) {
+      setAdding(false);
+      setAddName("");
+      return;
+    }
+    if (answer.status === 0 || answer.status >= 500) {
+      setAddError("Not saved. Try again.");
+      setAddFailed(true);
+      return;
+    }
+    if (answer.code === "colour_taken" || answer.code === "too_many") {
+      void placesQuery.refetch();
+    }
+    setAddError(placeErrorText(answer.code, addName, places));
+  }
+
+  async function submitRename(place: PlaceItem) {
+    if (savingEdit) return;
+    const check = validatePlaceName(editName);
+    if (!check.ok) {
+      setEditError(placeErrorText(check.code, editName, places, place.id));
+      setEditFailed(false);
+      return;
+    }
+    const duplicate = places.find(
+      (p) => p.id !== place.id && p.name.toLowerCase() === check.name.toLowerCase(),
+    );
+    if (duplicate) {
+      setEditError(placeErrorText("name_taken", check.name, places, place.id));
+      setEditFailed(false);
+      return;
+    }
+
+    setSavingEdit(true);
+    setEditError(null);
+    setEditFailed(false);
+    const answer = await placeChanges.rename(place.id, check.name);
+    setSavingEdit(false);
+    if (answer.ok) {
+      setOpenId(null);
+      return;
+    }
+    if (answer.status === 0 || answer.status >= 500) {
+      setEditError("Not saved. Try again.");
+      setEditFailed(true);
+      return;
+    }
+    if (answer.code === "not_found") {
+      setNotice(placeErrorText("not_found", editName, places, place.id));
+      setOpenId(null);
+      void placesQuery.refetch();
+      return;
+    }
+    if (answer.code === "name_taken") {
+      void placesQuery.refetch();
+    }
+    setEditError(placeErrorText(answer.code, editName, places, place.id));
+  }
+
+  const usedColours = new Set(places.map((p) => p.colour));
+  const atLimit = places.length >= maxPlaces;
+
+  return (
+    <div className="places-settings">
+      {placesQuery.isPending ? (
+        <p className="places-loading">Loading places…</p>
+      ) : (
+        <ul className="places-list">
+          {places.map((place) => {
+            const isOpen = openId === place.id;
+            return (
+              <li className="place-row" key={place.id} data-place-id={place.id}>
+                <div className="place-row-summary">
+                  <span className="place-swatch" data-colour={place.colour} aria-hidden="true" />
+                  <span className="place-colour-word">{colourLabel(place.colour)}</span>
+                  <span className="place-row-name">{place.name}</span>
+                  <Button
+                    type="button"
+                    variant="quiet"
+                    className="place-edit-toggle"
+                    aria-expanded={isOpen}
+                    aria-label={isOpen ? `Done editing ${place.name}` : `Edit ${place.name}`}
+                    onClick={() => (isOpen ? closeRow() : openRow(place))}
+                  >
+                    {isOpen ? "Done" : "Edit"}
+                  </Button>
+                </div>
+
+                {isOpen ? (
+                  <div className="place-row-editor">
+                    {place.isAnywhere ? (
+                      <p className="place-anywhere-note">Anywhere can't be renamed or deleted.</p>
+                    ) : (
+                      <form
+                        className="place-rename-form"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void submitRename(place);
+                        }}
+                      >
+                        <div className="field">
+                          <label className="field-label" htmlFor={`place-name-${place.id}`}>
+                            Name
+                          </label>
+                          <input
+                            ref={editInputRef}
+                            id={`place-name-${place.id}`}
+                            className="field-input"
+                            type="text"
+                            value={editName}
+                            onChange={(event) => {
+                              setEditName(event.target.value);
+                              setEditError(null);
+                              setEditFailed(false);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === "Escape") {
+                                event.preventDefault();
+                                setEditName(place.name);
+                                closeRow();
+                              }
+                            }}
+                            aria-invalid={editError ? true : undefined}
+                            aria-describedby={
+                              editError ? `place-name-${place.id}-error` : undefined
+                            }
+                          />
+                          {editError ? (
+                            <p
+                              className="field-error"
+                              id={`place-name-${place.id}-error`}
+                              role="alert"
+                            >
+                              {editError}
+                            </p>
+                          ) : null}
+                        </div>
+                        <div className="place-form-actions">
+                          <Button type="submit" disabled={savingEdit}>
+                            {editFailed ? messages.tryAgain : "Save"}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="quiet"
+                            onClick={() => {
+                              setEditName(place.name);
+                              closeRow();
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {notice ? (
+        <p className="places-notice" role="status">
+          {notice}
+        </p>
+      ) : null}
+
+      {adding ? (
+        <form
+          className="place-add-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitAdd();
+          }}
+        >
+          <div className="field">
+            <label className="field-label" htmlFor="new-place-name">
+              Name
+            </label>
+            <input
+              ref={addInputRef}
+              id="new-place-name"
+              className="field-input"
+              type="text"
+              value={addName}
+              onChange={(event) => {
+                setAddName(event.target.value);
+                setAddError(null);
+                setAddFailed(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  cancelAdding();
+                }
+              }}
+              aria-invalid={addError ? true : undefined}
+              aria-describedby={addError ? "new-place-name-error" : undefined}
+            />
+            {addError ? (
+              <p className="field-error" id="new-place-name-error" role="alert">
+                {addError}
+              </p>
+            ) : null}
+          </div>
+
+          <fieldset className="colour-picker">
+            <legend className="field-label">Colour</legend>
+            <div className="colour-grid">
+              {placeColours.map((colour) => {
+                const holder = places.find((p) => p.colour === colour);
+                const chosen = addColour === colour;
+                const taken = usedColours.has(colour);
+                return (
+                  <button
+                    key={colour}
+                    type="button"
+                    className="colour-choice"
+                    data-colour={colour}
+                    data-chosen={chosen ? "true" : undefined}
+                    disabled={taken}
+                    aria-pressed={chosen}
+                    onClick={() => {
+                      setAddColour(colour);
+                      setAddError(null);
+                    }}
+                  >
+                    <span>{colourLabel(colour)}</span>
+                    {holder ? <span className="colour-holder">({holder.name})</span> : null}
+                    {chosen ? <span aria-hidden="true"> ✓</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <div className="place-form-actions">
+            <Button type="submit" disabled={savingAdd}>
+              {addFailed ? messages.tryAgain : "Save"}
+            </Button>
+            <Button type="button" variant="quiet" onClick={cancelAdding}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : atLimit ? (
+        <p className="places-limit">8 places is the most.</p>
+      ) : (
+        <Button type="button" variant="quiet" onClick={startAdding}>
+          Add a place
+        </Button>
+      )}
+    </div>
+  );
+}

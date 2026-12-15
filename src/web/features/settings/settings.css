@@ -4,6 +4,12 @@
   justify-items: start;
 }
 
+.settings .button,
+.settings .field-input,
+.settings select {
+  min-height: 45px;
+}
+
 .settings h1 {
   margin: 0.5rem 0 0.5rem;
   font-size: clamp(1.75rem, 6vw, 2.25rem);
