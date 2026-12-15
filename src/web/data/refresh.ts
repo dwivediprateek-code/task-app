@@ -28,3 +28,47 @@ export async function refreshResetSummary(client: QueryClient, accountId: string
   await client.cancelQueries({ queryKey: ["resets", accountId, "summary"] });
   await client.invalidateQueries({ queryKey: ["resets", accountId, "summary"] });
 }
+
+/** AC-009.8: a place change refreshes places, Ready, every task list, projects and resets. */
+export async function refreshAfterPlaceChange(
+  client: QueryClient,
+  accountId: string,
+): Promise<void> {
+  await client.cancelQueries({ queryKey: ["places", accountId] });
+  await client.cancelQueries({ queryKey: ["tasks"] });
+  await client.cancelQueries({ queryKey: ["task", accountId] });
+  await client.cancelQueries({ queryKey: ["projects", accountId] });
+  await client.cancelQueries({ queryKey: ["project", accountId] });
+  await client.cancelQueries({ queryKey: ["resets", accountId] });
+
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ["places", accountId] }),
+    client.invalidateQueries({ queryKey: ["tasks"] }),
+    client.invalidateQueries({ queryKey: ["task", accountId] }),
+    client.invalidateQueries({ queryKey: ["projects", accountId] }),
+    client.invalidateQueries({ queryKey: ["project", accountId] }),
+    client.invalidateQueries({ queryKey: ["resets", accountId] }),
+  ]);
+}
+
+/** AC-009.9 and AC-009.10: a time zone or reset day change refreshes every list and reset view. */
+export async function refreshAfterSettingsChange(
+  client: QueryClient,
+  accountId: string,
+): Promise<void> {
+  await client.cancelQueries({ queryKey: ["settings", accountId] });
+  await client.cancelQueries({ queryKey: ["tasks"] });
+  await client.cancelQueries({ queryKey: ["task", accountId] });
+  await client.cancelQueries({ queryKey: ["projects", accountId] });
+  await client.cancelQueries({ queryKey: ["project", accountId] });
+  await client.cancelQueries({ queryKey: ["resets", accountId] });
+
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ["settings", accountId] }),
+    client.invalidateQueries({ queryKey: ["tasks"] }),
+    client.invalidateQueries({ queryKey: ["task", accountId] }),
+    client.invalidateQueries({ queryKey: ["projects", accountId] }),
+    client.invalidateQueries({ queryKey: ["project", accountId] }),
+    client.invalidateQueries({ queryKey: ["resets", accountId] }),
+  ]);
+}
