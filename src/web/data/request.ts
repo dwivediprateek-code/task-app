@@ -7,6 +7,8 @@ const errorAnswer = z.object({
   fields: z.record(z.string(), z.string()).optional(),
   /** AC-004.8 and AC-004.10: a question always counts what is really there. */
   counts: z.object({ tasks: z.number(), done: z.number() }).optional(),
+  /** AC-007.3: how many minutes a pause has left. */
+  minutes: z.number().optional(),
 });
 
 export type Answer<T> =
@@ -18,6 +20,7 @@ export type Answer<T> =
       code: string;
       fields?: Record<string, string>;
       counts?: { tasks: number; done: number };
+      minutes?: number;
     };
 
 type Options = {
@@ -72,12 +75,14 @@ export async function request<T>(
     let code = "error";
     let fields: Record<string, string> | undefined;
     let counts: { tasks: number; done: number } | undefined;
+    let minutes: number | undefined;
     try {
       const parsed = errorAnswer.safeParse(await response.json());
       if (parsed.success) {
         code = parsed.data.code;
         fields = parsed.data.fields;
         counts = parsed.data.counts;
+        minutes = parsed.data.minutes;
       }
     } catch {
       // An answer that isn't ours is still just a failure to the screen.
@@ -96,6 +101,7 @@ export async function request<T>(
       code,
       ...(fields ? { fields } : {}),
       ...(counts ? { counts } : {}),
+      ...(minutes !== undefined ? { minutes } : {}),
     };
   }
 

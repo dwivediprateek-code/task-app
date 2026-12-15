@@ -5,7 +5,7 @@ import { signInHere, useSignedIn } from "../../data/session.ts";
 import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { Button } from "../../ui/button.tsx";
 import { TextField } from "../../ui/field.tsx";
-import { PasswordField } from "./password-field.tsx";
+import { PasswordField } from "../../ui/password-field.tsx";
 import "./accounts.css";
 
 /**
@@ -36,9 +36,11 @@ export function SignIn({ unsaved }: { unsaved: UnsavedThoughts }) {
     setProblem(
       answer.status === 401
         ? messages.wrongDetails
-        : answer.code === "unreachable"
-          ? messages.unreachable
-          : messages.somethingWrong,
+        : answer.code === "paused" && answer.minutes !== undefined
+          ? messages.signInPaused(answer.minutes)
+          : answer.code === "unreachable"
+            ? messages.unreachable
+            : messages.somethingWrong,
     );
   }
 
@@ -75,6 +77,7 @@ export function SignIn({ unsaved }: { unsaved: UnsavedThoughts }) {
       <Button type="submit" disabled={sending}>
         {sending ? "Signing in…" : "Sign in"}
       </Button>
+      <p className="account-help">{messages.passwordHelp}</p>
       <p className="account-switch">
         New here? <Link to="/sign-up">Create an account</Link>
       </p>

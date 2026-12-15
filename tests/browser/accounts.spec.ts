@@ -127,6 +127,57 @@ test("AC-001.2 a wrong password says so and keeps what was typed", async ({
   await expect(page.getByLabel("Email")).toHaveValue(email);
 });
 
+test("AC-007.7 the sign-in page always says how to get a reset link", async ({
+  page,
+  expectAccessible,
+}) => {
+  await page.goto("/sign-in");
+  const help = page.getByText("Forgot your password? Ask whoever runs this app for a reset link.");
+  const newHere = page.locator(".account-switch");
+  await expect(help).toBeVisible();
+  await expect(newHere).toBeVisible();
+  const helpBox = await help.boundingBox();
+  const newHereBox = await newHere.boundingBox();
+  expect(helpBox?.y ?? 0).toBeLessThan(newHereBox?.y ?? 0);
+  await expectAccessible();
+});
+
+test("AC-007.3 after 10 failed tries sign-in pauses, and what was typed stays", async ({
+  page,
+  browser,
+  baseURL,
+  expectAccessible,
+}) => {
+  const email = aFreshEmail();
+  const setUp = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    ...(baseURL ? { baseURL } : {}),
+  });
+  await signUpByHand(await setUp.newPage(), email, "correct horse");
+  await setUp.close();
+
+  const address = baseURL ?? "https://127.0.0.1:4330";
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const response = await page.request.post(`${address}/api/session`, {
+      headers: { origin: address },
+      data: { email, password: "wrong horse" },
+    });
+    expect(response.status()).toBe(attempt < 9 ? 401 : 429);
+  }
+
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("correct horse");
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(
+    page.getByText("Too many tries for this email. Try again in 15 minutes."),
+  ).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveValue(email);
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue("correct horse");
+  await expectAccessible();
+});
+
 test("a lost connection is said in words, with a way to try again", async ({ page }) => {
   await page.route("**/api/session", (route) => route.abort());
   await page.goto("/");

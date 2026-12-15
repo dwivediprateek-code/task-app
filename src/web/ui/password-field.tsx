@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Button } from "../../ui/button.tsx";
-import { TextField } from "../../ui/field.tsx";
+import { Button } from "./button.tsx";
+import { TextField } from "./field.tsx";
 
 type Props = {
   id: string;
