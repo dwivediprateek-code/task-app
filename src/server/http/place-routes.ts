@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/open-database.ts";
+import { countPlaceTasks, deletePlace } from "../features/place-changes/index.ts";
 import {
   addPlace,
   listPlaces,
@@ -119,5 +120,33 @@ export function registerPlaceRoutes(server: FastifyInstance, deps: PlaceDeps): v
       return reply.code(400).send({ code: outcome.code });
     }
     return outcome.places;
+  });
+
+  // AC-009.5: count tasks (in every state) at this place before confirming delete.
+  server.get("/api/places/:id/tasks", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+
+    const outcome = await countPlaceTasks(deps.database.withAccount, accountId, paramId(request));
+    if (!outcome.ok) return reply.code(404).send({ code: "not_found" });
+    return { count: outcome.count };
+  });
+
+  // AC-009.5 and AC-009.6: move all tasks to Anywhere, delete the place, and renumber.
+  server.delete("/api/places/:id", { preHandler: guard }, async (request, reply) => {
+    const accountId = accountOf(request);
+    if (!accountId) return reply.code(401).send({ code: "signed_out" });
+
+    const outcome = await deletePlace(
+      deps.database.withAccount,
+      accountId,
+      paramId(request),
+      deps.now(),
+    );
+    if (!outcome.ok) {
+      if (outcome.code === "not_found") return reply.code(404).send({ code: "not_found" });
+      return reply.code(409).send({ code: outcome.code });
+    }
+    return { moved: outcome.moved };
   });
 }

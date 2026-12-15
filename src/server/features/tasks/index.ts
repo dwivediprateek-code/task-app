@@ -28,6 +28,7 @@ export {
   movedTaskOf,
   moveTask,
 } from "./move-task.ts";
+export { countTasksAtPlace, moveTasksToPlace } from "./move-to-place.ts";
 export {
   countProjectTasks,
   countProjectTasksForTrash,

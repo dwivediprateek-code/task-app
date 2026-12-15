@@ -291,3 +291,274 @@ describe("AC-009.4 moving places", () => {
     ]);
   });
 });
+
+function countTasksHere(browser: Browser, id: string) {
+  return server.inject({
+    method: "GET",
+    url: `/api/places/${id}/tasks`,
+    headers: headersOf(browser),
+  });
+}
+
+function deleteHere(browser: Browser, id: string) {
+  return server.inject({
+    method: "DELETE",
+    url: `/api/places/${id}`,
+    headers: headersOf(browser),
+  });
+}
+
+describe("AC-009.5, AC-009.6, AC-009.8 and AC-009.13 deleting a place", () => {
+  test("counts and moves tasks in ready, later, done and trashed to Anywhere, keeping all other fields, and renumbers positions", async () => {
+    const mine = await newAccount("delete-place@example.com");
+    const theirs = await newAccount("delete-other@example.com");
+    const computer = mine.places[0] as PlaceInfo;
+    const calls = mine.places[1] as PlaceInfo;
+    const anywhere = mine.places.find((p) => p.isAnywhere) as PlaceInfo;
+
+    // Another account's place is 404 for count and delete.
+    expect((await countTasksHere(mine, theirs.places[0]?.id as string)).statusCode).toBe(404);
+    expect((await deleteHere(mine, theirs.places[0]?.id as string)).statusCode).toBe(404);
+
+    // Anywhere cannot be deleted.
+    const anywhereDel = await deleteHere(mine, anywhere.id);
+    expect(anywhereDel.statusCode).toBe(409);
+    expect(anywhereDel.json()).toEqual({ code: "anywhere_fixed" });
+
+    // Empty place counts 0.
+    expect((await countTasksHere(mine, calls.id)).json()).toEqual({ count: 0 });
+
+    // Put tasks in every state that can carry a place_id: ready, later, done, trashed.
+    const owner = real.as("owner");
+    const readyId = uuidv7();
+    const laterId = uuidv7();
+    const doneId = uuidv7();
+    const trashedId = uuidv7();
+    const otherPlaceTaskId = uuidv7();
+    const earlier = new Date("2026-12-10T09:00:00Z");
+
+    await owner
+      .insertInto("tasks")
+      .values([
+        {
+          id: readyId,
+          account_id: mine.accountId,
+          words: "Ready task",
+          note: "keep note",
+          state: "ready",
+          place_id: computer.id,
+          ready_since: earlier,
+          done_at: null,
+          last_change_id: uuidv7(),
+          words_before_sort: null,
+          note_before_sort: null,
+          with_whom: null,
+          handed_over_on: null,
+          state_before_trash: null,
+          trashed_at: null,
+          project_id: null,
+          trashed_with_project: false,
+          due_on: "2026-12-20",
+          bring_back_on: null,
+          last_looked_at: null,
+          created_at: earlier,
+          updated_at: earlier,
+        },
+        {
+          id: laterId,
+          account_id: mine.accountId,
+          words: "Later task",
+          note: "",
+          state: "later",
+          place_id: computer.id,
+          ready_since: null,
+          done_at: null,
+          last_change_id: uuidv7(),
+          words_before_sort: null,
+          note_before_sort: null,
+          with_whom: null,
+          handed_over_on: null,
+          state_before_trash: null,
+          trashed_at: null,
+          project_id: null,
+          trashed_with_project: false,
+          due_on: null,
+          bring_back_on: "2026-12-25",
+          last_looked_at: null,
+          created_at: earlier,
+          updated_at: earlier,
+        },
+        {
+          id: doneId,
+          account_id: mine.accountId,
+          words: "Done task",
+          note: "",
+          state: "done",
+          place_id: computer.id,
+          ready_since: earlier,
+          done_at: earlier,
+          last_change_id: uuidv7(),
+          words_before_sort: null,
+          note_before_sort: null,
+          with_whom: null,
+          handed_over_on: null,
+          state_before_trash: null,
+          trashed_at: null,
+          project_id: null,
+          trashed_with_project: false,
+          due_on: null,
+          bring_back_on: null,
+          last_looked_at: null,
+          created_at: earlier,
+          updated_at: earlier,
+        },
+        {
+          id: trashedId,
+          account_id: mine.accountId,
+          words: "Trashed task",
+          note: "",
+          state: "trashed",
+          place_id: computer.id,
+          ready_since: null,
+          done_at: null,
+          last_change_id: uuidv7(),
+          words_before_sort: null,
+          note_before_sort: null,
+          with_whom: null,
+          handed_over_on: null,
+          state_before_trash: "ready",
+          trashed_at: earlier,
+          project_id: null,
+          trashed_with_project: false,
+          due_on: null,
+          bring_back_on: null,
+          last_looked_at: null,
+          created_at: earlier,
+          updated_at: earlier,
+        },
+        {
+          id: otherPlaceTaskId,
+          account_id: mine.accountId,
+          words: "Calls task",
+          note: "",
+          state: "ready",
+          place_id: calls.id,
+          ready_since: earlier,
+          done_at: null,
+          last_change_id: uuidv7(),
+          words_before_sort: null,
+          note_before_sort: null,
+          with_whom: null,
+          handed_over_on: null,
+          state_before_trash: null,
+          trashed_at: null,
+          project_id: null,
+          trashed_with_project: false,
+          due_on: null,
+          bring_back_on: null,
+          last_looked_at: null,
+          created_at: earlier,
+          updated_at: earlier,
+        },
+      ])
+      .execute();
+
+    const countRes = await countTasksHere(mine, computer.id);
+    expect(countRes.statusCode).toBe(200);
+    expect(countRes.json()).toEqual({ count: 4 });
+
+    const del = await deleteHere(mine, computer.id);
+    expect(del.statusCode).toBe(200);
+    expect(del.json()).toEqual({ moved: 4 });
+
+    // Repeat delete is 404.
+    expect((await deleteHere(mine, computer.id)).statusCode).toBe(404);
+
+    // Every moved task is now at Anywhere with all other fields unchanged.
+    const movedRows = await owner
+      .selectFrom("tasks")
+      .select(["id", "state", "place_id", "note", "due_on", "bring_back_on", "state_before_trash"])
+      .where("id", "in", [readyId, laterId, doneId, trashedId])
+      .execute();
+    expect(movedRows).toHaveLength(4);
+    for (const row of movedRows) {
+      expect(row.place_id).toBe(anywhere.id);
+    }
+    const readyRow = movedRows.find((r) => r.id === readyId);
+    expect(readyRow).toEqual({
+      id: readyId,
+      state: "ready",
+      place_id: anywhere.id,
+      note: "keep note",
+      due_on: "2026-12-20",
+      bring_back_on: null,
+      state_before_trash: null,
+    });
+
+    // Task at another place was untouched.
+    const untouched = await owner
+      .selectFrom("tasks")
+      .select("place_id")
+      .where("id", "=", otherPlaceTaskId)
+      .executeTakeFirstOrThrow();
+    expect(untouched.place_id).toBe(calls.id);
+
+    // Remaining places are renumbered 0..3 cleanly.
+    const remaining = await owner
+      .selectFrom("places")
+      .select(["name", "position"])
+      .where("account_id", "=", mine.accountId)
+      .orderBy("position")
+      .execute();
+    expect(remaining).toEqual([
+      { name: "Calls", position: 0 },
+      { name: "Errands", position: 1 },
+      { name: "Home", position: 2 },
+      { name: "Anywhere", position: 3 },
+    ]);
+  });
+
+  test("sorting to a place at the same moment it is deleted ends in Anywhere or place_not_found, never a 500", async () => {
+    const browser = await newAccount("race-delete@example.com");
+    const computer = browser.places[0] as PlaceInfo;
+    const anywhere = browser.places.find((p) => p.isAnywhere) as PlaceInfo;
+
+    const taskId = uuidv7();
+    const caught = await server.inject({
+      method: "POST",
+      url: "/api/tasks",
+      headers: headersOf(browser),
+      payload: { id: taskId, words: "Race task" },
+    });
+    expect(caught.statusCode).toBe(201);
+
+    const [sorted, deleted] = await Promise.all([
+      server.inject({
+        method: "POST",
+        url: `/api/tasks/${taskId}/sort`,
+        headers: headersOf(browser),
+        payload: { changeId: uuidv7(), words: "Race task", placeId: computer.id },
+      }),
+      deleteHere(browser, computer.id),
+    ]);
+
+    expect(deleted.statusCode).toBe(200);
+    expect([200, 404]).toContain(sorted.statusCode);
+    const task = await real
+      .as("owner")
+      .selectFrom("tasks")
+      .select(["state", "place_id"])
+      .where("id", "=", taskId)
+      .executeTakeFirstOrThrow();
+    if (sorted.statusCode === 200) {
+      // Sort went first, then delete moved it to Anywhere.
+      expect(task).toEqual({ state: "ready", place_id: anywhere.id });
+      expect(deleted.json()).toEqual({ moved: 1 });
+    } else {
+      // Delete went first, then sort saw place_not_found.
+      expect(sorted.json()).toEqual({ code: "place_not_found" });
+      expect(task).toEqual({ state: "unsorted", place_id: null });
+      expect(deleted.json()).toEqual({ moved: 0 });
+    }
+  });
+});
