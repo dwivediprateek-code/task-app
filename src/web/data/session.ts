@@ -65,6 +65,8 @@ export function useSession(): { state: SessionState; tryAgain: () => void } {
 export function useSignedIn(): (account: Account) => void {
   const client = useQueryClient();
   return (account) => {
+    // AC-007.5: a check already on its way must not replace the account just signed in to.
+    void client.cancelQueries({ queryKey: ["session"] });
     pageAccount = account;
     client.setQueryData<Account | null>(["session"], account);
   };

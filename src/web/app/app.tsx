@@ -1,18 +1,20 @@
 import { type ReactNode, useEffect, useRef } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { messages } from "../../shared/messages.ts";
 import { taskChanges } from "../data/changes.ts";
+import { forgetLinkSecret } from "../data/password.ts";
 import { projectChanges } from "../data/project-changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { refreshAfterChange } from "../data/refresh.ts";
 import { resetChanges } from "../data/reset-changes.ts";
-import { forgetPageAccount, useSession, useSignedIn } from "../data/session.ts";
+import { forgetPageAccount, pageAccountNow, useSession, useSignedIn } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
 import { stepDrafts } from "../data/step-drafts.ts";
 import { ticking } from "../data/ticking.ts";
 import { forgetToday, useToday } from "../data/today.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
+import { NewPassword } from "../features/accounts/new-password.tsx";
 import { SignIn } from "../features/accounts/sign-in.tsx";
 import { SignUp } from "../features/accounts/sign-up.tsx";
 import { ComingBack } from "../features/lists/coming-back.tsx";
@@ -47,6 +49,7 @@ function AuthPage({ children }: { children: ReactNode }) {
 
 export function App() {
   const at = useLocation();
+  const navigate = useNavigate();
   const wasAt = useRef<{ sorting: boolean; reset: boolean } | null>(null);
 
   // R-010: the sort card is one session. Leaving sorting or the reset, or moving between them,
@@ -101,6 +104,25 @@ export function App() {
     return () => window.removeEventListener("pageshow", recheck);
   }, []);
 
+  // AC-007.5: the link's secret goes once this tab shows any other path.
+  useEffect(() => {
+    if (at.pathname !== "/new-password") forgetLinkSecret();
+  }, [at.pathname]);
+
+  /** Everything that belonged to the previous account goes, through one place (AC-001.12, AC-007.5). */
+  function forgetOldAccount() {
+    unsaved.discard();
+    ticking.discard();
+    sorting.discard();
+    taskChanges.forget();
+    projectChanges.forget();
+    resetChanges.forget();
+    stepDrafts.forget();
+    // The next account brings its own day with its first answer.
+    forgetToday();
+    forgetAccountLists();
+  }
+
   /** Everything that belonged to the account goes, so Back can't show its thoughts again. */
   function signedOut() {
     unsaved.discard();
@@ -115,6 +137,22 @@ export function App() {
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
     forgetAccountLists();
+  }
+
+  // AC-007.5: the link works whoever is signed in, so this shows before checking, unreachable
+  // and other account. It has no AppLayout, so no catch box.
+  if (at.pathname === "/new-password") {
+    return (
+      <NewPassword
+        onDone={(account) => {
+          unsaved.resumeFor(account.id);
+          const previous = pageAccountNow();
+          if (previous && previous.id !== account.id) forgetOldAccount();
+          becomeAccount(account);
+          void navigate("/ready", { replace: true });
+        }}
+      />
+    );
   }
 
   if (state.kind === "checking") {
@@ -142,16 +180,7 @@ export function App() {
         waiting={queue.waiting}
         onContinue={() => {
           // Continue opens the account the browser now has, and drops the first account's queue.
-          unsaved.discard();
-          ticking.discard();
-          sorting.discard();
-          taskChanges.forget();
-          projectChanges.forget();
-          resetChanges.forget();
-          stepDrafts.forget();
-          // The next account brings its own day with its first answer.
-          forgetToday();
-          forgetAccountLists();
+          forgetOldAccount();
           becomeAccount(state.account);
           void queryClient.invalidateQueries({ queryKey: ["session"] });
         }}

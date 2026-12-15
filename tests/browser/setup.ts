@@ -310,6 +310,20 @@ export async function setDates(
   if (answer !== 200) throw new Error(`setting dates answered ${answer}`);
 }
 
+/** Makes a reset link through the test-only route, returning its secret. */
+export async function passwordLinkSecretFor(page: Page, email: string): Promise<string> {
+  return page.evaluate(async (email) => {
+    const answer = await fetch("/test/password-link", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    if (!answer.ok) throw new Error(`making a password link answered ${answer.status}`);
+    const body = (await answer.json()) as { secret: string };
+    return body.secret;
+  }, email);
+}
+
 /** Changes the account's time zone, so a test can travel without touching the computer's clock. */
 export async function changeTimeZone(page: Page, timeZone: string): Promise<void> {
   const accountId = await accountIdOn(page);
