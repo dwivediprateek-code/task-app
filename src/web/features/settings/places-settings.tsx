@@ -11,6 +11,7 @@ import {
 } from "../../../shared/places.ts";
 import { type PlaceItem, placeChanges } from "../../data/places.ts";
 import { usePlaces } from "../../data/use-places.ts";
+import { AskDialog } from "../../ui/ask-dialog.tsx";
 import { Button } from "../../ui/button.tsx";
 import { useDragOrder } from "./use-drag-order.ts";
 import "./places-settings.css";
@@ -65,11 +66,18 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
     targetIndex: number;
     direction: "up" | "down" | "drag";
   } | null>(null);
+  const [deletePrompt, setDeletePrompt] = useState<{ place: PlaceItem; count: number } | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteRetryPlace, setDeleteRetryPlace] = useState<PlaceItem | null>(null);
 
   const editInputRef = useRef<HTMLInputElement>(null);
   const addInputRef = useRef<HTMLInputElement>(null);
   const moveUpRef = useRef<HTMLButtonElement>(null);
   const moveDownRef = useRef<HTMLButtonElement>(null);
+  const deleteBtnRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const rowRefs = useRef<Array<HTMLLIElement | null>>([]);
   rowRefs.current.length = places.length;
@@ -104,6 +112,8 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
     setEditFailed(false);
     setColourRetry(null);
     setMoveRetry(null);
+    setDeleteError(null);
+    setDeleteRetryPlace(null);
     setNotice(null);
   }
 
@@ -113,6 +123,8 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
     setEditFailed(false);
     setColourRetry(null);
     setMoveRetry(null);
+    setDeleteError(null);
+    setDeleteRetryPlace(null);
   }
 
   function startAdding() {
@@ -268,6 +280,62 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
       return;
     }
     setMoveRetry({ place, targetIndex, direction });
+  }
+
+  async function askDelete(place: PlaceItem) {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    setDeleteRetryPlace(null);
+    setNotice(null);
+    const answer = await placeChanges.countTasks(place.id);
+    setDeleting(false);
+    if (answer.ok) {
+      setDeletePrompt({ place, count: answer.data.count });
+      return;
+    }
+    if (answer.code === "not_found") {
+      setNotice("That place has been deleted on another device.");
+      setOpenId(null);
+      void placesQuery.refetch();
+      return;
+    }
+    setDeleteError("Not saved. Try again.");
+    setDeleteRetryPlace(place);
+  }
+
+  function keepPlace() {
+    setDeletePrompt(null);
+    setDeleteError(null);
+    requestAnimationFrame(() => deleteBtnRef.current?.focus());
+  }
+
+  async function confirmDelete() {
+    if (!deletePrompt || deleting) return;
+    const { place } = deletePrompt;
+    setDeleting(true);
+    setDeleteError(null);
+    const answer = await placeChanges.remove(place.id);
+    setDeleting(false);
+    if (answer.ok) {
+      setDeletePrompt(null);
+      setOpenId(null);
+      const { moved } = answer.data;
+      setNotice(
+        moved === 0
+          ? `${place.name} deleted.`
+          : `${place.name} deleted. ${moved} ${moved === 1 ? "task" : "tasks"} moved to Anywhere.`,
+      );
+      return;
+    }
+    if (answer.code === "not_found") {
+      setDeletePrompt(null);
+      setOpenId(null);
+      setNotice("That place has been deleted on another device.");
+      void placesQuery.refetch();
+      return;
+    }
+    setDeleteError("Not saved. Try again.");
   }
 
   const usedColours = new Set(places.map((p) => p.colour));
@@ -435,9 +503,9 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                       ) : null}
                     </fieldset>
 
-                    {places.length > 1 ? (
+                    {places.length > 1 || !place.isAnywhere ? (
                       <div className="place-row-controls">
-                        {!isFirst ? (
+                        {places.length > 1 && !isFirst ? (
                           <Button
                             ref={moveUpRef}
                             type="button"
@@ -448,7 +516,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                             Move up
                           </Button>
                         ) : null}
-                        {!isLast ? (
+                        {places.length > 1 && !isLast ? (
                           <Button
                             ref={moveDownRef}
                             type="button"
@@ -459,6 +527,26 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                             Move down
                           </Button>
                         ) : null}
+                        {!place.isAnywhere ? (
+                          <Button
+                            ref={deleteBtnRef}
+                            type="button"
+                            variant="quiet"
+                            disabled={deleting}
+                            onClick={() => void askDelete(place)}
+                          >
+                            Delete
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+
+                    {deleteError && deleteRetryPlace?.id === place.id && !deletePrompt ? (
+                      <div className="place-inline-error" role="alert">
+                        <p className="field-error">{deleteError}</p>
+                        <Button type="button" variant="quiet" onClick={() => void askDelete(place)}>
+                          {messages.tryAgain}
+                        </Button>
                       </div>
                     ) : null}
 
@@ -592,6 +680,30 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
           Add a place
         </Button>
       )}
+
+      <AskDialog
+        open={deletePrompt !== null}
+        title={deletePrompt ? `Delete ${deletePrompt.place.name}?` : ""}
+        keepLabel="Keep it"
+        discardLabel={deleteError ? messages.tryAgain : "Delete"}
+        onKeep={keepPlace}
+        onDiscard={() => void confirmDelete()}
+      >
+        {deletePrompt ? (
+          <p>
+            {deletePrompt.count === 0
+              ? "It has no tasks."
+              : deletePrompt.count === 1
+                ? "Its 1 task will move to Anywhere."
+                : `Its ${deletePrompt.count} tasks will move to Anywhere.`}
+          </p>
+        ) : null}
+        {deleteError && deletePrompt ? (
+          <p className="field-error" role="alert">
+            {deleteError}
+          </p>
+        ) : null}
+      </AskDialog>
     </div>
   );
 }

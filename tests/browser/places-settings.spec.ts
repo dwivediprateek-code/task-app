@@ -1,5 +1,12 @@
 import { expect, test } from "./app-test.ts";
-import { catchByRequest, fileByRequest, openSettings, placesOn, signUpByHand } from "./setup.ts";
+import {
+  catchByRequest,
+  fileByRequest,
+  moveByRequest,
+  openSettings,
+  placesOn,
+  signUpByHand,
+} from "./setup.ts";
 
 test("AC-009.1 Settings order, places with colour names, adding, first free colour and 8 limit", async ({
   page,
@@ -376,4 +383,97 @@ test("AC-009.4 drag reorder by mouse and touch Pointer Events, Escape, drop outs
   if (!fullListBox || !viewport) throw new Error("missing list or viewport");
   expect(fullListBox.height).toBeLessThanOrEqual(viewport.height);
   await expectAccessible();
+});
+
+test("AC-009.5 and AC-009.6 delete asks with counts across all states, Keep it and Escape return focus, Anywhere stays", async ({
+  page,
+  use,
+  hasTouch,
+  expectAccessible,
+}) => {
+  await signUpByHand(page);
+  const initialPlaces = await placesOn(page);
+  const computer = initialPlaces[0];
+  const calls = initialPlaces[1];
+  if (!computer || !calls) throw new Error("missing default places");
+
+  // Put tasks at Computer across Ready, Done, Later and Trash (4 total).
+  await fileByRequest(page, { original: "Ready at computer", placeId: computer.id });
+  const doneTask = await fileByRequest(page, {
+    original: "Done at computer",
+    placeId: computer.id,
+  });
+  await moveByRequest(page, doneTask.id, "done");
+  const laterTask = await fileByRequest(page, {
+    original: "Later at computer",
+    placeId: computer.id,
+  });
+  await moveByRequest(page, laterTask.id, "later");
+  const trashedTask = await fileByRequest(page, {
+    original: "Trashed at computer",
+    placeId: computer.id,
+  });
+  await moveByRequest(page, trashedTask.id, "trashed");
+
+  await openSettings(page);
+
+  // Anywhere has no rename box or Delete button, says why, and can still move and recolour.
+  await use(page.getByRole("button", { name: "Edit Anywhere" }));
+  await expect(page.getByText("Anywhere can't be renamed or deleted.")).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await use(page.getByRole("button", { name: "Pink" }));
+  await expect(page.locator(".place-row").last()).toContainText("Pink");
+  await use(page.getByRole("button", { name: "Move up" }));
+  await expect(page.locator(".place-row").nth(3)).toContainText("Anywhere");
+  await expectAccessible();
+
+  // Delete an empty place (Calls): asks with "It has no tasks.", Keep it returns focus to Delete.
+  await use(page.getByRole("button", { name: "Edit Calls" }));
+  const deleteCallsBtn = page.getByRole("button", { name: "Delete" });
+  await use(deleteCallsBtn);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("Delete Calls?");
+  await expect(dialog).toContainText("It has no tasks.");
+  await expectAccessible();
+
+  await use(dialog.getByRole("button", { name: "Keep it" }));
+  await expect(dialog).toBeHidden();
+  if (!hasTouch) {
+    await expect(deleteCallsBtn).toBeFocused();
+  }
+
+  // Pressing Escape in the dialog also keeps it and returns focus to Delete.
+  await use(deleteCallsBtn);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  if (!hasTouch) {
+    await expect(deleteCallsBtn).toBeFocused();
+  }
+
+  // Confirm deleting empty Calls.
+  await use(deleteCallsBtn);
+  await use(dialog.getByRole("button", { name: "Delete" }));
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Calls deleted.")).toBeVisible();
+  await expect(page.locator(".place-row")).toHaveCount(4);
+
+  // Delete Computer with 4 tasks across Ready, Done, Later and Trash.
+  await use(page.getByRole("button", { name: "Edit Computer" }));
+  await use(page.getByRole("button", { name: "Delete" }));
+  await expect(dialog).toContainText("Delete Computer?");
+  await expect(dialog).toContainText("Its 4 tasks will move to Anywhere.");
+  await use(dialog.getByRole("button", { name: "Delete" }));
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Computer deleted. 4 tasks moved to Anywhere.")).toBeVisible();
+  await expect(page.locator(".place-row")).toHaveCount(3);
+
+  // Ready task moved to Anywhere.
+  await page.goto("/ready");
+  await expect(page.getByText("Ready at computer")).toBeVisible();
+  await expect(page.locator(".ready-place-heading, .ready-band-button").first()).toContainText(
+    "Anywhere",
+  );
 });
