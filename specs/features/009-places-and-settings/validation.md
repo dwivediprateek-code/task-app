@@ -2,7 +2,7 @@
 
 Status: Validated
 Validated on: 2026-12-15
-Commit: COMMIT
+Commit: ca7ac6a
 
 Built by Gemini 4 Neon (D-103). Validated by Claude Opus 5.5, with the independent review by GLM 5.3 Flash. Screenshots from this run are in the session scratchpad, `shots/`.
 
@@ -28,8 +28,26 @@ Built by Gemini 4 Neon (D-103). Validated by Claude Opus 5.5, with the independe
 Output of `bash scripts/check.sh`:
 
 ```
-CHECK
+spec-gate: ok (009-places-and-settings is Implementing)
+  ok    format and lint
+  ok    types
+  ok    boundaries
+  ok    secrets
+  ok    ruled-out words
+  ok    database
+  ok    rule and server tests
+  ok    browser tests, phone and desktop
+  ok    dependency audit
+check: ok
 ```
+
+The check took five runs to come out clean, and each failure was looked at:
+
+1. Two 009 tests failed under load. That was the focus bug below, now fixed.
+2. Only the new red test for the review's drag finding failed, as intended.
+3. Once, the 001 shortcut test (G then P within 1.5 seconds) failed under load. It passed 20 of 20 on its own (risk 19).
+4. Once, a 009 reset day test reloaded the page before its save had finished, and Safari reported the cut-off requests as errors. The test now waits and uses the app's links (`ca7ac6a`).
+5. Clean, above.
 
 ## Device checks
 
@@ -85,6 +103,7 @@ Found during validation, not by the review:
 - **Focus lost after Move up or Move down when saving is slow** (the first full check failed twice under load). The buttons were disabled while every list reloaded, and focus then went to whichever row was open by then. Fixed in `cf82151`, with a test that holds the save and fails without the fix.
 - **One zone, two names** (AC-009.9 above). Fixed in `21a02cc`.
 - The builder reported the full check green, but the first run here failed 2 of 1,140 browser tests because of the focus bug.
+- A reset day test reloaded the page before its save finished. Fixed in the test, not the app.
 
 ## For the owner to try
 
