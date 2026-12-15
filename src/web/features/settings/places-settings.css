@@ -176,3 +176,10 @@
 .places-loading {
   font-weight: 700;
 }
+
+.place-inline-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

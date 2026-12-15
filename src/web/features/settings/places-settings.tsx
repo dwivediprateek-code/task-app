@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { messages } from "../../../shared/messages.ts";
 import {
   colourLabel,
+  colourWord,
   firstFreeColour,
   maxPlaces,
   type PlaceColour,
@@ -53,6 +54,10 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
   const [savingAdd, setSavingAdd] = useState(false);
 
   const [notice, setNotice] = useState<string | null>(null);
+  const [savingColour, setSavingColour] = useState(false);
+  const [colourRetry, setColourRetry] = useState<{ placeId: string; colour: PlaceColour } | null>(
+    null,
+  );
 
   const editInputRef = useRef<HTMLInputElement>(null);
   const addInputRef = useRef<HTMLInputElement>(null);
@@ -74,6 +79,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
     setEditName(place.name);
     setEditError(null);
     setEditFailed(false);
+    setColourRetry(null);
     setNotice(null);
   }
 
@@ -81,6 +87,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
     setOpenId(null);
     setEditError(null);
     setEditFailed(false);
+    setColourRetry(null);
   }
 
   function startAdding() {
@@ -184,6 +191,30 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
     setEditError(placeErrorText(answer.code, editName, places, place.id));
   }
 
+  async function pickColour(placeId: string, colour: PlaceColour) {
+    if (savingColour) return;
+    setSavingColour(true);
+    setColourRetry(null);
+    setNotice(null);
+    const answer = await placeChanges.recolour(placeId, colour);
+    setSavingColour(false);
+    if (answer.ok) {
+      if (answer.data.swappedWith) {
+        setNotice(
+          `${answer.data.swappedWith.name} is now ${colourWord(answer.data.swappedWith.colour)}.`,
+        );
+      }
+      return;
+    }
+    if (answer.code === "not_found") {
+      setNotice("That place has been deleted on another device.");
+      setOpenId(null);
+      void placesQuery.refetch();
+      return;
+    }
+    setColourRetry({ placeId, colour });
+  }
+
   const usedColours = new Set(places.map((p) => p.colour));
   const atLimit = places.length >= maxPlaces;
 
@@ -279,6 +310,48 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                         </div>
                       </form>
                     )}
+
+                    <fieldset className="colour-picker">
+                      <legend className="field-label">Colour</legend>
+                      <div className="colour-grid">
+                        {placeColours.map((colour) => {
+                          const holder = places.find((p) => p.colour === colour);
+                          const chosen = place.colour === colour;
+                          return (
+                            <button
+                              key={colour}
+                              type="button"
+                              className="colour-choice"
+                              data-colour={colour}
+                              data-chosen={chosen ? "true" : undefined}
+                              aria-pressed={chosen}
+                              disabled={savingColour}
+                              onClick={() => {
+                                if (!chosen) void pickColour(place.id, colour);
+                              }}
+                            >
+                              <span>{colourLabel(colour)}</span>
+                              {holder ? (
+                                <span className="colour-holder">({holder.name})</span>
+                              ) : null}
+                              {chosen ? <span aria-hidden="true"> ✓</span> : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {colourRetry && colourRetry.placeId === place.id ? (
+                        <div className="place-inline-error" role="alert">
+                          <p className="field-error">Not saved. Try again.</p>
+                          <Button
+                            type="button"
+                            variant="quiet"
+                            onClick={() => void pickColour(colourRetry.placeId, colourRetry.colour)}
+                          >
+                            {messages.tryAgain}
+                          </Button>
+                        </div>
+                      ) : null}
+                    </fieldset>
                   </div>
                 ) : null}
               </li>

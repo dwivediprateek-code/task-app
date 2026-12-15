@@ -144,3 +144,36 @@ test("AC-009.2 and AC-009.12 rename by button and Enter, Escape and Cancel, erro
   await use(page.getByRole("link", { name: "Start sorting" }));
   await expect(page.locator(".place-button", { hasText: "Desk" })).toBeVisible();
 });
+
+test("AC-009.3 recolour to a free colour, swap with another place, and each button names its place", async ({
+  page,
+  use,
+  expectAccessible,
+}) => {
+  await signUpByHand(page);
+  await openSettings(page);
+
+  await use(page.getByRole("button", { name: "Edit Computer" }));
+  await expect(page.getByRole("button", { name: "Blue (Computer)" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.getByRole("button", { name: "Green (Calls)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pink" })).toBeVisible();
+  await expectAccessible();
+
+  // Choose a free colour -> takes it straight away.
+  await use(page.getByRole("button", { name: "Pink" }));
+  await expect(page.locator(".place-row").nth(0)).toContainText("Pink");
+  await expect(page.getByRole("button", { name: "Pink (Computer)" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Choose a colour another place has (Green -> Calls) -> swaps and says so.
+  await use(page.getByRole("button", { name: "Green (Calls)" }));
+  await expect(page.getByText("Calls is now pink.")).toBeVisible();
+  await expect(page.locator(".place-row").nth(0)).toContainText("Green");
+  await expect(page.locator(".place-row").nth(1)).toContainText("Pink");
+  await expectAccessible();
+});
