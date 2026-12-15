@@ -19,10 +19,10 @@ Built one at a time, in this order. Each ends with something the owner tries on 
 
 ## Phase 2: finish version 1
 
-| Feature | When it's done you can |
-|---|---|
-| 009-places-and-settings | Make places your own, and change your time zone and reset day |
-| 010-offline-and-home-screen | Catch a thought with no connection, read your lists offline, and open it from the Home Screen |
+| Feature | When it's done you can | Status |
+|---|---|---|
+| 009-places-and-settings | Make places your own, and change your time zone and reset day | Validated |
+| 010-offline-and-home-screen | Catch a thought with no connection, read your lists offline, and open it from the Home Screen | |
 
 ## Dates that matter
 
