@@ -18,6 +18,9 @@ test("AC-005.11 a list left open moves to the new day, and keeps a half-typed th
   page,
 }) => {
   await signUpByHand(page);
+  // Start from UTC: the device's own zone can be a day ahead of UTC (India after midnight),
+  // and showing the task in UTC relies on UTC being no earlier than the starting day.
+  await changeTimeZone(page, "UTC");
   const base = await todayOn(page);
   const place = (await placesOn(page))[0];
   if (!place) throw new Error("the default places are missing");
