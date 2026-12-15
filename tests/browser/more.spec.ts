@@ -29,6 +29,8 @@ test("Settings lives in More, so the menu keeps Ready, Unsorted, Projects and Mo
   await expect(menu.getByRole("link", { name: "Settings" })).toHaveCount(0);
 
   await use(menu.getByRole("link", { name: "More" }));
+  // The lists move up when "Loading counts…" goes, so tap only once it has.
+  await expect(page.getByText("Loading counts…")).toHaveCount(0);
   await use(page.getByRole("link", { name: "Settings" }));
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");

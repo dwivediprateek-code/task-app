@@ -92,6 +92,8 @@ test("AC-009.11 Ready reminder line and finish screen follow a reset day change"
 
   // Finishing a reset in the stretched week names its real first day and the new next reset day.
   await use(page.getByRole("link", { name: "More" }));
+  // The lists move up when "Loading counts…" goes, so tap only once it has.
+  await expect(page.getByText("Loading counts…")).toHaveCount(0);
   await use(page.getByRole("link", { name: /Weekly reset/ }));
   await use(page.getByRole("button", { name: "Start" }));
   await expect(
