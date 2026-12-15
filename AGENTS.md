@@ -75,6 +75,8 @@ These files appear as the workflow creates them. Read only what the task needs: 
 - `bash scripts/preview-link.sh on <port>`: a private link to a local server, for the owner's own devices. Use this script instead of calling `tailscale serve`, which can replace other apps' links
 - `npm run password-link -- name@example.com`: make a one-time reset link for that account, for the private link of this copy
 - `npm run remove-account -- name@example.com`: remove an account and everything in it; it asks you to type the email first
+- `/home/prateekdwivedi/taskapp-live/livectl start|stop|logs|update`: the live copy, no sudo. See `docs/LIVE.md`
+- `/home/prateekdwivedi/taskapp-live/livectl password-link -- name@example.com` and `remove-account -- name@example.com`: the same owner commands against the live database and link
 - `bash scripts/setup-worktree.sh`: install dependencies and create `.env`
 - `bash scripts/dev.sh`: run the preview, with its database and link. See `docs/PREVIEW.md`
 - `bash scripts/project-checks.sh --fast`: the quick checks, as the commit hook runs them

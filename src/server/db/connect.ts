@@ -18,6 +18,9 @@ export function connect(config: Config, role: DatabaseRole): Kysely<Tables> {
     accounts: config.DB_ACCOUNTS_PASSWORD,
     product: config.DB_PRODUCT_PASSWORD,
   }[role];
+  if (!password) {
+    throw new Error(`The ${role} database password is missing. Run with the admin settings file.`);
+  }
   const pool = new Pool({
     host: config.DB_HOST,
     port: config.DB_PORT,

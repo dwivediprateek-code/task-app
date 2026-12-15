@@ -40,6 +40,11 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Pause | `paused` | never stored | lock, ban |
 | Unsent thought | `UnsavedThoughts` | never stored | queue, outbox |
 | Own address | `isOwnAddress` | | origin, allowlist |
+| Live copy | `live` | never stored | production, prod, real app |
+| Preview copy | `preview` | never stored | dev, demo |
+| Live link | `live-link.sh` | never stored | production link |
+| Release | `releases/<sha>` | never stored | build, deploy, version |
+| Database copy | `.dump` | never stored | snapshot |
 
 `Task` covers every state, so "loose end" never becomes its own type or table.
 Names ending in `On` are days. Names ending in `At` are moments.

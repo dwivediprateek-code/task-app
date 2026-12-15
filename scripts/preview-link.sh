@@ -28,6 +28,8 @@ case "$cmd" in
     https="$(awk -v t="$target" '$2 == t {print $1; exit}' <<<"$all")"
     if [ -z "$https" ]; then
       for p in $(seq 10443 10499); do
+        # 10444 belongs to the live app (ADR 0009); never give it to the preview.
+        [ "$p" = 10444 ] && continue
         if ! awk '{print $1}' <<<"$all" | grep -qx "$p"; then https="$p"; break; fi
       done
       [ -n "$https" ] || die "no free port between 10443 and 10499"

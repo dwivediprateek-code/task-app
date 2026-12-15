@@ -12,8 +12,8 @@ Built one at a time, in this order. Each ends with something the owner tries on 
 | 004-projects | Group tasks, and see which projects are stuck | Done |
 | 005-dates | Set a due date, or put a task away until a day | Done |
 | 006-weekly-reset | Do the five-step reset and see how many weeks you've finished | Done |
-| 007-account-safety | Change your password, or get back in if you forget it | Validated, waiting to merge |
-| 008-everyday-running | Use the real app, which starts with the computer | |
+| 007-account-safety | Change your password, or get back in if you forget it | Done |
+| 008-everyday-running | Use the real app, which starts with the computer | Done |
 
 **Real use starts here,** in an empty live copy. Anything typed into the preview before this is pretend and isn't carried over.
 

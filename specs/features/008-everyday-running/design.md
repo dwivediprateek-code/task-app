@@ -65,7 +65,7 @@ The Tailscale mapping is one line, registered once: `10444 -> http://127.0.0.1:4
 
 1. Take `update.lock`. If another update has it, say so and change nothing.
 2. Find the clean commit on `main` in `LIVE_SOURCE`. Never use a worktree, a feature branch or uncommitted files.
-3. Unpack that commit into `releases/<sha>.new`, run `npm ci`, `npm run -s typecheck` and `npm run build`. A failure here leaves the running app and database alone.
+3. Unpack that commit into `releases/<sha>.new`, run `npm ci`, the project checks that need no browser (format and lint, types, boundaries, secrets, ruled-out words) and `npm run build`. A failure here leaves the running app and database alone.
 4. Stop `taskapp-live`. No save can now happen.
 5. Make a custom-format copy of `taskapp_live` using the container's own `pg_dump`, into a `0600` file under the backup folder.
 6. Restore that copy into a throwaway database in the same container and read it (accounts and table counts). If that fails, start the old release, remove the failed staging folder, and say so.
