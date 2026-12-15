@@ -16,7 +16,7 @@ afterEach(async () => {
   await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
 });
 
-async function setupRoot(): Promise<string> {
+async function setupRoot(dbPort?: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "taskapp-live-owner-"));
   const config = real.config;
   await writeFile(
@@ -26,7 +26,7 @@ async function setupRoot(): Promise<string> {
       "APP_PORT=4321",
       "APP_ORIGINS=https://live.example:10444",
       "DB_HOST=127.0.0.1",
-      `DB_PORT=${config.DB_PORT}`,
+      `DB_PORT=${dbPort ?? config.DB_PORT}`,
       `DB_NAME=${config.DB_NAME}`,
       `DB_ACCOUNTS_PASSWORD=${config.DB_ACCOUNTS_PASSWORD}`,
       `DB_PRODUCT_PASSWORD=${config.DB_PRODUCT_PASSWORD}`,
@@ -124,4 +124,20 @@ test("AC-008.7 the remove command changes only the live account and keeps the pr
   const linkMissing = runLive(["password-link", "--", "nobody-live@example.com"], undefined, root);
   expect(linkMissing.status).toBe(1);
   expect(linkMissing.stderr.trim()).toBe("No account has that email.");
+});
+
+test("AC-008.7 an unavailable live database gets one plain refusal", async () => {
+  const unavailable = await setupRoot("1");
+  cleanups.push(async () => rm(unavailable, { recursive: true, force: true }));
+  for (const args of [
+    ["password-link", "--", "live-command-b@example.com"],
+    ["remove-account", "--", "live-command-b@example.com"],
+  ]) {
+    const result = runLive(args, "live-command-b@example.com\n", unavailable);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr.trim().split("\n")).toHaveLength(1);
+    expect(result.stderr).toMatch(/Couldn't reach the database/);
+    expect(result.stderr).not.toMatch(/\n\s+at /);
+  }
 });
