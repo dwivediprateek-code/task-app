@@ -116,14 +116,14 @@ describe("AC-001.2 and AC-001.3 sessions over HTTP", () => {
     expect(response.json().account.email).toBe("who@example.com");
   });
 
-  test("an unknown session cookie is cleared and reads as signed out", async () => {
+  test("an unknown session cookie reads as signed out and is not cleared", async () => {
     const response = await send({
       method: "GET",
       url: "/api/session",
       headers: cookieHeader("not-a-real-token"),
     });
     expect(response.json()).toEqual({ account: null });
-    expect(String(response.headers["set-cookie"])).toContain("Expires=Thu, 01 Jan 1970");
+    expect(response.headers["set-cookie"]).toBeUndefined();
   });
 
   test("signing in ends this browser's old session", async () => {

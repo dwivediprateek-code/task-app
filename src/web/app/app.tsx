@@ -70,11 +70,12 @@ export function App() {
     }
     wasAt.current = now;
   }, [at.pathname]);
-  const { state, tryAgain } = useSession();
+  const { state, tryAgain, checkedAt } = useSession();
   const becomeAccount = useSignedIn();
   const queue = useUnsavedThoughts(unsaved);
   const today = useToday();
   const shownDay = useRef<string | null>(null);
+  const shownCheck = useRef<number | null>(null);
 
   // AC-005.11: a list left open over midnight moves to the new day within a minute, all at once.
   // The first answer only sets the day; a later change is what refreshes the lists.
@@ -96,6 +97,23 @@ export function App() {
   useEffect(() => {
     if (state.kind === "other-account") unsaved.pause();
   }, [state.kind]);
+
+  // AC-007.5: a tab on the same account carries on after a reset link swaps the sessions. A save
+  // refused during the swap paused its unsaved thoughts; only a fresh check resumes them, never
+  // the pause itself, so it can't loop before that check answers.
+  useEffect(() => {
+    if (state.kind !== "signed-in") {
+      shownCheck.current = null;
+      return;
+    }
+    if (shownCheck.current === null) {
+      shownCheck.current = checkedAt;
+      return;
+    }
+    if (shownCheck.current === checkedAt) return;
+    shownCheck.current = checkedAt;
+    if (unsaved.getSnapshot().paused) unsaved.resumeFor(state.account.id);
+  }, [checkedAt, state]);
 
   // A page restored from the browser's memory checks again rather than trusting what it shows.
   useEffect(() => {
