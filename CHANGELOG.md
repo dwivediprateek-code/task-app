@@ -4,6 +4,14 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Places and settings
+
+- Manage your places in Settings: see them in your order with each colour named in words, add up to 8 places (starting with the first unused colour), rename any place other than Anywhere, and pick from the 8 colours — choosing another place's colour swaps the two and says so.
+- Reorder places with "Move up" and "Move down" (keeping keyboard focus) or by dragging the handle with a mouse or finger; Escape or dropping outside puts it back. Ready, place buttons and the 1 to 8 sort shortcuts follow the new order.
+- Delete any place other than Anywhere: Settings counts how many tasks will move to Anywhere (including Done, Later and Trash) and asks first; "Keep it" or Escape returns focus. Anywhere says it can't be renamed or deleted, and can still be moved and recoloured.
+- Change your time zone in Settings, seeing today's date in that zone and a one-tap button when this device is in a different zone. Due, bring-back and handed-over dates stay the same plain days, while "today" and what comes back follow the new zone.
+- Change your weekly reset day in Settings. Changes start on the next chosen weekday (never today), stretching or shortening the current week while keeping past weeks' dates and "Resets finished" honest. Replacing or cancelling before it starts works cleanly.
+
 ### Everyday running
 
 - There is now a live app for real use at `https://prateek-ubuntu.tailbfa444.ts.net:10444`, starting empty and separate from the preview. It starts with the computer and comes back by itself after a crash or restart.

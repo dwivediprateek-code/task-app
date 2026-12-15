@@ -52,7 +52,7 @@ Each task is one small commit that leaves the check green. Write the test first.
 - [x] 15. **Another device** (AC-009.8). Browser tests with two browsers: a change seen within 60 seconds, a sort card and a task page with the deleted place, a rename to a name just taken, a change to a place just deleted, Ready opens its first place.
 - [x] 16. **Time zone** (AC-009.9, AC-009.12). Browser tests: choose a zone, today's words change, a due date stays, the device's zone offered only when it differs, a failed save.
 - [x] 17. **Reset day** (AC-009.10, AC-009.11, AC-009.12). Browser tests: the waiting words, replace, cancel, the line on Ready after a change, the finish screen names the stretched week, a failed save.
-- [ ] 18. **Everything together.** Extend `whole-journey.spec.ts`: change places, zone and reset day, then sort and finish a reset, with 2,000 tasks and 8 places. Update `CHANGELOG.md`, `specs/architecture.md` (the `place-changes` area, what it may call, the accounts role's new right, where the reset day lives) and the [glossary](../../glossary.md) ("Reset day change", `reset_day_changes`; "Stretched week").
+- [x] 18. **Everything together.** Extend `whole-journey.spec.ts`: change places, zone and reset day, then sort and finish a reset, with 2,000 tasks and 8 places. Update `CHANGELOG.md`, `specs/architecture.md` (the `place-changes` area, what it may call, the accounts role's new right, where the reset day lives) and the [glossary](../../glossary.md) ("Reset day change", `reset_day_changes`; "Stretched week").
 
 ## Test strategy
 
