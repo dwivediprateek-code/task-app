@@ -17,7 +17,7 @@ ACCOUNT ||--o{ RESET_DAY_CHANGE : has
 
 | Entity | Fields besides ID, account, created and updated |
 |---|---|
-| Account | email, email in lower case (unique), password hash, time zone, reset day |
+| Account | email, email in lower case (unique), password hash, time zone. The reset day comes from its reset day changes, Sunday if there are none |
 | Place | name, colour, position, is Anywhere |
 | Project | name, done when, state, state before trash, trashed at, finished at, last looked at, last change |
 | Task | words, note, state, place, project, with whom, handed over on, due on, bring back on, ready since, done at, state before trash, trashed at, whether it was deleted with its project, last looked at, last change, words and note before sorting |

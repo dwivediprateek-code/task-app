@@ -949,3 +949,21 @@ After the spec is frozen, change notes go here too.
 - **Why:** The draft offered buttons only for reordering. The owner kept the rest and asked for dragging too.
 - **Date:** 2026-12-15
 - **Affects:** feature 009, R-004, R-009, R-010, data model
+
+## D-102 · Architecture · Cheap
+
+- **Question:** How is feature 009 built?
+- **Answer:** As in its `plan.md` and `design.md`. The main choices: the database keeps places valid, every place change takes the account's turn, deleting a place moves its tasks to Anywhere in the same transaction, the reset day is a short history of changes read by one pure function, the time zone is one column the accounts role may now change, and dragging is our own Pointer Events code beside "Move up" and "Move down".
+- **Decided by:** Agent default, agreed by the owner ("next")
+- **Why:** The migration, its undo and a redo were tried on this computer on 2026-12-15 against migrations 0001 to 0008. On npm the same day, the drag packages were either two years without a release, before 1.0 and three days old, not made for React, or weak on phones. No new packages, and no one-way doors.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, data model, architecture
+
+## D-103 · Scope · Cheap
+
+- **Question:** Which model builds feature 009?
+- **Answer:** Gemini 4 Neon, instead of the usual builder in `docs/sdd/models.md`. So Gemini can't review it, and the backup reviewer (GLM 5.3 Flash) does the review in `sdd-validate`.
+- **Decided by:** Owner ("build it this time with google neon model")
+- **Why:** The owner's choice for this feature. The rule that the reviewer is a different family from the builder still holds.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, build and validation
