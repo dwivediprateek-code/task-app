@@ -4,6 +4,14 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Account safety
+
+- Change your password in Settings, under the email. Your other devices are signed out, and this browser stays signed in.
+- After 10 wrong passwords for one email, sign-in pauses for 15 minutes and says how long is left. Wrong current passwords in Settings pause too, counted separately. A right password starts the count again.
+- Forgot your password? The sign-in page always says to ask whoever runs this app. They can run `npm run password-link -- name@example.com` to make a one-time link for a phone or desktop. It works for one hour, opening or previewing it doesn't use it up, and setting a new password ends every earlier session and any pause. Only the newest link works, and changing the password in Settings cancels it.
+- Someone with access to the computer can remove an account with `npm run remove-account -- name@example.com`. It names the account, says everything in it goes for good, and asks for the email before removing; anything else removes nothing. The email can sign up again, starting empty.
+- Reset links and passwords never appear in logs or the address bar, and failed tries are stored without a readable email and deleted within a day.
+
 ### Weekly reset
 
 - A new Weekly reset on More leads through five short steps: sort loose ends, look at last week and next week, give every stuck project a next step, chase what's with others, and look through Later. Stop at any point and carry on within 7 days, on any device.

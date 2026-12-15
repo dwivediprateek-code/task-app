@@ -6,6 +6,7 @@ import {
   createProjectByRequest,
   moveByRequest,
   openSettings,
+  passwordLinkSecretFor,
   placesOn,
   setDates,
   signUpByHand,
@@ -765,4 +766,40 @@ test("R-010 a whole reset with 2,000 tasks, stopped on one browser and finished 
     expect(ms, `${label} opened in ${ms} ms`).toBeLessThan(bound);
   }
   await other.close();
+});
+
+test("AC-007.1 to AC-007.6 change the password, forget it, get back in by link, and tasks are still there", async ({
+  page,
+  use,
+  expectAccessible,
+}) => {
+  const email = aFreshEmail();
+  await signUpByHand(page, email, "correct horse");
+  await catchByRequest(page, "A thought that stays");
+  await page.goto("/unsorted");
+  await expect(page.getByText("A thought that stays")).toBeVisible();
+
+  await openSettings(page);
+  await use(page.getByRole("button", { name: "Change password" }));
+  await page.getByLabel("Current password").fill("correct horse");
+  await page.getByLabel("New password").fill("a brand new password");
+  await use(page.getByRole("button", { name: "Save password" }));
+  await expect(
+    page.getByText("Password changed. Your other devices are signed out."),
+  ).toBeVisible();
+
+  await use(page.getByRole("button", { name: "Sign out" }));
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+
+  const secret = await passwordLinkSecretFor(page, email);
+  await page.goto(`/new-password#${secret}`);
+  await expect(page.getByText(`For ${email}`)).toBeVisible();
+  await page.getByLabel("New password").fill("another brand new password");
+  await use(page.getByRole("button", { name: "Save password" }));
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+
+  await use(page.getByRole("link", { name: /Unsorted/ }));
+  await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  await expect(page.getByText("A thought that stays")).toBeVisible();
+  await expectAccessible();
 });

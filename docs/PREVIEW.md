@@ -16,3 +16,10 @@ Everything typed here is pretend. The live app comes with feature 008, at its ow
 - **One preview at a time.** The link shows whichever branch is running. If a port is taken, it stops and says so.
 - **One shared database.** After trying a branch that changes tables, going back to an older one can show errors. Ask before emptying it, in case the owner is using it.
 - **Remove the link:** `bash scripts/preview-link.sh off 4310`. Other apps' links aren't touched.
+
+## Account safety commands
+
+Both run on this computer while the preview's database is running, whether the preview app is running or stopped.
+
+- **Reset link:** `npm run password-link -- name@example.com` prints the preview copy, the account, a link that opens on the owner's own devices, and when it stops working (1 hour). Opening it doesn't use it up; setting a password does. Never paste the link into a file or a commit.
+- **Remove an account:** `npm run remove-account -- name@example.com` names the account, says everything in it will be gone for good, and asks you to type the email. Anything else, or stopping the command, removes nothing.
