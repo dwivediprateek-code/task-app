@@ -28,9 +28,14 @@ afterAll(async () => {
 
 type Run = { code: number | null; stdout: string; stderr: string };
 
-function run(file: string, args: string[], env: NodeJS.ProcessEnv): Promise<Run> {
+function run(
+  file: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  cwd = process.cwd(),
+): Promise<Run> {
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { cwd: process.cwd(), env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(file, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk: Buffer) => {
@@ -241,6 +246,23 @@ describe("AC-007.4 the password-link command", () => {
       email: "command-again@example.com",
     });
   });
+});
+
+test("AC-008.7 the link command runs from any folder and skips the preview link for live", async () => {
+  await makeAccount("command-live-shell@example.com");
+  const result = await run(
+    "bash",
+    [`${process.cwd()}/scripts/password-link.sh`, "command-live-shell@example.com"],
+    baseEnv({
+      APP_COPY: "live",
+      APP_ORIGINS: "https://live.example:10444",
+      PREVIEW_LINK: "https://preview-must-not-be-used.example:10443",
+    }),
+    "/tmp",
+  );
+  expect(result.code).toBe(0);
+  expect(linkOf(result.stdout)).toMatch(/^https:\/\/live\.example:10444\/new-password#/);
+  expect(result.stdout).not.toContain("preview-must-not-be-used.example");
 });
 
 describe("AC-007.4 the preview link script", () => {

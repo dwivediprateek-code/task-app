@@ -1,6 +1,6 @@
 # 008 Everyday running
 
-Status: Approved
+Status: Implementing
 Implements: N-003, N-004, N-005, N-007
 Devices: phone, desktop
 

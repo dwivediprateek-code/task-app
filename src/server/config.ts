@@ -33,21 +33,27 @@ const configSchema = z.object({
   DB_HOST: z.string().min(1),
   DB_PORT: port,
   DB_NAME: z.string().min(1),
-  DB_OWNER_PASSWORD: z.string().min(1),
+  // The live service starts without it; only the commands and update need the owner role.
+  DB_OWNER_PASSWORD: z.string().min(1).optional(),
   DB_ACCOUNTS_PASSWORD: z.string().min(1),
   DB_PRODUCT_PASSWORD: z.string().min(1),
 });
 
 export type Config = z.infer<typeof configSchema>;
 
-/** Real environment variables win over .env. */
-export function readConfig(): Config {
-  if (existsSync(".env")) process.loadEnvFile(".env");
-  const result = configSchema.safeParse(process.env);
+/** The settings only, so a test can prove which ones a copy needs. */
+export function parseConfig(environment: NodeJS.ProcessEnv): Config {
+  const result = configSchema.safeParse(environment);
   if (!result.success) {
     // Names only: a value could be a password.
     const names = result.error.issues.map((issue) => issue.path.join("."));
     throw new Error(`Missing or wrong settings: ${names.join(", ")}. See .env.example`);
   }
   return result.data;
+}
+
+/** Real environment variables win over .env. */
+export function readConfig(): Config {
+  if (existsSync(".env")) process.loadEnvFile(".env");
+  return parseConfig(process.env);
 }
