@@ -22,3 +22,4 @@ export {
   startReset,
   unfinishedReset,
 } from "./reset.ts";
+export { changeResetDay, resetSchedule } from "./schedule.ts";
