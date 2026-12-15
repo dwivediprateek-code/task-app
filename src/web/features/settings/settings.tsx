@@ -11,6 +11,7 @@ import { ShortcutList } from "../../ui/shortcut-list.tsx";
 import { ShortcutSwitch } from "../../ui/shortcut-switch.tsx";
 import { ChangePassword } from "./change-password.tsx";
 import { PlacesSettings } from "./places-settings.tsx";
+import { TimeZoneSettings } from "./time-zone-settings.tsx";
 import "./settings.css";
 
 /**
@@ -61,6 +62,7 @@ export function Settings({
       {finished ? <p className="settings-reset">{finished}</p> : null}
 
       <h2>Time zone</h2>
+      <TimeZoneSettings accountId={account.id} />
 
       <h2>Account</h2>
       <p className="settings-email">{account.email}</p>
