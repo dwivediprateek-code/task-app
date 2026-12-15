@@ -22,7 +22,7 @@ One server program sends the screens and answers their requests. There are no ot
 |---|---|---|
 | `src/shared` | Message shapes, and pure rules such as order, due words, stuck and reset weeks | Nothing else of ours |
 | `src/server/db` | Connections, roles, table types | `shared` |
-| `src/server/features/<area>` | One area each: accounts, tasks, places, projects, resets, reset-steps. `project-changes` holds requests that touch projects and tasks together; `reset-steps` holds the weekly reset's routes, view and steps | `shared`, `server/db`. `tasks` may call `places` and `projects`, and `resets` only to record the first week; `project-changes` may call `projects` and `tasks`; `reset-steps` may call `resets`, `tasks`, `projects` and `project-changes`, never the other way round |
+| `src/server/features/<area>` | One area each: accounts, tasks, places, projects, resets, reset-steps. `place-changes` holds deleting a place and moving its tasks; `project-changes` holds requests that touch projects and tasks together; `reset-steps` holds the weekly reset's routes, view and steps | `shared`, `server/db`. `tasks` may call `places` and `projects`, and `resets` only to record the first week; `place-changes` may call `places` and `tasks`; `project-changes` may call `projects` and `tasks`; `reset-steps` may call `resets`, `tasks`, `projects` and `project-changes`, never the other way round |
 | `src/server/config.ts`, `main.ts` | Reads the settings, starts the server | Anything in `server` |
 | `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
 | `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
@@ -45,7 +45,7 @@ One server program sends the screens and answers their requests. There are no ot
 | The day it is, and the account's time zone | The server works it out and sends it with every answer (`taskapp-today`); the browser keeps it for the screens |
 | A tick's five seconds, and a filed card's undo | Memory only, until the next change or leaving |
 | Which projects Ready has asked "What's next?" about | Memory only, for that visit of Ready |
-| A reset's progress, its fixed items for steps 4 and 5, the first week sorted in, dismissed weeks, last looks | PostgreSQL |
+| A reset's progress, its fixed items for steps 4 and 5, the first week sorted in, dismissed weeks, reset day changes, last looks | PostgreSQL |
 | Which reset this device is showing, so its ending appears | Memory only, until the page is reloaded |
 | Which stuck projects step 3 skipped | Memory only, for that visit of the step |
 | What happened to the last answer, with Open | Memory only, until the next answer or leaving the reset |
@@ -55,7 +55,7 @@ One server program sends the screens and answers their requests. There are no ot
 1. Every product table has `account_id` and a database rule: a row is visible only if it belongs to the account named for this request. If no account is named, nothing is visible.
 2. The server does all product work through one function that opens a transaction, names the account, then runs. Nothing else can get a product connection.
 3. Links between records include the account, for example (`account_id`, `project_id`), so a task can't point at someone else's project.
-4. Three database roles. **Owner** changes tables and is the only one that makes reset links or removes accounts. **Accounts** handles sign-in and can't read tasks. It may add a new account's places, but not read them, so both are saved together; it may change only an account's password hash and `updated_at`, never its email; it can read and delete reset links and count failed tries. **Product** handles tasks and can't read password hashes, reset links or failed tries. Neither working role owns tables or can switch the rules off.
+4. Three database roles. **Owner** changes tables and is the only one that makes reset links or removes accounts. **Accounts** handles sign-in and can't read tasks. It may add a new account's places, but not read them, so both are saved together; it may change only an account's password hash, time zone and `updated_at`, never its email; it can read and delete reset links and count failed tries. **Product** handles tasks and can't read password hashes, reset links or failed tries. Neither working role owns tables or can switch the rules off.
 5. Tests try every route from a second account. A new route with no such test fails the check.
 
 ## Sign-in

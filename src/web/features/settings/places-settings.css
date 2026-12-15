@@ -1,0 +1,237 @@
+.places-settings {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  max-width: 34rem;
+}
+
+.places-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.place-row {
+  position: relative;
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  padding: 0.25rem 0.5rem;
+}
+
+.place-row-dragging {
+  z-index: 5;
+  box-shadow: 0 6px 16px rgba(27, 41, 56, 0.2);
+}
+
+.place-row-drop-before::before,
+.place-row-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--ink);
+  border-radius: 2px;
+}
+
+.place-row-drop-before::before {
+  top: -4px;
+}
+
+.place-row-drop-after::after {
+  bottom: -4px;
+}
+
+.places-list-dragging {
+  user-select: none;
+}
+
+.place-row-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--touch);
+  flex-wrap: nowrap;
+}
+
+.place-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 45px;
+  min-height: 45px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.place-row-dragging .place-drag-handle {
+  cursor: grabbing;
+}
+
+.place-swatch {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 4px;
+  border: 1px solid var(--ink);
+  flex-shrink: 0;
+}
+
+.place-swatch[data-colour="blue"],
+.colour-choice[data-colour="blue"] {
+  background: var(--blue);
+}
+
+.place-swatch[data-colour="green"],
+.colour-choice[data-colour="green"] {
+  background: var(--green);
+}
+
+.place-swatch[data-colour="yellow"],
+.colour-choice[data-colour="yellow"] {
+  background: var(--yellow);
+}
+
+.place-swatch[data-colour="coral"],
+.colour-choice[data-colour="coral"] {
+  background: var(--coral);
+}
+
+.place-swatch[data-colour="lilac"],
+.colour-choice[data-colour="lilac"] {
+  background: var(--lilac);
+}
+
+.place-swatch[data-colour="pink"],
+.colour-choice[data-colour="pink"] {
+  background: var(--pink);
+}
+
+.place-swatch[data-colour="aqua"],
+.colour-choice[data-colour="aqua"] {
+  background: var(--aqua);
+}
+
+.place-swatch[data-colour="sand"],
+.colour-choice[data-colour="sand"] {
+  background: var(--sand);
+}
+
+.place-colour-word {
+  font-size: 0.9rem;
+  min-width: 3.5rem;
+}
+
+.place-row-name {
+  font-weight: 700;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.place-edit-toggle {
+  margin-left: auto;
+  min-height: 45px;
+}
+
+.places-settings .button,
+.places-settings .field-input,
+.places-settings select {
+  min-height: 45px;
+}
+
+.place-row-editor {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.5rem 0.25rem 0.5rem;
+  border-top: 1px solid var(--ink);
+}
+
+.place-rename-form,
+.place-add-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.place-add-form {
+  padding: 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.place-form-actions,
+.place-row-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.colour-picker {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.colour-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.colour-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 45px;
+  min-width: 45px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--ink);
+  border-radius: 6px;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.colour-choice[data-chosen="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.colour-choice:disabled {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.colour-holder {
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+.place-anywhere-note,
+.places-limit,
+.places-notice,
+.places-loading {
+  font-weight: 700;
+}
+
+.place-inline-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}

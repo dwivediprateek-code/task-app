@@ -19,6 +19,7 @@ export function forgetAccountLists(): void {
     ["tasks"],
     ["task"],
     ["places"],
+    ["settings"],
     ["projects"],
     ["project"],
     ["resets"],

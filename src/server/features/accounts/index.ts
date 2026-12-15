@@ -37,7 +37,12 @@ export { setPassword } from "./set-password.ts";
 export { type SignInResult, signIn } from "./sign-in.ts";
 export { type SignUpFields, type SignUpResult, signUp } from "./sign-up.ts";
 export { signedUpAt } from "./signed-up.ts";
-export { acceptedTimeZone, accountTimeZone } from "./time-zone.ts";
+export {
+  acceptedTimeZone,
+  accountTimeZone,
+  changeTimeZone,
+  isKnownTimeZone,
+} from "./time-zone.ts";
 export {
   changeSubject,
   deleteOldTries,

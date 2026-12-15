@@ -327,7 +327,8 @@ function TaskForm({
       setDateErrors(dateErrorsOf(answer.fields));
       focusDate(answer.fields);
     } else if (answer.code === "place_not_found") {
-      setFieldErrors({ placeId: "That place is no longer there." });
+      setFieldErrors({ placeId: "That place is no longer there. Choose another." });
+      void places.refetch();
     } else if (answer.code === "project_not_active") {
       setFieldErrors({ projectId: "That project isn't active any more." });
       setProjectId(task.projectId);
@@ -378,7 +379,8 @@ function TaskForm({
       return;
     }
     if (answer.code === "place_not_found") {
-      setFieldErrors({ placeId: "That place is no longer there." });
+      setFieldErrors({ placeId: "That place is no longer there. Choose another." });
+      void places.refetch();
       return;
     }
     if (answer.code === "invalid" && answer.fields) {

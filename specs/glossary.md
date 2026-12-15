@@ -31,6 +31,8 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Sort, File it | `sortTask()` | | process, triage |
 | Weekly reset | `Reset` | `resets` | review |
 | Reset week | `resetWeek`, `weekStartsOn` | `week_starts_on` | |
+| Reset day change | `ResetDayChange`, `resetSchedule` | `reset_day_changes` | |
+| Stretched week | `stretchedFrom` | `stretched_from` | |
 | Last look | `lastLookedAt` | `last_looked_at` | viewed, seen |
 | First week | `firstWeek`, `firstWeekStartsOn` | `first_week_starts_on` | |
 | Account | `Account` | `accounts` | user, member |

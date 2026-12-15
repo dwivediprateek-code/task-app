@@ -24,7 +24,7 @@ export type Answer<T> =
     };
 
 type Options = {
-  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   /** The account this page was opened for (AC-001.12). Omitted while signing in. */
   account?: string | null;

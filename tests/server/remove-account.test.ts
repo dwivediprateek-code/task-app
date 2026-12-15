@@ -189,6 +189,16 @@ async function addFullContent(account: Account) {
     })
     .execute();
   await owner
+    .insertInto("reset_day_changes")
+    .values({
+      account_id: account.id,
+      starts_on: "2026-12-21",
+      day: 1,
+      stretched_from: "2026-12-13",
+      created_at: now,
+    })
+    .execute();
+  await owner
     .insertInto("password_links")
     .values({
       account_id: account.id,
@@ -266,6 +276,7 @@ describe("AC-007.8 removing an account", () => {
         "password_links",
         "places",
         "projects",
+        "reset_day_changes",
         "reset_items",
         "reset_settings",
         "resets",

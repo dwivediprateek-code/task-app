@@ -126,6 +126,15 @@ export type PasswordLinkRow = {
   expires_at: Date;
 };
 
+/** One reset day change: the new day, when it starts, and the week it stretched or shortened (R-010, 0009). */
+export type ResetDayChangeRow = {
+  account_id: string;
+  starts_on: string;
+  day: number;
+  stretched_from: string;
+  created_at: Date;
+};
+
 /** One failed try, counted before its password is checked (R-001, 0008). */
 export type FailedTryRow = {
   id: GeneratedAlways<string>;
@@ -151,6 +160,7 @@ export type ProductTables = {
   resets: ResetRow;
   reset_items: ResetItemRow;
   reset_settings: ResetSettingRow;
+  reset_day_changes: ResetDayChangeRow;
 };
 
 /** Everything, for migrations and tests. */

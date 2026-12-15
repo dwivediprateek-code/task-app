@@ -10,6 +10,9 @@ import { Button } from "../../ui/button.tsx";
 import { ShortcutList } from "../../ui/shortcut-list.tsx";
 import { ShortcutSwitch } from "../../ui/shortcut-switch.tsx";
 import { ChangePassword } from "./change-password.tsx";
+import { PlacesSettings } from "./places-settings.tsx";
+import { ResetDaySettings } from "./reset-day-settings.tsx";
+import { TimeZoneSettings } from "./time-zone-settings.tsx";
 import "./settings.css";
 
 /**
@@ -53,16 +56,19 @@ export function Settings({
     <section className="settings">
       <h1>Settings</h1>
 
+      <h2>Places</h2>
+      <PlacesSettings accountId={account.id} />
+
+      <h2>Weekly reset</h2>
+      <ResetDaySettings accountId={account.id} />
+      {finished ? <p className="settings-reset">{finished}</p> : null}
+
+      <h2>Time zone</h2>
+      <TimeZoneSettings accountId={account.id} />
+
       <h2>Account</h2>
       <p className="settings-email">{account.email}</p>
       <ChangePassword email={account.email} />
-
-      {finished ? (
-        <>
-          <h2>Weekly reset</h2>
-          <p className="settings-reset">{finished}</p>
-        </>
-      ) : null}
 
       <h2>Keyboard shortcuts</h2>
       <ShortcutSwitch

@@ -20,6 +20,7 @@ import { registerPlaceRoutes } from "./place-routes.ts";
 import { registerProjectRoutes } from "./project-routes.ts";
 import { registerResetRoutes } from "./reset-routes.ts";
 import { registerSessionRoutes } from "./session-routes.ts";
+import { registerSettingsRoutes } from "./settings-routes.ts";
 import { registerTaskRoutes } from "./task-routes.ts";
 
 const screens = join(import.meta.dirname, "../../../dist/web");
@@ -123,6 +124,7 @@ export async function buildServer({
   registerPlaceRoutes(server, { database, config, now });
   registerProjectRoutes(server, { database, config, now });
   registerResetRoutes(server, { database, config, now });
+  registerSettingsRoutes(server, { database, config, now });
   registerTaskRoutes(server, { database, config, now });
 
   // While developing, Vite serves the screens and this folder may not exist.

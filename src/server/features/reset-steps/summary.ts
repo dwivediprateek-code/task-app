@@ -1,11 +1,10 @@
 import type { Kysely } from "kysely";
-import { addDays } from "../../../shared/day.ts";
 import {
+  earlierWeeks,
   type ResetLine,
-  resetDay,
   resetLine,
   resetsFinished,
-  weekStart,
+  weekStartsOn,
 } from "../../../shared/reset-weeks.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { AccountsTables } from "../../db/tables.ts";
@@ -14,6 +13,7 @@ import {
   countedWeek,
   countedWeeksBetween,
   dismissLine,
+  resetSchedule,
   resetSettings,
   unfinishedReset,
 } from "../resets/index.ts";
@@ -33,9 +33,12 @@ export async function resetSummary(
 ): Promise<ResetSummary> {
   const signedUpOn = await signedUpAt(accounts, accountId);
   return withAccount(accountId, async (product) => {
-    const thisWeek = weekStart(today, resetDay);
+    const schedule = await resetSchedule(product);
+    const thisWeek = weekStartsOn(today, schedule);
     const settings = await resetSettings(product);
     const reset = await unfinishedReset(product, now);
+    const earlier = earlierWeeks(thisWeek, schedule, 5);
+    const earliest = earlier[earlier.length - 1] ?? thisWeek;
     return {
       line: resetLine({
         today,
@@ -43,7 +46,7 @@ export async function resetSummary(
         counted: await countedWeek(product, thisWeek),
         dismissedWeek: settings.dismissedWeekStartsOn,
         unfinished: reset !== null,
-        resetDay,
+        schedule,
       }),
       finished: resetsFinished({
         firstWeek: settings.firstWeekStartsOn,
@@ -51,7 +54,8 @@ export async function resetSummary(
         countedWeeks:
           settings.firstWeekStartsOn === null
             ? []
-            : await countedWeeksBetween(product, addDays(thisWeek, -35), thisWeek),
+            : await countedWeeksBetween(product, earliest, thisWeek),
+        schedule,
       }),
     };
   });
@@ -63,6 +67,8 @@ export async function dismissResetLine(
   accountId: string,
   today: string,
 ): Promise<void> {
-  const thisWeek = weekStart(today, resetDay);
-  await withAccount(accountId, (product) => dismissLine(product, accountId, thisWeek));
+  await withAccount(accountId, async (product) => {
+    const schedule = await resetSchedule(product);
+    await dismissLine(product, accountId, weekStartsOn(today, schedule));
+  });
 }

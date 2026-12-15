@@ -21,6 +21,9 @@ const privateDue = "2027-01-20";
 const privateBringBack = "2026-12-20";
 const privateNewPassword = "new-password-nobody-may-see";
 const privateResetPassword = "reset-password-nobody-may-see";
+const privateNewPlace = "SecretStudioPlace";
+const privateRenamedPlace = "SecretRenamedPlace";
+const privateTimeZone = "Pacific/Chatham";
 let privateSecret = "";
 
 let real: TestDatabase;
@@ -428,6 +431,128 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
     "taskapp-account": accountId,
   };
 
+  // Places and settings routes log their route, never place names or time zones.
+  const newPlaceId = uuidv7();
+  const addedPlace = await server.inject({
+    method: "POST",
+    url: "/api/places",
+    headers: resetHeaders,
+    payload: { id: newPlaceId, name: privateNewPlace, colour: "pink" },
+  });
+  expect(addedPlace.statusCode).toBe(201);
+  expect(
+    (
+      await server.inject({
+        method: "PATCH",
+        url: `/api/places/${newPlaceId}`,
+        headers: resetHeaders,
+        payload: { name: privateRenamedPlace },
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await server.inject({
+        method: "POST",
+        url: `/api/places/${newPlaceId}/colour`,
+        headers: resetHeaders,
+        payload: { colour: "aqua" },
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await server.inject({
+        method: "POST",
+        url: `/api/places/${newPlaceId}/position`,
+        headers: resetHeaders,
+        payload: { position: 0 },
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await server.inject({
+        method: "GET",
+        url: `/api/places/${newPlaceId}/tasks`,
+        headers: resetHeaders,
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await server.inject({
+        method: "DELETE",
+        url: `/api/places/${newPlaceId}`,
+        headers: resetHeaders,
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await server.inject({
+        method: "GET",
+        url: "/api/settings",
+        headers: resetHeaders,
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await server.inject({
+        method: "PUT",
+        url: "/api/settings/time-zone",
+        headers: resetHeaders,
+        payload: { timeZone: privateTimeZone },
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await server.inject({
+        method: "PUT",
+        url: "/api/settings/reset-day",
+        headers: resetHeaders,
+        payload: { day: 1 },
+      })
+    ).statusCode,
+  ).toBe(200);
+
+  // A 500 from places and settings routes keeps the route and status, never the place name or zone.
+  const owner = real.as("owner");
+  await sql`revoke insert on places from taskapp_product`.execute(owner);
+  await sql`revoke update (time_zone, updated_at) on accounts from taskapp_accounts`.execute(owner);
+  await sql`revoke insert on reset_day_changes from taskapp_product`.execute(owner);
+  try {
+    const failedPlace = await server.inject({
+      method: "POST",
+      url: "/api/places",
+      headers: resetHeaders,
+      payload: { id: uuidv7(), name: privateNewPlace, colour: "pink" },
+    });
+    expect(failedPlace.statusCode).toBe(500);
+
+    const failedZone = await server.inject({
+      method: "PUT",
+      url: "/api/settings/time-zone",
+      headers: resetHeaders,
+      payload: { timeZone: privateTimeZone },
+    });
+    expect(failedZone.statusCode).toBe(500);
+
+    const failedResetDay = await server.inject({
+      method: "PUT",
+      url: "/api/settings/reset-day",
+      headers: resetHeaders,
+      payload: { day: 3 },
+    });
+    expect(failedResetDay.statusCode).toBe(500);
+  } finally {
+    await sql`grant insert on places to taskapp_product`.execute(owner);
+    await sql`grant update (time_zone, updated_at) on accounts to taskapp_accounts`.execute(owner);
+    await sql`grant insert on reset_day_changes to taskapp_product`.execute(owner);
+  }
+
   // A 500 from each new route keeps the route and status, and nothing typed.
   await sql`revoke update (password_hash, updated_at) on accounts from taskapp_accounts`.execute(
     real.as("owner"),
@@ -461,7 +586,14 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   }
 
   const written = log.lines.join("");
-  expectNothingPrivate(written, [privateSecret, privateNewPassword, privateResetPassword]);
+  expectNothingPrivate(written, [
+    privateSecret,
+    privateNewPassword,
+    privateResetPassword,
+    privateNewPlace,
+    privateRenamedPlace,
+    privateTimeZone,
+  ]);
   expect(written).toContain('"route":"/api/password"');
   expect(written).toContain('"route":"/api/password-links/check"');
   expect(written).toContain('"route":"/api/password-links/use"');
@@ -480,6 +612,14 @@ test("logs hold no words, emails, passwords or cookies, and never a database det
   expect(written).toContain('"status":200');
   expect(written).toContain('"route":"/api/explode"');
   for (const route of [
+    "/api/places",
+    "/api/places/:id",
+    "/api/places/:id/colour",
+    "/api/places/:id/position",
+    "/api/places/:id/tasks",
+    "/api/settings",
+    "/api/settings/time-zone",
+    "/api/settings/reset-day",
     "/api/projects",
     "/api/projects/:id",
     "/api/projects/:id/steps",

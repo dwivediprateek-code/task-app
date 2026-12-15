@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router"
 import { messages } from "../../shared/messages.ts";
 import { taskChanges } from "../data/changes.ts";
 import { forgetLinkSecret } from "../data/password.ts";
+import { placeChanges } from "../data/places.ts";
 import { projectChanges } from "../data/project-changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { refreshAfterChange } from "../data/refresh.ts";
@@ -136,6 +137,7 @@ export function App() {
     projectChanges.forget();
     resetChanges.forget();
     stepDrafts.forget();
+    placeChanges.forget();
     // The next account brings its own day with its first answer.
     forgetToday();
     forgetAccountLists();
@@ -150,6 +152,7 @@ export function App() {
     projectChanges.forget();
     resetChanges.forget();
     stepDrafts.forget();
+    placeChanges.forget();
     forgetPageAccount();
     forgetToday();
     // Set the session first, so the screen changes at once; then the old account's lists go.

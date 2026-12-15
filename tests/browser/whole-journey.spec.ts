@@ -803,3 +803,129 @@ test("AC-007.1 to AC-007.6 change the password, forget it, get back in by link, 
   await expect(page.getByText("A thought that stays")).toBeVisible();
   await expectAccessible();
 });
+
+test("AC-009.1 to AC-009.11 change places, time zone and reset day, then sort and finish a reset with 2,000 tasks and 8 places", async ({
+  page,
+  use,
+  expectAccessible,
+}, testInfo) => {
+  if (testInfo.project.name !== "phone" && testInfo.project.name !== "desktop") return;
+  test.setTimeout(240_000);
+
+  await signUpByHand(page);
+  const session = (await (await page.request.get("/api/session")).json()) as {
+    account: { id: string };
+  };
+  const headers = {
+    origin: "https://127.0.0.1:4330",
+    "taskapp-account": session.account.id,
+  };
+
+  // Add 3 places so we start with 8 places total.
+  for (const [name, colour] of [
+    ["Office", "pink"],
+    ["Garden", "aqua"],
+    ["Car", "sand"],
+  ] as const) {
+    const added = await page.request.post("/api/places", {
+      headers,
+      data: { id: uuidv7(), name, colour },
+    });
+    if (!added.ok()) throw new Error(`adding place answered ${added.status()}`);
+  }
+  const eightPlaces = await placesOn(page);
+  expect(eightPlaces).toHaveLength(8);
+
+  // Create 2,000 Ready tasks spread evenly across the 8 places (250 each).
+  const ids = Array.from({ length: 2000 }, () => uuidv7());
+  const changeIds = ids.map(() => uuidv7());
+  for (let at = 0; at < ids.length; at += 40) {
+    await Promise.all(
+      ids.slice(at, at + 40).map(async (id, index) => {
+        const number = at + index;
+        const place = eightPlaces[number % eightPlaces.length];
+        if (!place) throw new Error("missing place");
+        const words = `Task ${number + 1}`;
+        const caught = await page.request.post("/api/tasks", {
+          headers,
+          data: { id, words, note: "" },
+        });
+        if (!caught.ok()) throw new Error(`catching answered ${caught.status()}`);
+        const sorted = await page.request.post(`/api/tasks/${id}/sort`, {
+          headers,
+          data: { changeId: changeIds[number], words, placeId: place.id },
+        });
+        if (!sorted.ok()) throw new Error(`sorting answered ${sorted.status()}`);
+      }),
+    );
+  }
+
+  // Shape places, time zone and reset day in Settings.
+  await openSettings(page);
+  await expect(page.locator(".place-row")).toHaveCount(8);
+  await expect(page.getByText("8 places is the most.")).toBeVisible();
+
+  // Rename Computer -> Desk, swap its colour with Errands, move it down.
+  await use(page.getByRole("button", { name: "Edit Computer" }));
+  await page.getByLabel("Name").fill("Desk");
+  await use(page.getByRole("button", { name: "Save" }));
+  await expect(page.locator(".place-row").first()).toContainText("Desk");
+
+  await use(page.getByRole("button", { name: "Edit Desk" }));
+  await use(page.getByRole("button", { name: "Yellow (Errands)" }));
+  await expect(page.getByText("Errands is now blue.")).toBeVisible();
+  await use(page.getByRole("button", { name: "Move down" }));
+  await expect(page.locator(".place-row").nth(1)).toContainText("Desk");
+
+  // Delete Calls (250 tasks move to Anywhere), then add Workshop to stay at 8 places.
+  await use(page.getByRole("button", { name: "Edit Calls" }));
+  await use(page.getByRole("button", { name: "Delete" }));
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Its 250 tasks will move to Anywhere.");
+  await use(dialog.getByRole("button", { name: "Delete" }));
+  await expect(page.getByText("Calls deleted. 250 tasks moved to Anywhere.")).toBeVisible();
+
+  await use(page.getByRole("button", { name: "Add a place" }));
+  await page.getByLabel("Name").fill("Workshop");
+  await use(page.getByRole("button", { name: "Save" }));
+  await expect(page.locator(".place-row")).toHaveCount(8);
+  await expect(page.locator(".place-row").last()).toContainText("Workshop");
+
+  // Change time zone and reset day.
+  await page.getByLabel("Time zone").selectOption("Pacific/Kiritimati");
+  await expect(page.getByLabel("Time zone")).toHaveValue("Pacific/Kiritimati");
+  await page.getByLabel("Reset day").selectOption("1");
+  await expect(page.locator(".settings-reset-waiting")).toContainText("Weeks start on Mondays");
+  await expectAccessible();
+
+  // Catch and sort a loose end into the newly added Workshop place, then verify Ready.
+  await catchByRequest(page, "Check the workbench");
+  await page.goto("/unsorted");
+  await use(page.getByRole("link", { name: "Start sorting" }));
+  await page.getByRole("radio", { name: "Workshop" }).check({ force: true });
+  await use(page.getByRole("button", { name: "File it" }));
+  await expect(page.getByText("All sorted")).toBeVisible();
+
+  await page.goto("/ready");
+  const placeHeadings =
+    testInfo.project.name === "phone"
+      ? page.locator(".ready-band-button")
+      : page.locator(".ready-place-heading");
+  await expect(placeHeadings).toHaveCount(8, { timeout: 30_000 });
+  await expect(placeHeadings.first()).toContainText(/Desk\s*250/);
+  await expect(placeHeadings.last()).toContainText(/Workshop\s*1/);
+  if (testInfo.project.name === "desktop") {
+    await expect(page.locator("[data-ready-task]")).toHaveCount(2001);
+  } else {
+    // Phone opens only the first band at a time; Anywhere also holds Calls's 250 moved tasks (500).
+    await expect(page.locator("[data-ready-task]")).toHaveCount(250);
+    await expect(placeHeadings.filter({ hasText: "Anywhere" })).toContainText(/Anywhere\s*500/);
+  }
+
+  // Finish a weekly reset on the new schedule and verify it counts for the stretched week.
+  await page.goto("/reset");
+  await use(page.getByRole("button", { name: "Start" }));
+  await expect(
+    page.getByText(/You're reset\. It counts for the week of .* The next one is Monday/),
+  ).toBeVisible({ timeout: 15_000 });
+});

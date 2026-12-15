@@ -11,8 +11,8 @@ import {
 import type { ThoughtItem } from "./tasks.ts";
 
 const places: PlaceItem[] = [
-  { id: "computer", name: "Computer", colour: "blue" },
-  { id: "calls", name: "Calls", colour: "green" },
+  { id: "computer", name: "Computer", colour: "blue", isAnywhere: false },
+  { id: "calls", name: "Calls", colour: "green", isAnywhere: false },
 ];
 
 function thought(words: string, id = uuidv7()): ThoughtItem {
