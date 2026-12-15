@@ -85,15 +85,18 @@ async function setupLive(previousSha: string | null): Promise<Live> {
     `#!/usr/bin/env bash
 printf 'npm %s\\n' "$*" >> "$FAKE_LOG"
 if [ -n "\${FAKE_NPM_FAIL:-}" ]; then exit 1; fi
+if [ -n "\${FAKE_LINT_FAIL:-}" ] && [[ " $* " == *" lint "* ]]; then exit 1; fi
 if [ "\${1:-}" = "ci" ]; then
   mkdir -p node_modules/.bin
   cat > node_modules/.bin/tsx <<'TSX'
 #!/usr/bin/env bash
 printf 'tsx %s\\n' "$*" >> "$FAKE_LOG"
-if [ -n "\${FAKE_MIGRATE_FAIL:-}" ]; then exit 1; fi
-if [ -n "\${FAKE_MIGRATE_CHANGES_DATA:-}" ]; then
-  docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \\
-    psql -qX -U taskapp_owner -d "$DB_NAME" -c 'delete from accounts' >/dev/null 2>&1 || exit 1
+if [[ " $* " == *"migrate.ts"* ]]; then
+  if [ -n "\${FAKE_MIGRATE_FAIL:-}" ]; then exit 1; fi
+  if [ -n "\${FAKE_MIGRATE_CHANGES_DATA:-}" ]; then
+    docker exec -e PGPASSWORD="$DB_OWNER_PASSWORD" "$LIVE_DB_CONTAINER" \\
+      psql -qX -U taskapp_owner -d "$DB_NAME" -c 'delete from accounts' >/dev/null 2>&1 || exit 1
+  fi
 fi
 exit 0
 TSX
@@ -213,10 +216,13 @@ afterAll(async () => {
   await rm(source, { recursive: true, force: true });
 });
 
-test("AC-008.3 and AC-008.4 a good update builds, copies, switches and keeps the previous release", async () => {
+test("AC-008.3 and AC-008.4 a good update runs browser-free checks, builds, copies, switches and keeps the previous release", async () => {
   const live = await setupLive(oldSha);
   const next = await commitNew();
-  const result = runUpdate(live, { FAKE_HEALTHY_SHA: next });
+  const result = runUpdate(live, {
+    FAKE_HEALTHY_SHA: next,
+    LIVE_REF: "does-not-exist",
+  });
   expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
   expect(result.stdout).toContain(`live: updated to ${next}`);
   expect(result.stdout).toContain("live: copied the database to");
@@ -227,6 +233,10 @@ test("AC-008.3 and AC-008.4 a good update builds, copies, switches and keeps the
   const calls = await readFile(live.log, "utf8");
   expect(calls).toContain("systemctl --user start taskapp-live");
   expect(calls).toContain("npm ci");
+  expect(calls).toContain("npm run -s lint");
+  expect(calls).toContain("npm run -s typecheck");
+  expect(calls).toContain("npm run -s boundaries");
+  expect(calls).toContain("npm run -s secrets");
   expect(calls).toContain("npm run build");
 });
 
@@ -234,6 +244,18 @@ test("AC-008.4 a failed build leaves the running release and data untouched", as
   const live = await setupLive(oldSha);
   await commitNew();
   const result = runUpdate(live, { FAKE_NPM_FAIL: "1" });
+  expect(result.status).toBe(1);
+  expect(result.stderr.trim()).toMatch(/did not build/);
+  expect(await current(live)).toBe(`releases/${oldSha}`);
+  expect(await accountCount()).toBe(1);
+  const calls = await readFile(live.log, "utf8");
+  expect(calls).not.toContain("systemctl --user stop");
+});
+
+test("AC-008.4 a failed browser-free check leaves the running release and data untouched", async () => {
+  const live = await setupLive(oldSha);
+  const next = await commitNew();
+  const result = runUpdate(live, { FAKE_LINT_FAIL: "1", FAKE_HEALTHY_SHA: next });
   expect(result.status).toBe(1);
   expect(result.stderr.trim()).toMatch(/did not build/);
   expect(await current(live)).toBe(`releases/${oldSha}`);

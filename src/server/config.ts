@@ -18,7 +18,6 @@ const configSchema = z.object({
   // Its own link and the local address. Matched exactly, port included (AC-001.10).
   APP_ORIGINS: z
     .string()
-    .default("http://127.0.0.1:4310")
     .transform((text) =>
       text
         .split(",")

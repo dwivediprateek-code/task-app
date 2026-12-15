@@ -30,9 +30,8 @@ exec 9>"$LIVE_ROOT/update.lock"
 flock -n 9 || die "an update is already running"
 
 command -v git >/dev/null || die "git is not installed"
-ref="${LIVE_REF:-main}"
-sha="$(git -C "$LIVE_SOURCE" rev-parse --verify "${ref}^{commit}" 2>/dev/null)" \
-  || die "the live source has no main branch or requested commit"
+sha="$(git -C "$LIVE_SOURCE" rev-parse --verify "main^{commit}" 2>/dev/null)" \
+  || die "the live source has no main branch"
 
 stage="$LIVE_ROOT/releases/.stage-$$"
 release_rel="releases/$sha"
@@ -49,10 +48,25 @@ else
   mkdir -p "$stage"
   git -C "$LIVE_SOURCE" archive --format=tar "$sha" | tar -x -C "$stage" \
     || { cleanup_stage; die "could not copy the new version"; }
-  # Releases have no .git, so npm must not try the repo's prepare hook.
-  if ! (cd "$stage" && npm ci --ignore-scripts && npm run -s typecheck && npm run build) >/dev/null 2>&1; then
+  mapfile -d '' tracked_files < <(git -C "$LIVE_SOURCE" ls-tree -r -z --name-only "$sha")
+  check_files=()
+  for file in "${tracked_files[@]}"; do
+    [ "$file" = "package-lock.json" ] || check_files+=("$file")
+  done
+  # Releases have no .git, so npm must not try the repo's prepare hook. Run the project
+  # checks that need no browser before stopping or changing the running live copy.
+  if ! (
+    cd "$stage" &&
+      npm ci --ignore-scripts &&
+      npm run -s lint &&
+      npm run -s typecheck &&
+      npm run -s boundaries &&
+      npm run -s secrets &&
+      ./node_modules/.bin/tsx scripts/check-words.ts "${check_files[@]}" &&
+      npm run build
+  ) >/dev/null 2>&1; then
     cleanup_stage
-    die "the new version did not build"
+    die "the new version did not build or pass its checks"
   fi
   [ -f "$stage/dist/web/index.html" ] || { cleanup_stage; die "the new version built no screens"; }
   if [ -d "$release" ]; then
