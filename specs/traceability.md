@@ -34,11 +34,12 @@ Every requirement reaches a test, and every test traces back to a requirement. `
 | R-011 Offline reading, Home Screen | 010-offline-and-home-screen | AC-010.4, AC-010.5 | | Draft |
 | N-001 Speed | 001-catch-thoughts, 002-sort-into-ready, 004-projects, 006-weekly-reset | AC-001.5, AC-002.10, AC-006.2, and Ready with 2,000 steps over 100 projects | `tests/browser/whole-journey.spec.ts` (2,000 thoughts, 2,000 Ready tasks, 2,000 dated Ready tasks, 2,000 steps over 100 projects, a whole reset with 2,000 tasks timing every step) | Validated for 001, 002, 004, 005 and 006; the desktop is slightly over 1 second, and was after 002 too |
 | N-002 Access | Every feature with a screen | Accessibility check in every browser test | `tests/browser/app-test.ts` used by every browser test | Validated for 001 to 007; axe is skipped on `/reset/step` under Playwright Firefox where it crashes the page, while size and overflow checks still run |
-| N-003 Connection | 001-catch-thoughts, 008-everyday-running | AC-001.10, AC-008.1 | `src/server/http/own-address.test.ts`, `tests/server/session-routes.test.ts`, `tests/server/build-server.test.ts`, `tests/server/main.test.ts` | Validated for 001 |
-| N-004 Running | 008-everyday-running | AC-008.2 | | Draft |
+| N-003 Connection | 001-catch-thoughts, 008-everyday-running | AC-001.10, AC-008.1 | `src/server/http/own-address.test.ts`, `tests/server/session-routes.test.ts`, `tests/server/build-server.test.ts`, `tests/server/main.test.ts` | Validated for 001; live address checks with 008 |
+| N-004 Running | 008-everyday-running | AC-008.2, AC-008.6 | | Draft |
 | N-005 Movable | 008-everyday-running | AC-008.5 | | Draft |
 | N-006 Browsers | Every feature with a screen | Browser tests, and the owner's own phone | `playwright.config.ts` (four projects) | Validated for 001 to 007 on the test set-ups; a real phone is still the owner's to try |
 | N-007 Changes keep data | 008-everyday-running | AC-008.3, AC-008.4 | | Draft |
+| Owner commands on the live copy ([permissions](product/permissions.md)) | 008-everyday-running | AC-008.7 | | Draft |
 | Success measure in Settings | 006-weekly-reset | AC-006.10 | `src/shared/reset-weeks.test.ts`, `tests/server/reset-routes.test.ts`, `tests/server/resets.test.ts`, `tests/browser/reset-ready-settings.spec.ts` | Validated |
 | Remove an account, by command ([permissions](product/permissions.md)) | 007-account-safety | AC-007.8 | `tests/server/remove-account.test.ts`, `tests/server/database-rules.test.ts`, `tests/browser/remove-account.spec.ts` | Validated |
 | Parked duties in D-029 | Deferred | | | Deferred, before anyone else's account |

@@ -868,3 +868,30 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner replied "next" to the approach, its risks and the estimate. There are no one-way doors.
 - **Date:** 2026-12-15
 - **Affects:** feature 007, plan and design
+
+## D-093 · Operations · Costly
+
+- **Question:** How should the live app run, and how should updates and database copies work?
+- **Answer:** A separate live copy in `/home/prateekdwivedi/taskapp-live`, with a background service named `taskapp-live`, a database container `taskapp-live-db`, and its own fixed Tailscale address `https://prateek-ubuntu.tailbfa444.ts.net:10444`. Updates are one command run by the owner or their agent; it copies and checks the live database first, keeps the last 10 owner-only copies, and restores the previous version and data if the new one fails. Starting, stopping and reading logs are also one command each. The live copy starts empty, with no preview data.
+- **Decided by:** Owner accepted the machine-wide changes and the fixed address; the folder names, one-command update, 10 copies and empty start are agent defaults.
+- **Why:** The live app must survive reboots and keep real tasks apart from the preview. The address is fixed because sign-in and the Home Screen icon follow it (ADR 0006). A command costs less than unattended deployment and can stop before a bad change lands. Local copies are the only protection against a database change losing data; off-disk copies stay parked (D-042).
+- **Date:** 2026-12-15
+- **Affects:** feature 008, N-003, N-004, N-005, N-007, ADR 0006
+
+## D-094 · Operations · Cheap
+
+- **Question:** How are the operational ambiguities in feature 008 settled after the independent spec review?
+- **Answer:** The update stops the live app before taking a copy, takes a copy before every update (not only database changes), and checks it by restoring it into a throwaway database. It deploys a clean commit from the owner's `main` branch, builds it, and runs the browser-free project checks before switching. The update holds an exclusive lock, rolls back on build, start or health failure, and leaves live stopped with the copy named if going back itself fails. Copies are pruned only after a healthy update, keeping the last 10 and never the active rollback copy. The service is a systemd user unit with lingering already enabled. The database uses its own Docker volume; its container uses `unless-stopped` so an unexpected stop recovers, while a deliberate maintenance stop stays stopped. The Tailscale mapping is registered once and never changed by start, stop or update. Logs go to the rotating systemd journal, and the log command reads recent lines without following. The live commands reuse 007's reset-link and remove-account commands against the live settings and database. The server keeps Secure `__Host-` cookies behind Tailscale's plain-HTTP loopback proxy. Host files are owner-only; the database volume belongs to the container's PostgreSQL user.
+- **Decided by:** Agent default
+- **Why:** The spec had more than one safe reading for data loss windows, rollback, the service, secrets, logs and existing commands. These choices keep the live data safe, keep the owner's machine and other apps untouched, and avoid adding a dependency or a second deploy system.
+- **Date:** 2026-12-15
+- **Affects:** feature 008, N-003, N-004, N-005, N-007
+
+## D-095 · Access · Costly
+
+- **Question:** Which database passwords does the running live service receive?
+- **Answer:** Only the accounts and product passwords, in the service's settings file. The owner password and the database container's superuser password live in a separate owner-only admin file used by setup, update and the owner commands. The running service never receives either.
+- **Decided by:** Agent default
+- **Why:** The database roles already stop the server from changing an email, making a reset link or removing an account (D-091). Keeping the owner and superuser passwords out of the service process is the same boundary in the operating system, and costs one more file.
+- **Date:** 2026-12-15
+- **Affects:** feature 008, N-003, N-004
