@@ -1,0 +1,18 @@
+[Unit]
+Description=Task app live
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=@LIVE_ROOT@/current
+Environment=NODE_ENV=production
+EnvironmentFile=@LIVE_ROOT@/runtime.env
+ExecStart=@LIVE_ROOT@/current/node_modules/.bin/tsx src/server/main.ts
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target
