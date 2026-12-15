@@ -2,6 +2,7 @@
 # Shares a local server with the owner's own devices through Tailscale. Never public.
 #   preview-link.sh on <local-port>    prints the https link (reuses it if it exists)
 #   preview-link.sh off <local-port>   removes that link
+#   preview-link.sh show <local-port>  prints the existing link, or exits 1
 #   preview-link.sh list               shows every shared port on this machine
 # It never replaces a link that points at another app.
 set -euo pipefail
@@ -39,6 +40,11 @@ case "$cmd" in
     [ -n "$https" ] || die "no preview link points at port $port"
     tailscale serve --https="$https" off >/dev/null
     echo "preview-link: removed the link to port $port" ;;
+  show)
+    need_port
+    https="$(links | awk -v t="http://127.0.0.1:$port" '$2 == t && $1 >= 10443 && $1 <= 10499 {print $1; exit}')"
+    [ -n "$https" ] || exit 1
+    echo "https://$(host):$https" ;;
   list) tailscale serve status ;;
-  *) die "usage: preview-link.sh on|off <local-port>, or list" ;;
+  *) die "usage: preview-link.sh on|off|show <local-port>, or list" ;;
 esac
