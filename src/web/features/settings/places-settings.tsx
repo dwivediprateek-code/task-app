@@ -43,6 +43,9 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
   const places = placesQuery.data ?? [];
 
   const [openId, setOpenId] = useState<string | null>(null);
+  // Read when a slow save comes back, so focus only returns to the row that is still open.
+  const openIdRef = useRef<string | null>(null);
+  openIdRef.current = openId;
   const [editName, setEditName] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
   const [editFailed, setEditFailed] = useState(false);
@@ -264,8 +267,9 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
       if (landed !== -1) {
         setNotice(`${place.name} moved to position ${landed + 1} of ${answer.data.length}.`);
       }
-      if (direction === "up" || direction === "down") {
+      if ((direction === "up" || direction === "down") && openIdRef.current === place.id) {
         requestAnimationFrame(() => {
+          if (openIdRef.current !== place.id) return;
           const preferred = direction === "up" ? moveUpRef.current : moveDownRef.current;
           const fallback = direction === "up" ? moveDownRef.current : moveUpRef.current;
           (preferred ?? fallback)?.focus();
@@ -510,7 +514,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                             ref={moveUpRef}
                             type="button"
                             variant="quiet"
-                            disabled={moving}
+                            aria-disabled={moving || undefined}
                             onClick={() => void moveRow(place, index - 1, "up")}
                           >
                             Move up
@@ -521,7 +525,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                             ref={moveDownRef}
                             type="button"
                             variant="quiet"
-                            disabled={moving}
+                            aria-disabled={moving || undefined}
                             onClick={() => void moveRow(place, index + 1, "down")}
                           >
                             Move down

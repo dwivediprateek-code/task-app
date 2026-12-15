@@ -477,3 +477,48 @@ test("AC-009.5 and AC-009.6 delete asks with counts across all states, Keep it a
     "Anywhere",
   );
 });
+
+test("AC-009.4 a slow move keeps focus on the button, and never moves focus to another open row", async ({
+  page,
+  use,
+  hasTouch,
+}) => {
+  await signUpByHand(page);
+  await openSettings(page);
+
+  // Hold each move's answer until released, as a slow server with many tasks would.
+  let release: (() => void) | undefined;
+  await page.route("**/api/places/*/position", async (route) => {
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await route.continue();
+  });
+  async function letGo() {
+    await expect.poll(() => release !== undefined).toBe(true);
+    const held = release;
+    release = undefined;
+    held?.();
+  }
+
+  // While the move is on its way, the pressed button keeps keyboard focus.
+  await use(page.getByRole("button", { name: "Edit Errands" }));
+  const moveUp = page.getByRole("button", { name: "Move up" });
+  await use(moveUp);
+  if (!hasTouch) await expect(moveUp).toBeFocused();
+  await letGo();
+  await expect(page.locator(".place-row").nth(1)).toContainText("Errands");
+  if (!hasTouch) await expect(moveUp).toBeFocused();
+
+  // Another slow move: the person opens a different row and reaches its Delete meanwhile.
+  await use(page.getByRole("button", { name: "Move down" }));
+  await use(page.getByRole("button", { name: "Edit Home" }));
+  const deleteHome = page.getByRole("button", { name: "Delete" });
+  await deleteHome.focus();
+  await letGo();
+  await expect(page.locator(".place-row").nth(2)).toContainText("Errands");
+  await page.waitForTimeout(300);
+  await expect(deleteHome).toBeFocused();
+  // Home's row stayed open and in place: the late answer moved nothing else.
+  await expect(page.locator(".place-row").nth(3)).toContainText("Home");
+});
