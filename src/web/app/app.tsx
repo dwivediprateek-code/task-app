@@ -123,6 +123,20 @@ export function App() {
     return () => window.removeEventListener("pageshow", recheck);
   }, []);
 
+  // AC-010.6: the browser's online hint and coming back to the page check the session at once.
+  useEffect(() => {
+    const checkSession = () => void queryClient.invalidateQueries({ queryKey: ["session"] });
+    const onVisible = () => {
+      if (document.visibilityState === "visible") checkSession();
+    };
+    window.addEventListener("online", checkSession);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", checkSession);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
   // AC-007.5: the link's secret goes once this tab shows any other path.
   useEffect(() => {
     if (at.pathname !== "/new-password") forgetLinkSecret();
