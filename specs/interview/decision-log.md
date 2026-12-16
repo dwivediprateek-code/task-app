@@ -558,7 +558,7 @@ After the spec is frozen, change notes go here too.
 
 - **Question:** How is feature 001 built?
 - **Answer:** As in its `plan.md` and `design.md`. The main choices: each page tells the server which account it was opened for, sign-in shows in place instead of using a return address, notes load when opened, the accounts role may add places but not read them, and browser tests run over HTTPS. The matching rules approved in D-057 are ADR 0008.
-- **Decided by:** Agent default, awaiting the owner's agreement to the plan
+- **Decided by:** Agent default, agreed by the owner in D-092
 - **Why:** The database rules, password cost, time zone check and address check were each tried on this computer on 2026-12-13. No new packages.
 - **Date:** 2026-12-13
 - **Affects:** feature 001, architecture
@@ -612,7 +612,7 @@ After the spec is frozen, change notes go here too.
 
 - **Question:** How is feature 002 built?
 - **Answer:** As in its `plan.md` and `design.md`. The main choices: each change of a task's state carries an ID made on the device, the words and note from before sorting are kept until the task next changes, a card waits for the server before the next one shows, and the half-filled card lives outside the screen.
-- **Decided by:** Agent default, awaiting the owner's agreement to the plan
+- **Decided by:** Agent default, agreed by the owner in D-092
 - **Why:** One ID settles both "was this already done?" and "has it changed since?". The database change, asking before Back, and selecting on tap were each tried on this computer on 2026-12-13. No new packages, and no one-way doors.
 - **Date:** 2026-12-13
 - **Affects:** feature 002, data model, architecture, every later change to a task
@@ -851,7 +851,324 @@ After the spec is frozen, change notes go here too.
 - **Date:** 2026-12-15
 - **Affects:** feature 007, R-001, R-003, privacy, data model
 
-## D-091 · UX · Cheap
+## D-091 · Architecture · Cheap
+
+- **Question:** How is feature 007 built?
+- **Answer:** As in its `plan.md` and `design.md`. The main choices: a try is written down before its password is checked. Signing in, changing the password, using a link and removing an account take turns on the account's row. The running server has no permission to make a link or remove an account, only the commands do. The link's secret sits after the `#`, which is never sent. Checking who is signed in no longer clears the cookie, because that could wipe a newer one from another tab.
+- **Decided by:** Agent default, agreed by the owner in D-092
+- **Why:** The database change, its undo, the permissions, 60 tries at the same moment, both sign-in races and removing a full account were tried on this computer on 2026-12-15. Gemini 4 Neon then reviewed the design and found 14 problems, 6 marked as blocking the build. All are fixed in the design, and the two that depended on how a library behaves were tested first. No new packages, and no one-way doors.
+- **Date:** 2026-12-15
+- **Affects:** feature 007, data model, architecture, the 001 cookie test
+
+## D-092 · Scope · Cheap
+
+- **Question:** Is the plan for feature 007 agreed?
+- **Answer:** Yes, as in D-091, and the build may start.
+- **Decided by:** Owner accepted the recommendation
+- **Why:** The owner replied "next" to the approach, its risks and the estimate. There are no one-way doors.
+- **Date:** 2026-12-15
+- **Affects:** feature 007, plan and design
+
+## D-093 · Operations · Costly
+
+- **Question:** How should the live app run, and how should updates and database copies work?
+- **Answer:** A separate live copy in `/home/prateekdwivedi/taskapp-live`, with a background service named `taskapp-live`, a database container `taskapp-live-db`, and its own fixed Tailscale address `https://prateek-ubuntu.tailbfa444.ts.net:10444`. Updates are one command run by the owner or their agent; it copies and checks the live database first, keeps the last 10 owner-only copies, and restores the previous version and data if the new one fails. Starting, stopping and reading logs are also one command each. The live copy starts empty, with no preview data.
+- **Decided by:** Owner accepted the machine-wide changes and the fixed address; the folder names, one-command update, 10 copies and empty start are agent defaults.
+- **Why:** The live app must survive reboots and keep real tasks apart from the preview. The address is fixed because sign-in and the Home Screen icon follow it (ADR 0006). A command costs less than unattended deployment and can stop before a bad change lands. Local copies are the only protection against a database change losing data; off-disk copies stay parked (D-042).
+- **Date:** 2026-12-15
+- **Affects:** feature 008, N-003, N-004, N-005, N-007, ADR 0006
+
+## D-094 · Operations · Cheap
+
+- **Question:** How are the operational ambiguities in feature 008 settled after the independent spec review?
+- **Answer:** The update stops the live app before taking a copy, takes a copy before every update (not only database changes), and checks it by restoring it into a throwaway database. It deploys a clean commit from the owner's `main` branch, builds it, and runs the browser-free project checks before switching. The update holds an exclusive lock, rolls back on build, start or health failure, and leaves live stopped with the copy named if going back itself fails. Copies are pruned only after a healthy update, keeping the last 10 and never the active rollback copy. The service is a systemd user unit with lingering already enabled. The database uses its own Docker volume; its container uses `unless-stopped` so an unexpected stop recovers, while a deliberate maintenance stop stays stopped. The Tailscale mapping is registered once and never changed by start, stop or update. Logs go to the rotating systemd journal, and the log command reads recent lines without following. The live commands reuse 007's reset-link and remove-account commands against the live settings and database. The server keeps Secure `__Host-` cookies behind Tailscale's plain-HTTP loopback proxy. Host files are owner-only; the database volume belongs to the container's PostgreSQL user.
+- **Decided by:** Agent default
+- **Why:** The spec had more than one safe reading for data loss windows, rollback, the service, secrets, logs and existing commands. These choices keep the live data safe, keep the owner's machine and other apps untouched, and avoid adding a dependency or a second deploy system.
+- **Date:** 2026-12-15
+- **Affects:** feature 008, N-003, N-004, N-005, N-007
+
+## D-095 · Access · Costly
+
+- **Question:** Which database passwords does the running live service receive?
+- **Answer:** Only the accounts and product passwords, in the service's settings file. The owner password and the database container's superuser password live in a separate owner-only admin file used by setup, update and the owner commands. The running service never receives either.
+- **Decided by:** Agent default
+- **Why:** The database roles already stop the server from changing an email, making a reset link or removing an account (D-091). Keeping the owner and superuser passwords out of the service process is the same boundary in the operating system, and costs one more file.
+- **Date:** 2026-12-15
+- **Affects:** feature 008, N-003, N-004
+
+## D-096 · Architecture · Costly
+
+- **Question:** Is the live deployment layout in feature 008's plan agreed?
+- **Answer:** Yes: immutable releases under `taskapp-live` selected by a `current` symlink; a systemd user unit with lingering; a separate live database container and volume; stop, copy, check, migrate and switch on update, with rollback; the last 10 owner-only copies; runtime and admin secrets split. Recorded in [ADR 0009](../../docs/adr/0009-live-copy-releases.md).
+- **Decided by:** Owner accepted the recommendation ("go") to the plan summary.
+- **Why:** It keeps real use apart from the preview and makes rollback a symlink switch instead of a rebuild. It adds no package or database migration, and the owner already approved the live machine changes and address in D-093.
+- **Date:** 2026-12-15
+- **Affects:** feature 008, N-003, N-004, N-005, N-007
+
+## D-097 · Experience · Cheap
+
+- **Question:** How should changing places work where the frozen R-004 leaves it open?
+- **Answer:** Places are changed in a "Places" section at the top of Settings. A new place goes at the end, with the first colour no other place has. Choosing a colour another place has swaps the two and says so. Places move by dragging with a mouse or a finger, and by "Move up" and "Move down" buttons for the keyboard and screen readers. Names lose spaces at either end, and no place but Anywhere can be called Anywhere. Deleting asks first with the number of tasks, in any state, that will move to Anywhere, then says how many did. There is no undo for it. Every change saves straight away, except a name, which saves on its button or Enter.
+- **Decided by:** Agent default, except dragging, which the owner added ("go, add dragging")
+- **Why:** With 8 places all 8 colours are used, so without a swap no colour could ever change. The agent proposed buttons only, to avoid a new package or a lot of hand-made code. The owner wants dragging as well, so the buttons stay for keyboard and screen readers, and the plan weighs a package against hand-made code. Undo would mean remembering which tasks moved; asking first costs less.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, R-004, AC-009.1 to AC-009.8
+
+## D-098 · Business rules · Cheap
+
+- **Question:** What does changing the time zone change?
+- **Answer:** Only "today". Every saved date stays the same date, and what is overdue, due today, coming back, and the reset week follow the new zone. A Later task that already came back to Unsorted stays there. The zone is chosen from the full list the browser knows, and Settings offers this device's zone when it differs from the account's. Nowhere else mentions it.
+- **Decided by:** Agent default
+- **Why:** Dates are days without a time (R-009), so moving them would change what the person wrote. Undoing a return to Unsorted would mean guessing what was sorted since. One line in Settings is enough for someone who travels, without nagging on every screen.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, R-009, AC-009.9
+
+## D-099 · Business rules · Cheap
+
+- **Question:** How does a reset day change work, given that past weeks keep their dates?
+- **Answer:** "Until the new day next comes round" means after today, so the current reset week ends the day before the next one and lasts 1 to 13 days. Settings says when this week ends and when the new weeks start. Choosing again before then replaces the change, and choosing the current day cancels it. Each change is kept, with the first day it starts a week, so past weeks and "Resets finished" can be worked out. "Resets finished" counts reset weeks of any length. A dismissed reminder stays hidden for the whole stretched week. The first reminder after sign-up follows the new day.
+- **Decided by:** Agent default. Adds detail to the frozen R-010
+- **Why:** Starting the new week today would split today across two weeks, and a reset done this morning could land in the wrong one. Keeping each change is the only way past weeks keep their dates without storing every week. A change during the six measured weeks shifts the target dates by a few days, which the success measure already allows by counting reset weeks.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, R-010, success measure, data model, AC-009.10, AC-009.11
+
+## D-100 · Scope · Cheap
+
+- **Question:** Does the spec for feature 009 need an independent review?
+- **Answer:** No. The independent code review in `sdd-validate` still happens, and looks hardest at which week a reset counts for after a reset day change.
+- **Decided by:** Agent default
+- **Why:** It doesn't touch sign-in, payments or new personal data. The database change adds a table, a column and rules that every saved place already meets. Moving tasks to Anywhere is something the person asks for, after being told how many.
+- **Date:** 2026-12-15
+- **Affects:** feature 009
+
+## D-101 · Scope · Cheap
+
+- **Question:** Is the spec for feature 009 approved?
+- **Answer:** Yes, with D-097 to D-100 and dragging added to reordering, including the detail they add to the frozen R-004, R-009 and R-010.
+- **Decided by:** Owner, who replied "go, add dragging" to the draft
+- **Why:** The draft offered buttons only for reordering. The owner kept the rest and asked for dragging too.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, R-004, R-009, R-010, data model
+
+## D-102 · Architecture · Cheap
+
+- **Question:** How is feature 009 built?
+- **Answer:** As in its `plan.md` and `design.md`. The main choices: the database keeps places valid, every place change takes the account's turn, deleting a place moves its tasks to Anywhere in the same transaction, the reset day is a short history of changes read by one pure function, the time zone is one column the accounts role may now change, and dragging is our own Pointer Events code beside "Move up" and "Move down".
+- **Decided by:** Agent default, agreed by the owner ("next")
+- **Why:** The migration, its undo and a redo were tried on this computer on 2026-12-15 against migrations 0001 to 0008. On npm the same day, the drag packages were either two years without a release, before 1.0 and three days old, not made for React, or weak on phones. No new packages, and no one-way doors.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, data model, architecture
+
+## D-103 · Scope · Cheap
+
+- **Question:** Which model builds feature 009?
+- **Answer:** Gemini 4 Neon, instead of the usual builder in `docs/sdd/models.md`. So Gemini can't review it, and the backup reviewer (GLM 5.3 Flash) does the review in `sdd-validate`.
+- **Decided by:** Owner ("build it this time with google neon model")
+- **Why:** The owner's choice for this feature. The rule that the reviewer is a different family from the builder still holds.
+- **Date:** 2026-12-15
+- **Affects:** feature 009, build and validation
+
+## D-104 · Edge states · Cheap
+
+- **Question:** How does the app know it's offline?
+- **Answer:** A request that fails to arrive, or gets no answer in 10 seconds. The browser's "online" flag only prompts an earlier try.
+- **Decided by:** Agent default
+- **Why:** Phones often say they're online on a captive or dead Wi-Fi. The 10 seconds matches AC-001.7.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-003, R-011
+
+## D-105 · Data · Cheap
+
+- **Question:** When does a thought caught offline count as caught?
+- **Answer:** When the server gets it, as today. The thoughts still arrive in the order they were added.
+- **Decided by:** Agent default
+- **Why:** Device clocks can be wrong, and nothing in version 1 depends on the exact moment. Sending the device's time later is a small change if it matters.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-003
+
+## D-106 · Privacy · Costly
+
+- **Question:** Thoughts wait for an account whose session ended, and someone signs in to a different account on that browser. What happens?
+- **Answer:** The sign-in page says how many are waiting, and that signing in to another account discards them. If that happens they're removed from the device before the other account sees anything.
+- **Decided by:** Agent default. Adds detail to the frozen R-003, and matches AC-001.11 and AC-001.12
+- **Why:** R-003 says a different account never sees or sends them. Sign-up and new-password links follow the same rule (D-115). Keeping them hidden for the first account would leave one person's words on a shared device indefinitely. The warning means nobody loses them by surprise.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-003
+
+## D-107 · Edge states · Cheap
+
+- **Question:** Can someone sign out with no connection?
+- **Answer:** No. As in AC-001.2, it says they're still signed in and offers "Try again". Nothing is removed from the device until the server confirms. Changed after the spec review, which found the first answer ("Sign out is off") contradicted AC-001.2.
+- **Decided by:** Agent default
+- **Why:** Only the server can end the session. Clearing the device first would destroy waiting thoughts while leaving a session that still works.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-001, R-003
+
+## D-108 · Architecture · Costly
+
+- **Question:** How does an update reach a device that has the app saved for offline use?
+- **Answer:** The device keeps one whole version of the app's files and switches to a newer one only as a whole: when a tab loads from scratch, or comes back to the front with nothing unsaved in any tab (typing, a changed card or form, an open question, an Undo, or thoughts held only in memory). Otherwise a quiet line offers "Reload". The old version's files stay until no tab uses them. The server keeps accepting thoughts sent by older versions, and a newer version reads thoughts stored by an older one without loss.
+- **Decided by:** Agent default. Adds detail to the frozen R-011
+- **Why:** A phone can sit offline for days with an old version and waiting thoughts. Switching silently at safe moments keeps the screen uncluttered; never switching mid-typing keeps typed words safe.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-011, architecture
+
+## D-109 · Privacy · Costly
+
+- **Question:** What is kept on the device for offline reading, and for how long?
+- **Answer:** The last loaded version of each screen this device opened, for the signed-in account only (what counts as a screen is D-114). It's removed on confirmed sign-out, when the server says the session ended, when another account signs in or signs up, and when the newest copy is over 30 days old. Waiting thoughts have no age limit: they go when sent, removed or discarded.
+- **Decided by:** Agent default. Adds detail to the frozen R-011
+- **Why:** R-011 asks for the last loaded version. 30 days is the session length in R-001, so a copy older than that belongs to a session that has surely ended.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-011, privacy
+
+## D-110 · Design · Cheap
+
+- **Question:** How does someone add the app to the Home Screen?
+- **Answer:** Steps in Settings for the device in use, and the browser's own way of adding it. No install button of our own. The icon is the current app icon, named "Task app".
+- **Decided by:** Agent default
+- **Why:** iPhones don't let a page offer an install button, so steps are needed anyway, and one way on every phone is less clutter. The name stays the working name until the naming advice in Phase 3 (D-029).
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-011
+
+## D-111 · Scope · Cheap
+
+- **Question:** Does the spec for feature 010 need an independent review?
+- **Answer:** Yes, by both reviewers.
+- **Decided by:** Agent default
+- **Why:** It keeps task words on the device and changes what signing out and a lapsed session do, which is personal data and sign-in (`docs/sdd/models.md`).
+- **Date:** 2026-12-16
+- **Affects:** feature 010
+
+## D-112 · Edge states · Cheap
+
+- **Question:** Which failures leave a thought "Waiting to send", and which "Not saved"?
+- **Answer:** Any connection problem, a page that isn't from this app, or a server error means waiting, sent again by itself. Only the app refusing the thought itself means "Not saved", with "Try again" and a new "Remove" that works offline. Later thoughts still send past a refused one. Beside the box, one line counts waiting thoughts; Unsorted lists them. This replaces AC-001.7's "Not saved" for connection problems, its warning before closing the page (kept only when the device can't store thoughts), and AC-001.8's "may be out of date" notice when offline.
+- **Decided by:** Agent default, after the spec review
+- **Why:** Both reviewers found a server restart or a Wi-Fi sign-in page would otherwise leave thoughts stuck as "Not saved". Once thoughts are kept on the device, a refused one would stay forever without "Remove". Holding later thoughts behind a refused one would stop all sending for days.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, AC-001.7, AC-001.8, R-003
+
+## D-113 · Architecture · Costly
+
+- **Question:** How are waiting thoughts kept and sent across tabs and versions?
+- **Answer:** Every thought is written to the device as it's added, before sending. One set per browser, labelled with its account and shared by all tabs. One tab sends at a time, oldest first. A newer version reads what an older one stored without loss. No age limit.
+- **Decided by:** Agent default, after the spec review
+- **Why:** Writing only after a failure loses a thought if the phone locks during a hung request. Two tabs sending at once could reverse the order. An update is exactly when old offline thoughts are being sent, so it can't be the moment they're lost.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, AC-001.12, R-003
+
+## D-114 · Architecture · Costly
+
+- **Question:** What exactly is a saved copy, and how does the app open with one?
+- **Answer:** The data, not the drawn page, kept in the browser's own database and labelled with the account. Saved: each main screen (Ready, Unsorted, the lists, Projects, More, Settings), the signed-in account with its time zone and the server's "today", and the last 50 task or project pages opened, with any notes opened. Sorting and the weekly reset aren't saved. The app opens from the saved copy at once and checks the server behind it. "As of" is per screen. If storage fills, saved copies go first. The app's offline files hold no account data.
+- **Decided by:** Agent default, after the spec review
+- **Why:** Waiting up to 10 seconds to discover dead Wi-Fi would break the 1-second open in N-001. Keeping data rather than pages lets one copy feed counts and menus. A limit of 50 pages keeps storage small on a phone. Sorting and the reset change things at every step, so a read-only copy is no use there.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-011, N-001, privacy
+
+## D-115 · Privacy · Costly
+
+- **Question:** Do sign-up and new-password links follow the same rule as sign-in for waiting thoughts?
+- **Answer:** Yes. They show the same warning. A new password for the same account sends them. Signing up, or another account's new password, removes them first. Offline, these pages can't be sent and recover by themselves when the connection returns.
+- **Decided by:** Agent default, after the spec review
+- **Why:** Otherwise a shared browser could send one person's thoughts into another person's new account.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-001, R-002, R-003
+
+## D-116 · Scope · Cheap
+
+- **Question:** What did the independent review of feature 010's spec find?
+- **Answer:** Gemini 4 Neon found 20 points and GLM 5.3 Flash 24, overlapping heavily. All were settled in the spec as D-107, D-108, D-109, D-112 to D-115, or one-line clarifications (Home Screen opens on Ready in standalone mode, device-local Settings work offline, the account is never named on sign-in, controls that are off stay reachable by keyboard). None were dropped. The exact Android and iPhone menu names are left to validation on real phones rather than written from memory.
+- **Decided by:** Agent default
+- **Why:** None needed the owner's taste; each had one choice that keeps thoughts safe and private.
+- **Date:** 2026-12-16
+- **Affects:** feature 010
+
+## D-117 · Scope · Cheap
+
+- **Question:** Is the spec for feature 010 approved?
+- **Answer:** Yes, with D-104 to D-116, including the detail they add to the frozen R-001, R-003 and R-011, and the changes to AC-001.7, AC-001.8 and AC-001.12. No second review round.
+- **Decided by:** Owner ("approve")
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-001, R-003, R-011, feature 001
+
+## D-118 · Architecture · One-way door
+
+- **Question:** How is feature 010 built, and how do we stay able to fix or remove the offline part?
+- **Answer:** As in its `plan.md` and `design.md`. Thoughts are written to the device before sending, one tab sends at a time, one place decides "offline", screens open from saved copies, and a small service worker of our own keeps one whole version of the app's files. The worker stays at `/sw.js` with scope `/` and has an off switch, and the device's stored thoughts are carried forward by every later version ([ADR 0010](../../docs/adr/0010-offline-files-and-device-thoughts.md)).
+- **Decided by:** Owner accepted the recommendation ("go")
+- **Why:** Without offline app files the Home Screen icon can't open with no connection. A fixed address and a carried-forward store are what keep later updates from stranding a worker or losing thoughts. No database change and no new package.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, architecture, every later release
+
+## D-119 · Scope · Cheap
+
+- **Question:** What did the independent code review of feature 010 find, and what was done?
+- **Answer:** Gemini 4 Neon and GLM 5.3 Flash reviewed the branch. Fixed, each with a test first: a task page dropped a place or project cleared on another device; "Start sorting" on Ready counted thoughts the server didn't have; sign-in, sign-up and the new-password form didn't go offline in place; a send that failed while a wake-up arrived waited up to a minute; a saved copy too big for a full disk made the device stop keeping thoughts; signing out in one tab let another tab write the old account's copies back, and a tab left on another account could clear the new account's copies; a switch of account was saved a second late; a slow start could show a saved account after the server had said signed out; signing out deleted another account's waiting thoughts; the offline line used the device's time zone until Settings was opened; typed changes outside the box and sorting's Undo didn't stop an update; a clean tab could reload under someone reading it; a tab with unsaved work wasn't told after another tab switched, and couldn't reach its old files. To keep the sign-in form usable, sending pauses once the server says the browser is signed out (a send could only be refused), and a sign-in form that turns offline checks the session once more at once. Left, as minor: a non-quota storage error keeps the page on memory until reload; future database versions need `blocking` handling (noted for the first version 2); on a phone, tapping an offline Settings list may still open its picker (checked on real phones).
+- **Decided by:** Agent default
+- **Why:** Each fix follows the frozen criteria. Two readings were chosen: sign-out removes the thoughts of the account the person was asked about, not another tab's account, whose thoughts wait for it as AC-010.5 says; and a new version found while a clean tab is in use waits until the tab next loads or comes to the front, as AC-010.10 says.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, AC-010.2 to AC-010.8, AC-010.10
+
+## D-120 · Design · Costly
+
+**Supersedes D-026.**
+
+- **Question:** Which look should the app have now that version 1 works?
+- **Answer:** "Studio with Poster colours": Studio's layout (a menu column on the left on a desktop, a bar at the bottom on a phone, round tick boxes, rounded cards) with each place in its full colour from D-026. Chosen from six mock-ups in [design/new-look.html](../product/design/new-look.html). It changes how screens look and where the menu sits, not what they do.
+- **Decided by:** Owner ("B with A's colours", then "go")
+- **Why:** The owner found the built app basic. The build had drifted from D-026's picture: colour shrank to small squares, almost everything was underlined, and the header took a quarter of a phone screen.
+- **Date:** 2026-12-17
+- **Affects:** screens, R-011, feature 011
+
+## D-121 · Tech · Cheap
+
+- **Question:** Which font?
+- **Answer:** Plus Jakarta Sans 400, 600, 700 and 800, from `@fontsource/plus-jakarta-sans` 5.3.1, served by the app, replacing Overpass. Latin only, WOFF2 only, at most 120 KB. The offline worker keeps it with the other files.
+- **Decided by:** Owner ("go" to the look and the font)
+- **Why:** The Studio look depends on it. Same publisher as the Overpass package, OFL 1.1, released December 2026. Serving it ourselves keeps "no outside fonts".
+- **Date:** 2026-12-17
+- **Affects:** tech stack, feature 011
+
+## D-122 · Design · Cheap
+
+- **Question:** What details did the spec for feature 011 choose without asking?
+- **Answer:** The menu column starts at the existing 720 pixel switch, with no third layout in between. On a desktop Tab reaches the menu before the catch box, because the menu now comes first on screen. Menu icons are small inline drawings, with no icon package. On a desktop the sorting card becomes one column with its buttons underneath. Text on a place colour is ink, never grey, to keep 4.5 to 1. The picture's extra words (a date line on Ready, "1 of 5") are not built.
+- **Decided by:** Agent default
+- **Why:** Each keeps the change to looks only, keeps N-002, and adds no package beyond the font.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, screens
+
+## D-123 · Design · Cheap
+
+- **Question:** Should the new look have a dark mode, and how does a person choose it?
+- **Answer:** Yes. Settings gets Appearance: Match device (the starting choice), Light or Dark. The choice is kept on each device, like the shortcut switch, and isn't sent to the server. Dark uses near-black `#121417` with a wash of each place colour on its card, and full place colour for names, counts, tick boxes and the chosen tile when sorting. No flash of the other mode while loading, and the phone's browser bar matches.
+- **Decided by:** Owner asked for dark mode with a choice; the details are an agent default
+- **Why:** Kept per device so there's no database or server change, and because the right mode depends on the screen in front of you. Full-colour blocks glare in the dark, so dark uses tints.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, screens, R-011
+
+## D-124 · Design · Cheap
+
+**Changes D-123: no Appearance section in Settings.**
+
+- **Question:** How does a person switch between light and dark?
+- **Answer:** A sliding switch with a sun and a moon, beside the catch box on a phone and at the foot of the menu column on a desktop. Until it is first used on a device, the app follows that device's setting. After that it keeps the chosen mode on that device, with no way back to following the device. Sign-in screens have no switch and use the saved mode.
+- **Decided by:** Owner ("1", from three samples on the looks page, after asking for a toggle like the Huddle app's instead of a setting)
+- **Why:** One tap from every screen. Two states are clearer than three. Huddle's own toggle couldn't be checked, so samples were shown instead of copying it from memory.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, screens, R-011
+
+## D-125 · Scope · Cheap
+
+- **Question:** Why did the built app drift from the chosen look, and is the spec for feature 011 approved?
+- **Answer:** The look lived only in a picture that the spec said gave way to the text; every criterion was about behaviour, so no test guarded it; ten features each styled their own screens with no shared sizes; "44 by 44 touch targets" was read as 44 pixel tick boxes; and validation never put the app beside the picture. Feature 011 adds AC-011.12 so screenshot tests, a token check and a contrast test guard the look from now on. Side-by-side pictures at three milestones, shared building blocks and a second reviewer go in the plan. Approved with D-120 to D-124 and AC-011.12.
+- **Decided by:** Owner ("add and approve")
+- **Date:** 2026-12-17
+- **Affects:** feature 011, R-011, every later feature with a screen
+
+## D-126 · UX · Cheap
 
 - **Question:** What do "Stop" and "Carry on" do on a desktop, where the step was already beside the list and both did nothing?
 - **Answer:** The same as on a phone. "Stop" closes the step and leaves the list. "Carry on" opens the step again, beside the list. While a step is open, the list has no "Carry on". Opening Weekly reset shows the list first on both. The step also gets more room beside the list, because the sort card was squashed.
@@ -860,7 +1177,7 @@ After the spec is frozen, change notes go here too.
 - **Date:** 2026-12-15
 - **Affects:** feature 006, AC-006.1, R-010
 
-## D-092 · Scope · Cheap
+## D-127 · Scope · Cheap
 
 - **Question:** Which points from the later review of feature 006 by Gemini 4 Neon and Carbon are fixed, and which are left?
 - **Answer:** Nine bugs are fixed, each with a test: a retry that could delete a project or another item, due tasks hidden by a bring back day already past, failures that said nothing, no "Skip this step" while sorting a card, no word when another device moved the reset, dead desktop buttons, no way back from a project on a desktop, and a start that told one account that another's reset ID was taken. Neon and GLM then reviewed the fixes. Their findings, and those of a re-check, are fixed too; the serious ones were a "Try again" that added a step instead of moving the project, one that could skip the next step, and a step 1 that couldn't clear after a failed skip. Left as they are: the layout changes by window width but the step list by kind of pointer, two resets can be made by two presses at once when there's nothing to do, and a finished project's page has no "Reopen".

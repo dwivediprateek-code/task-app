@@ -16,6 +16,7 @@ description: Prove a built feature meets its acceptance criteria on phone and de
 5. **Independent review.** Take the reviewer from `docs/sdd/models.md` and start it with `delegate_task`, `role: "review"`. Give it the branch, base branch, `requirements.md` and `plan.md`. Ask for bugs, unmet criteria, security problems and drift from the architecture, with file and line. Ask it not to edit. If `docs/sdd/models.md` calls for both reviewers, start them at the same time with the same brief, and don't show either one the other's findings.
 6. **Handle findings.** Confirm each one yourself. Fix real defects with a test first, then run the check again. If a finding shows the spec is wrong, stop and ask.
 7. **Fill in** the rest of `validation.md`, including "Not verified".
+   **Final verdict.** If this thread isn't on the "Think and judge" model in `docs/sdd/models.md`, start that model with `delegate_task`, `role: "review"`. Give it `requirements.md`, `validation.md` and the branch, and ask whether every criterion has real evidence and whether anything in "Not verified" should block the merge. Settle what it raises before handing over.
 8. **Wrap up the records.** Do step 1 of `sdd-replan` on this branch now, so a "merge" finishes everything.
 
 Set `Status: Validated` only when every criterion has passing evidence on every listed device. Commit it.

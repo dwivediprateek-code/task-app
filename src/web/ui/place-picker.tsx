@@ -11,6 +11,7 @@ export function PlacePicker({
   problem = null,
   onChoose,
   onCancel,
+  needsConnection = false,
 }: {
   open: boolean;
   places: readonly PlaceOption[];
@@ -19,6 +20,7 @@ export function PlacePicker({
   problem?: string | null;
   onChoose: (placeId: string) => void;
   onCancel: () => void;
+  needsConnection?: boolean;
 }) {
   const box = useRef<HTMLDialogElement>(null);
 
@@ -47,6 +49,7 @@ export function PlacePicker({
         name="place-picker"
         error={problem ?? undefined}
         errorId="place-picker-error"
+        needsConnection={needsConnection}
       />
       <div className="place-picker-row">
         <Button type="button" variant="quiet" onClick={onCancel}>

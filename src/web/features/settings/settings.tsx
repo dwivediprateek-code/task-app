@@ -2,13 +2,20 @@ import { useState } from "react";
 import { messages } from "../../../shared/messages.ts";
 import { finishedWords } from "../../../shared/reset-weeks.ts";
 import { setShortcutsEnabled, shortcutsEnabled } from "../../../shared/shortcuts.ts";
+import { useConnection } from "../../data/connection.ts";
 import type { Account } from "../../data/session.ts";
 import { signOutHere } from "../../data/session.ts";
+import { useSettings } from "../../data/settings.ts";
 import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useResetSummary } from "../../data/use-reset.ts";
 import { Button } from "../../ui/button.tsx";
 import { ShortcutList } from "../../ui/shortcut-list.tsx";
 import { ShortcutSwitch } from "../../ui/shortcut-switch.tsx";
+import { ChangePassword } from "./change-password.tsx";
+import { HomeScreenSettings } from "./home-screen-settings.tsx";
+import { PlacesSettings } from "./places-settings.tsx";
+import { ResetDaySettings } from "./reset-day-settings.tsx";
+import { TimeZoneSettings } from "./time-zone-settings.tsx";
 import "./settings.css";
 
 /**
@@ -22,15 +29,19 @@ export function Settings({
 }: {
   account: Account;
   unsaved: UnsavedThoughts;
-  onSignedOut: () => void;
+  onSignedOut: () => void | Promise<void>;
 }) {
   const queue = useUnsavedThoughts(unsaved);
+  const online = useConnection().online;
+  const settings = useSettings(account.id);
+  const missingSettings = !online && !settings.data && settings.isError;
   const [asking, setAsking] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [shortcutsOn, setShortcutsOn] = useState(() => shortcutsEnabled());
   const summary = useResetSummary(account.id);
   const finished = finishedWords(summary.data?.finished ?? null);
+  const waitingOnly = queue.waiting - queue.refused;
 
   async function signOut() {
     if (signingOut) return;
@@ -39,7 +50,7 @@ export function Settings({
     const answer = await signOutHere();
     setSigningOut(false);
     if (answer.ok || (answer.status === 401 && answer.code === "signed_out")) {
-      onSignedOut();
+      await onSignedOut();
       return;
     }
     setAsking(false);
@@ -52,15 +63,46 @@ export function Settings({
     <section className="settings">
       <h1>Settings</h1>
 
+      {missingSettings ? (
+        <div className="settings-problem">
+          <p role="status">{messages.notSavedOnDevice}</p>
+          <Button type="button" variant="quiet" onClick={() => void settings.refetch()}>
+            {messages.tryAgain}
+          </Button>
+        </div>
+      ) : null}
+
+      {queue.waiting > 0 ? (
+        <section className="settings-unsent" aria-label="Unsent thoughts">
+          {waitingOnly > 0 ? (
+            <p className="settings-status" role="status">
+              {messages.thoughtsWaiting(waitingOnly)}
+            </p>
+          ) : null}
+          {queue.refused > 0 ? (
+            <p className="settings-status" role="status">
+              {messages.thoughtsNotSaved(queue.refused)}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
+      <h2>Places</h2>
+      <PlacesSettings accountId={account.id} />
+
+      <h2>Weekly reset</h2>
+      <ResetDaySettings accountId={account.id} />
+      {finished ? <p className="settings-reset">{finished}</p> : null}
+
+      <h2>Time zone</h2>
+      <TimeZoneSettings accountId={account.id} />
+
       <h2>Account</h2>
       <p className="settings-email">{account.email}</p>
+      <ChangePassword email={account.email} />
 
-      {finished ? (
-        <>
-          <h2>Weekly reset</h2>
-          <p className="settings-reset">{finished}</p>
-        </>
-      ) : null}
+      <h2>{messages.homeScreenTitle}</h2>
+      <HomeScreenSettings />
 
       <h2>Keyboard shortcuts</h2>
       <ShortcutSwitch

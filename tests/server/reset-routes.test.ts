@@ -1,6 +1,7 @@
 import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
+import { changeResetDay } from "../../src/server/features/resets/index.ts";
 import { buildServer } from "../../src/server/http/build-server.ts";
 import { createTestDatabase, type TestDatabase } from "../test-database.ts";
 
@@ -814,5 +815,119 @@ describe("AC-006.7 and AC-006.13 fixed items stay fixed", () => {
     const again = await answerHere(browser, id, 4, taskId);
     expect(again.statusCode).toBe(200);
     expect(again.json().ended.id).toBe(id);
+  });
+});
+
+describe("AC-009.11 weeks after a reset day change", () => {
+  test("a reset in a stretched week counts for its first day, twice counts once, and past weeks keep their dates", async () => {
+    clock = new Date("2026-12-10T09:00:00Z");
+    const browser = await newAccount("stretched-reset@example.com");
+    // Finish a reset in the Sunday week of 6 December before any change.
+    const past = (await startHere(browser)).json();
+    expect(past.ended.weekStartsOn).toBe("2026-12-06");
+
+    // On Tuesday 15 December, change reset day from Sunday to Monday (starts 21 December).
+    clock = new Date("2026-12-15T09:00:00Z");
+    await database.withAccount(browser.accountId, (product) =>
+      changeResetDay(product, browser.accountId, "2026-12-15", 1, clock),
+    );
+
+    // On Sunday 20 December (still inside the stretched week 13–20 December):
+    clock = new Date("2026-12-20T09:00:00Z");
+    const view = (await viewHere(browser)).json();
+    expect(view.week).toEqual({
+      startsOn: "2026-12-13",
+      nextStartsOn: "2026-12-21",
+      counted: false,
+    });
+
+    const first = (await startHere(browser)).json();
+    expect(first.ended.weekStartsOn).toBe("2026-12-13");
+    expect(first.ended.alreadyCounted).toBe(false);
+
+    const second = (await startHere(browser)).json();
+    expect(second.ended.weekStartsOn).toBe("2026-12-13");
+    expect(second.ended.alreadyCounted).toBe(true);
+
+    // The earlier reset kept its original Sunday week.
+    const rows = await resetsInDatabase(browser.accountId);
+    expect(rows.map((row) => row.week_starts_on)).toEqual([
+      "2026-12-06",
+      "2026-12-13",
+      "2026-12-13",
+    ]);
+  });
+
+  test("a dismissed reminder stays hidden until the stretched week ends, and a new account follows the new day", async () => {
+    clock = new Date("2026-12-01T09:00:00Z");
+    const browser = await newAccount("dismissed-stretched@example.com");
+    clock = new Date("2026-12-15T09:00:00Z");
+    await database.withAccount(browser.accountId, (product) =>
+      changeResetDay(product, browser.accountId, "2026-12-15", 1, clock),
+    );
+    expect((await summaryHere(browser)).json().line).toBe("due");
+    await dismissHere(browser);
+    expect((await summaryHere(browser)).json().line).toBeNull();
+
+    // Old Sunday 20 December is still the stretched week.
+    clock = new Date("2026-12-20T09:00:00Z");
+    expect((await summaryHere(browser)).json().line).toBeNull();
+
+    // Monday 21 December starts the new week.
+    clock = new Date("2026-12-21T09:00:00Z");
+    expect((await summaryHere(browser)).json().line).toBe("due");
+
+    // A freshly signed-up account with a change shows its first line on the new reset day.
+    clock = new Date("2026-12-14T09:00:00Z");
+    const fresh = await newAccount("fresh-schedule@example.com");
+    clock = new Date("2026-12-15T09:00:00Z");
+    await database.withAccount(fresh.accountId, (product) =>
+      changeResetDay(product, fresh.accountId, "2026-12-15", 1, clock),
+    );
+    clock = new Date("2026-12-20T09:00:00Z");
+    expect((await summaryHere(fresh)).json().line).toBeNull();
+    clock = new Date("2026-12-21T09:00:00Z");
+    expect((await summaryHere(fresh)).json().line).toBe("due");
+  });
+
+  test("Resets finished counts reset weeks across a stretched and a shortened week", async () => {
+    clock = new Date("2026-12-15T09:00:00Z");
+    const browser = await newAccount("measure-stretched@example.com");
+    const owner = real.as("owner");
+    await owner
+      .insertInto("reset_settings")
+      .values({
+        account_id: browser.accountId,
+        first_week_starts_on: "2026-11-15",
+        dismissed_week_starts_on: null,
+      })
+      .execute();
+
+    // Stretch 2026-12-13..2026-12-25 (13 days, Saturday start 2026-12-26), then shorten 2026-12-26..2026-12-28 (3 days, Tuesday start 2026-12-29).
+    await database.withAccount(browser.accountId, (product) =>
+      changeResetDay(product, browser.accountId, "2026-12-19", 6, new Date("2026-12-19T09:00:00Z")),
+    );
+    await database.withAccount(browser.accountId, (product) =>
+      changeResetDay(product, browser.accountId, "2026-12-26", 2, new Date("2026-12-26T09:00:00Z")),
+    );
+
+    // On Tuesday 2026-12-29, the 6 weeks are: 2026-12-29, 2026-12-26, 2026-12-13, 2026-12-06, 2026-11-29, 2026-11-22.
+    // Notice 2026-11-22 is 37 days before 2026-12-29 (past -35 days!), so subtracting 35 days would miss it.
+    await owner
+      .insertInto("resets")
+      .values(
+        ["2026-11-22", "2026-12-13", "2026-12-26", "2026-12-29"].map((week) => ({
+          id: uuidv7(),
+          account_id: browser.accountId,
+          started_at: new Date("2026-12-29T08:00:00Z"),
+          results: ["clear", "clear", "clear", "clear", "clear"],
+          finished_at: new Date("2026-12-29T08:30:00Z"),
+          week_starts_on: week,
+        })),
+      )
+      .execute();
+
+    clock = new Date("2026-12-29T09:00:00Z");
+    expect((await summaryHere(browser)).json().finished).toEqual({ weeks: 4, of: 6 });
   });
 });

@@ -1,8 +1,15 @@
 import type { Kysely } from "kysely";
 import { currentStep, type StepResult } from "../../../shared/reset-steps.ts";
-import { resetDay, weekStart } from "../../../shared/reset-weeks.ts";
+import { weekStartsOn } from "../../../shared/reset-weeks.ts";
 import type { ProductTables } from "../../db/tables.ts";
-import { chooseItems, finishReset, itemsOf, type Reset, saveResults } from "../resets/index.ts";
+import {
+  chooseItems,
+  finishReset,
+  itemsOf,
+  type Reset,
+  resetSchedule,
+  saveResults,
+} from "../resets/index.ts";
 import { chaseRows, laterSources, looseEndRows, twoWeekRows } from "../tasks/index.ts";
 import { itemsLeft, stuckProjects } from "./view.ts";
 
@@ -24,7 +31,8 @@ export async function settle(
     const at = currentStep(results);
     if (at === null) {
       if (changed) await saveResults(product, reset.id, results);
-      await finishReset(product, reset.id, now, weekStart(today, resetDay));
+      const schedule = await resetSchedule(product);
+      await finishReset(product, reset.id, now, weekStartsOn(today, schedule));
       return;
     }
     if (at === "skipped") break;

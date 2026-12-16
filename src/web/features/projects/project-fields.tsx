@@ -31,6 +31,7 @@ export function ProjectFields({
   onName,
   onDoneWhen,
   problems,
+  readOnly = false,
 }: {
   prefix: string;
   name: string;
@@ -38,6 +39,7 @@ export function ProjectFields({
   onName: (value: string) => void;
   onDoneWhen: (value: string) => void;
   problems: ProjectProblems;
+  readOnly?: boolean;
 }) {
   return (
     <>
@@ -46,6 +48,7 @@ export function ProjectFields({
         label="Name"
         value={name}
         onChange={onName}
+        readOnly={readOnly}
         {...(problems.name ? { error: problems.name } : {})}
       />
       <TextField
@@ -53,6 +56,7 @@ export function ProjectFields({
         label="Done when"
         value={doneWhen}
         onChange={onDoneWhen}
+        readOnly={readOnly}
         hint="Up to 300 characters, and optional."
         {...(problems.doneWhen ? { error: problems.doneWhen } : {})}
       />

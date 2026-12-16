@@ -2,6 +2,7 @@ import { uuidv7 } from "uuidv7";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type Database, openDatabase } from "../../src/server/db/open-database.ts";
 import { projectSummaries } from "../../src/server/features/project-changes/index.ts";
+import { changeResetDay, resetSchedule } from "../../src/server/features/resets/index.ts";
 import { chaseRows, laterSources, twoWeekRows } from "../../src/server/features/tasks/index.ts";
 import { buildServer } from "../../src/server/http/build-server.ts";
 import { createTestDatabase, type TestDatabase } from "../test-database.ts";
@@ -542,5 +543,23 @@ describe("AC-006.5 stuck projects use the Projects order", () => {
       ["Bbb", false],
     ]);
     expect(summaries[0]?.id).toBe(first);
+  });
+});
+
+describe("AC-009.11 first week follows the reset schedule", () => {
+  test("sorting after a reset day change records the new week's first day", async () => {
+    clock = new Date("2026-12-15T09:00:00Z");
+    const browser = await newAccount("first-week-schedule@example.com");
+    await database.withAccount(browser.accountId, (product) =>
+      changeResetDay(product, browser.accountId, "2026-12-15", 1, clock),
+    );
+    expect(await database.withAccount(browser.accountId, resetSchedule)).toEqual([
+      { day: 1, startsOn: "2026-12-21", stretchedFrom: "2026-12-13" },
+    ]);
+
+    clock = new Date("2026-12-22T09:00:00Z");
+    const loose = await catchHere(browser, "First loose end on the new schedule");
+    expect((await sortHere(browser, loose)).statusCode).toBe(200);
+    expect((await settingsOf(browser.accountId))?.first_week_starts_on).toBe("2026-12-21");
   });
 });

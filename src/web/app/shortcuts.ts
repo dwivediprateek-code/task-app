@@ -1,6 +1,7 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { shortcutsEnabled } from "../../shared/shortcuts.ts";
+import { connection } from "../data/connection.ts";
 import { sorting } from "../data/sorting.ts";
 import { isTyping } from "../ui/is-typing.ts";
 
@@ -12,6 +13,9 @@ const gMemoryMs = 1500;
  */
 export function useShortcutKeys({ onHelp }: { onHelp: () => void }): void {
   const navigate = useNavigate();
+  // Kept outside the listener, which re-subscribes when the page changes: a G pressed just as a
+  // new page appears must still count.
+  const gAtRef = useRef(Number.NEGATIVE_INFINITY);
 
   const focusBox = useCallback(() => {
     const box = document.getElementById("catch-a-thought");
@@ -19,8 +23,6 @@ export function useShortcutKeys({ onHelp }: { onHelp: () => void }): void {
   }, []);
 
   useEffect(() => {
-    let gAt = -Infinity;
-
     function keyDown(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTyping(event.target)) return;
@@ -36,20 +38,28 @@ export function useShortcutKeys({ onHelp }: { onHelp: () => void }): void {
       }
       if (key === "s" && !changedCard) {
         event.preventDefault();
+        if (!connection.getSnapshot().online) {
+          document.getElementById("offline-line")?.focus();
+          return;
+        }
         void navigate("/sort");
         return;
       }
       if (key === "w" && !changedCard) {
         event.preventDefault();
+        if (!connection.getSnapshot().online) {
+          document.getElementById("offline-line")?.focus();
+          return;
+        }
         void navigate("/reset");
         return;
       }
       if (key === "g" && !changedCard) {
-        gAt = performance.now();
+        gAtRef.current = performance.now();
         return;
       }
-      const afterG = performance.now() - gAt < gMemoryMs;
-      gAt = -Infinity;
+      const afterG = performance.now() - gAtRef.current < gMemoryMs;
+      gAtRef.current = Number.NEGATIVE_INFINITY;
       if (key === "u" && afterG) {
         event.preventDefault();
         void navigate("/unsorted");

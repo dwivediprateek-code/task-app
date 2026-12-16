@@ -1,5 +1,5 @@
 import { expect, test } from "./app-test.ts";
-import { catchByRequest, fileByRequest, placesOn, signUpByHand } from "./setup.ts";
+import { accountIdOn, catchByRequest, fileByRequest, placesOn, signUpByHand } from "./setup.ts";
 
 test("AC-002.7 places with tasks are columns in the person's order, and empty ones are hidden", async ({
   page,
@@ -148,7 +148,41 @@ test("AC-002.10 with nothing loaded, a failed load says so and offers Try again"
   page,
 }) => {
   await signUpByHand(page);
-  await page.route("**/api/tasks?state=ready", (route) => route.abort());
+  const accountId = await accountIdOn(page);
+  await page.evaluate(
+    (id) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("taskapp");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const transaction = database.transaction("copies", "readwrite");
+          const copies = transaction.objectStore("copies");
+          const all = copies.getAll();
+          all.onsuccess = () => {
+            for (const copy of all.result as Array<{ account: string; key: string }>) {
+              if (copy.key === JSON.stringify(["tasks", "ready", id])) {
+                copies.delete([copy.account, copy.key]);
+              }
+            }
+          };
+          transaction.oncomplete = () => {
+            database.close();
+            resolve();
+          };
+          transaction.onerror = () => reject(transaction.error);
+        };
+      }),
+    accountId,
+  );
+  await page.route("**/api/tasks?state=ready", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      headers: { "taskapp-version": "test" },
+      body: JSON.stringify({ code: "bad_request" }),
+    }),
+  );
   await page.goto("/ready");
   await expect(page.getByText("Couldn't load what's ready.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();

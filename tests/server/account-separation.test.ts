@@ -906,3 +906,107 @@ describe("AC-006.15 the database keeps each account's reset to itself", () => {
     ).toEqual([]);
   });
 });
+
+describe("AC-009.13 the database keeps places and reset day changes apart", () => {
+  const at = new Date("2026-12-15T10:00:00Z");
+
+  test("another account's place can't be read, renamed or deleted", async () => {
+    const seen = await database.withAccount(accountA, (product) =>
+      product.selectFrom("places").select("id").where("id", "=", placeB).execute(),
+    );
+    expect(seen).toEqual([]);
+
+    const updated = await database.withAccount(accountA, (product) =>
+      product
+        .updateTable("places")
+        .set({ name: "Stolen", updated_at: at })
+        .where("id", "=", placeB)
+        .executeTakeFirst(),
+    );
+    expect(Number(updated.numUpdatedRows)).toBe(0);
+
+    const deleted = await database.withAccount(accountA, (product) =>
+      product.deleteFrom("places").where("id", "=", placeB).executeTakeFirst(),
+    );
+    expect(Number(deleted.numDeletedRows)).toBe(0);
+
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .insertInto("places")
+          .values({
+            id: randomUUID(),
+            account_id: accountB,
+            name: "Slipped",
+            colour: "pink",
+            position: 9,
+            is_anywhere: false,
+            created_at: at,
+            updated_at: at,
+          })
+          .execute(),
+      ),
+    ).rejects.toThrow(/row-level security/);
+
+    const intact = await real
+      .as("owner")
+      .selectFrom("places")
+      .select("name")
+      .where("id", "=", placeB)
+      .executeTakeFirstOrThrow();
+    expect(intact.name).toBe("Computer");
+  });
+
+  test("another account's reset day changes are invisible and can't be written or deleted", async () => {
+    await real
+      .as("owner")
+      .insertInto("reset_day_changes")
+      .values({
+        account_id: accountB,
+        starts_on: "2026-12-21",
+        day: 1,
+        stretched_from: "2026-12-13",
+        created_at: at,
+      })
+      .execute();
+
+    const seen = await database.withAccount(accountA, (product) =>
+      product.selectFrom("reset_day_changes").selectAll().execute(),
+    );
+    expect(seen).toEqual([]);
+
+    const hidden = await real.as("product").selectFrom("reset_day_changes").selectAll().execute();
+    expect(hidden).toEqual([]);
+
+    const deleted = await database.withAccount(accountA, (product) =>
+      product
+        .deleteFrom("reset_day_changes")
+        .where("starts_on", "=", "2026-12-21")
+        .executeTakeFirst(),
+    );
+    expect(Number(deleted.numDeletedRows)).toBe(0);
+
+    await expect(
+      database.withAccount(accountA, (product) =>
+        product
+          .insertInto("reset_day_changes")
+          .values({
+            account_id: accountB,
+            starts_on: "2026-12-28",
+            day: 1,
+            stretched_from: "2026-12-21",
+            created_at: at,
+          })
+          .execute(),
+      ),
+    ).rejects.toThrow(/row-level security/);
+
+    const intact = await real
+      .as("owner")
+      .selectFrom("reset_day_changes")
+      .select(["starts_on", "day"])
+      .where("account_id", "=", accountB)
+      .execute();
+    expect(intact).toEqual([{ starts_on: "2026-12-21", day: 1 }]);
+  });
+});

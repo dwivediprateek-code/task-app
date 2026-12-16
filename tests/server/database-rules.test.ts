@@ -23,7 +23,8 @@ test("R-002 the rule check notices each kind of mistake", async () => {
   await sql
     .raw(`
       -- Start from nothing, so the deliberately broken tables can use the real names.
-      drop table reset_items, resets, reset_settings, tasks, places, projects, sessions, accounts;
+      drop table reset_items, resets, reset_settings, reset_day_changes, tasks, places, projects,
+        sessions, failed_tries, password_links, accounts;
       drop function current_account();
 
       create table accounts (id uuid primary key, password_hash text not null);
@@ -558,6 +559,463 @@ describe("R-010 the database keeps a reset's progress honest", () => {
         .set({ started_at: new Date() })
         .where("account_id", "=", accountId)
         .execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("R-001 the accounts role can change a password and handle links and tries", () => {
+  let accountId: string;
+  const at = new Date("2026-12-15T09:00:00Z");
+  const secretHash = Buffer.alloc(32, 7);
+
+  beforeAll(async () => {
+    accountId = randomUUID();
+    await real
+      .as("owner")
+      .insertInto("accounts")
+      .values({
+        id: accountId,
+        email: "safety@example.com",
+        email_key: "safety@example.com",
+        password_hash: "scrypt$17$8$1$a$b",
+        time_zone: "Europe/London",
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+  });
+
+  test("the owner can make a link, and the accounts role can read and delete it but not make one", async () => {
+    const owner = real.as("owner");
+    await owner
+      .insertInto("password_links")
+      .values({ account_id: accountId, secret_hash: secretHash, expires_at: at })
+      .execute();
+
+    const accounts = real.as("accounts");
+    const found = await accounts
+      .selectFrom("password_links")
+      .select(["account_id", "secret_hash", "expires_at"])
+      .where("account_id", "=", accountId)
+      .executeTakeFirstOrThrow();
+    expect(found.secret_hash).toEqual(secretHash);
+
+    await expect(
+      accounts
+        .insertInto("password_links")
+        .values({ account_id: accountId, secret_hash: Buffer.alloc(32, 8), expires_at: at })
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      accounts
+        .updateTable("password_links")
+        .set({ expires_at: new Date(at.getTime() + 1000) })
+        .where("account_id", "=", accountId)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+
+    await accounts.deleteFrom("password_links").where("account_id", "=", accountId).execute();
+    expect(await owner.selectFrom("password_links").selectAll().execute()).toEqual([]);
+  });
+
+  test("the accounts role can add, read and delete failed tries", async () => {
+    const accounts = real.as("accounts");
+    await accounts
+      .insertInto("failed_tries")
+      .values({ subject: secretHash, tried_at: at })
+      .execute();
+    const tries = await accounts.selectFrom("failed_tries").selectAll().execute();
+    expect(tries.map((row) => row.subject)).toEqual([secretHash]);
+    expect(typeof tries[0]?.id).toBe("string");
+
+    await accounts.deleteFrom("failed_tries").where("subject", "=", secretHash).execute();
+    expect(await real.as("owner").selectFrom("failed_tries").selectAll().execute()).toEqual([]);
+  });
+
+  test("the accounts role can change a password, but never an email and never remove an account", async () => {
+    const accounts = real.as("accounts");
+    await accounts
+      .updateTable("accounts")
+      .set({ password_hash: "scrypt$4$8$1$c$d", updated_at: at })
+      .where("id", "=", accountId)
+      .execute();
+
+    await expect(
+      accounts
+        .updateTable("accounts")
+        .set({ email: "changed@example.com" })
+        .where("id", "=", accountId)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      accounts
+        .updateTable("accounts")
+        .set({ email_key: "changed@example.com" })
+        .where("id", "=", accountId)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      accounts.deleteFrom("accounts").where("id", "=", accountId).execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  test("the product role can read neither table", async () => {
+    for (const table of ["failed_tries", "password_links"] as const) {
+      await expect(
+        sql`select * from ${sql.table(table)}`.execute(real.as("product")),
+      ).rejects.toThrow(/permission denied/);
+    }
+  });
+});
+
+describe("R-004, R-009, R-010 the database keeps places, time zone and reset day changes valid", () => {
+  let accountId: string;
+  let computerId: string;
+  let callsId: string;
+  let anywhereId: string;
+  const at = new Date("2026-12-15T09:00:00Z");
+
+  beforeAll(async () => {
+    accountId = randomUUID();
+    computerId = randomUUID();
+    callsId = randomUUID();
+    anywhereId = randomUUID();
+    const owner = real.as("owner");
+    await owner
+      .insertInto("accounts")
+      .values({
+        id: accountId,
+        email: "places-rules@example.com",
+        email_key: "places-rules@example.com",
+        password_hash: "scrypt$17$8$1$a$b",
+        time_zone: "Europe/London",
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+    await owner
+      .insertInto("places")
+      .values([
+        {
+          id: computerId,
+          account_id: accountId,
+          name: "Computer",
+          colour: "blue",
+          position: 0,
+          is_anywhere: false,
+          created_at: at,
+          updated_at: at,
+        },
+        {
+          id: callsId,
+          account_id: accountId,
+          name: "Calls",
+          colour: "green",
+          position: 1,
+          is_anywhere: false,
+          created_at: at,
+          updated_at: at,
+        },
+        {
+          id: anywhereId,
+          account_id: accountId,
+          name: "Anywhere",
+          colour: "lilac",
+          position: 2,
+          is_anywhere: true,
+          created_at: at,
+          updated_at: at,
+        },
+      ])
+      .execute();
+  });
+
+  function insertPlace(over: {
+    id?: string;
+    name?: string;
+    colour?: string;
+    position?: number;
+    is_anywhere?: boolean;
+  }) {
+    return real
+      .as("owner")
+      .insertInto("places")
+      .values({
+        id: over.id ?? randomUUID(),
+        account_id: accountId,
+        name: over.name ?? "Errands",
+        colour: over.colour ?? "yellow",
+        position: over.position ?? 3,
+        is_anywhere: over.is_anywhere ?? false,
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+  }
+
+  test("each place rule refuses invalid data", async () => {
+    await expect(insertPlace({ colour: "chartreuse" })).rejects.toThrow(/place_colour_is_known/);
+    await expect(insertPlace({ name: " Errands" })).rejects.toThrow(/place_name_is_trimmed/);
+    await expect(insertPlace({ name: "Errands " })).rejects.toThrow(/place_name_is_trimmed/);
+    await expect(insertPlace({ colour: "blue" })).rejects.toThrow(/place_colour_once/);
+    await expect(insertPlace({ position: 0 })).rejects.toThrow(/place_position_once/);
+    await expect(insertPlace({ name: "computer" })).rejects.toThrow(/place_name_once/);
+    await expect(insertPlace({ name: "anywhere" })).rejects.toThrow(/place_name_once/);
+    await expect(
+      insertPlace({ name: "Elsewhere", colour: "sand", position: 4, is_anywhere: true }),
+    ).rejects.toThrow(/anywhere_keeps_its_name/);
+    await expect(
+      real
+        .as("owner")
+        .updateTable("places")
+        .set({ name: "Everywhere" })
+        .where("id", "=", anywhereId)
+        .execute(),
+    ).rejects.toThrow(/anywhere_keeps_its_name/);
+  });
+
+  test("swapping two colours and renumbering positions work in one statement", async () => {
+    const product = real.as("product");
+    await product.transaction().execute(async (tx) => {
+      await sql`select set_config('app.account_id', ${accountId}, true)`.execute(tx);
+      await sql`
+        update places
+        set colour = case id when ${computerId}::uuid then 'green' else 'blue' end,
+            updated_at = ${at}
+        where id in (${computerId}::uuid, ${callsId}::uuid)
+      `.execute(tx);
+      await sql`
+        update places
+        set position = case id
+          when ${anywhereId}::uuid then 0
+          when ${computerId}::uuid then 1
+          when ${callsId}::uuid then 2
+        end,
+        updated_at = ${at}
+        where id in (${anywhereId}::uuid, ${computerId}::uuid, ${callsId}::uuid)
+      `.execute(tx);
+    });
+
+    const rows = await real
+      .as("owner")
+      .selectFrom("places")
+      .select(["id", "colour", "position"])
+      .where("account_id", "=", accountId)
+      .orderBy("position")
+      .execute();
+    expect(rows).toEqual([
+      { id: anywhereId, colour: "lilac", position: 0 },
+      { id: computerId, colour: "green", position: 1 },
+      { id: callsId, colour: "blue", position: 2 },
+    ]);
+  });
+
+  test("the product role can't add, delete or rewrite Anywhere's flag", async () => {
+    const product = real.as("product");
+    await expect(
+      product.transaction().execute(async (tx) => {
+        await sql`select set_config('app.account_id', ${accountId}, true)`.execute(tx);
+        await tx
+          .insertInto("places")
+          .values({
+            id: randomUUID(),
+            account_id: accountId,
+            name: "Anywhere",
+            colour: "pink",
+            position: 5,
+            is_anywhere: true,
+            created_at: at,
+            updated_at: at,
+          })
+          .execute();
+      }),
+    ).rejects.toThrow(/row-level security/);
+
+    const deleted = await product.transaction().execute(async (tx) => {
+      await sql`select set_config('app.account_id', ${accountId}, true)`.execute(tx);
+      return tx.deleteFrom("places").where("id", "=", anywhereId).executeTakeFirst();
+    });
+    expect(Number(deleted.numDeletedRows)).toBe(0);
+
+    await expect(
+      product.transaction().execute(async (tx) => {
+        await sql`select set_config('app.account_id', ${accountId}, true)`.execute(tx);
+        await tx
+          .updateTable("places")
+          .set({ is_anywhere: false })
+          .where("id", "=", anywhereId)
+          .execute();
+      }),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  test("removing an account still removes its Anywhere and reset day changes", async () => {
+    const doomed = randomUUID();
+    const owner = real.as("owner");
+    await owner
+      .insertInto("accounts")
+      .values({
+        id: doomed,
+        email: "doomed-places@example.com",
+        email_key: "doomed-places@example.com",
+        password_hash: "scrypt$17$8$1$a$b",
+        time_zone: "UTC",
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+    await owner
+      .insertInto("places")
+      .values({
+        id: randomUUID(),
+        account_id: doomed,
+        name: "Anywhere",
+        colour: "lilac",
+        position: 0,
+        is_anywhere: true,
+        created_at: at,
+        updated_at: at,
+      })
+      .execute();
+    await owner
+      .insertInto("reset_day_changes")
+      .values({
+        account_id: doomed,
+        starts_on: "2026-12-21",
+        day: 1,
+        stretched_from: "2026-12-13",
+        created_at: at,
+      })
+      .execute();
+
+    await owner.deleteFrom("accounts").where("id", "=", doomed).execute();
+    expect(
+      await owner.selectFrom("places").select("id").where("account_id", "=", doomed).execute(),
+    ).toEqual([]);
+    expect(
+      await owner
+        .selectFrom("reset_day_changes")
+        .select("starts_on")
+        .where("account_id", "=", doomed)
+        .execute(),
+    ).toEqual([]);
+  });
+
+  test("the accounts role can change time_zone and nothing new besides", async () => {
+    const accounts = real.as("accounts");
+    await accounts
+      .updateTable("accounts")
+      .set({ time_zone: "Asia/Kolkata", updated_at: at })
+      .where("id", "=", accountId)
+      .execute();
+    const row = await real
+      .as("owner")
+      .selectFrom("accounts")
+      .select("time_zone")
+      .where("id", "=", accountId)
+      .executeTakeFirstOrThrow();
+    expect(row.time_zone).toBe("Asia/Kolkata");
+
+    await expect(
+      accounts
+        .updateTable("accounts")
+        .set({ email: "still-no@example.com" })
+        .where("id", "=", accountId)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      accounts
+        .updateTable("accounts")
+        .set({ created_at: at })
+        .where("id", "=", accountId)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(sql`select * from reset_day_changes`.execute(accounts)).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
+  test("reset_day_changes checks weekday and week length", async () => {
+    const owner = real.as("owner");
+    // 2026-12-21 is a Monday (1).
+    await owner
+      .insertInto("reset_day_changes")
+      .values({
+        account_id: accountId,
+        starts_on: "2026-12-21",
+        day: 1,
+        stretched_from: "2026-12-13",
+        created_at: at,
+      })
+      .execute();
+
+    // Wrong weekday (2026-12-22 is Tuesday, not Monday).
+    await expect(
+      owner
+        .insertInto("reset_day_changes")
+        .values({
+          account_id: accountId,
+          starts_on: "2026-12-22",
+          day: 1,
+          stretched_from: "2026-12-13",
+          created_at: at,
+        })
+        .execute(),
+    ).rejects.toThrow(/reset_day_change_starts_on_its_day/);
+
+    // Week longer than 13 days (2027-01-04 - 2026-12-21 = 14).
+    await expect(
+      owner
+        .insertInto("reset_day_changes")
+        .values({
+          account_id: accountId,
+          starts_on: "2027-01-04",
+          day: 1,
+          stretched_from: "2026-12-21",
+          created_at: at,
+        })
+        .execute(),
+    ).rejects.toThrow(/reset_day_change_week_length/);
+
+    // Zero or negative length.
+    await expect(
+      owner
+        .insertInto("reset_day_changes")
+        .values({
+          account_id: accountId,
+          starts_on: "2026-12-28",
+          day: 1,
+          stretched_from: "2026-12-28",
+          created_at: at,
+        })
+        .execute(),
+    ).rejects.toThrow(/reset_day_change_week_length/);
+
+    // Day out of range.
+    await expect(
+      owner
+        .insertInto("reset_day_changes")
+        .values({
+          account_id: accountId,
+          starts_on: "2026-12-28",
+          day: 8,
+          stretched_from: "2026-12-21",
+          created_at: at,
+        })
+        .execute(),
+    ).rejects.toThrow(/reset_day_changes_day_check|reset_day_change_starts_on_its_day/);
+
+    // Product role can select, insert and delete, never update.
+    const product = real.as("product");
+    await expect(
+      product.transaction().execute(async (tx) => {
+        await sql`select set_config('app.account_id', ${accountId}, true)`.execute(tx);
+        await tx
+          .updateTable("reset_day_changes")
+          .set({ day: 2 })
+          .where("starts_on", "=", "2026-12-21")
+          .execute();
+      }),
     ).rejects.toThrow(/permission denied/);
   });
 });

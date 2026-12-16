@@ -1,23 +1,27 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
 import type { Writable } from "node:stream";
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, LogController, type RouteOptions } from "fastify";
 import type { Health } from "../../shared/health.ts";
+import { readAppVersion, screensFolder } from "../app-version.ts";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/open-database.ts";
-import { defaultPasswordCost, hashPassword } from "../features/accounts/index.ts";
+import {
+  defaultPasswordCost,
+  hashPassword,
+  type PasswordHasher,
+} from "../features/accounts/index.ts";
 import { registerErrorsAndLogs } from "./errors-and-logs.ts";
 import { isOwnAddress } from "./own-address.ts";
+import { registerPasswordRoutes } from "./password-routes.ts";
 import { registerPlaceRoutes } from "./place-routes.ts";
 import { registerProjectRoutes } from "./project-routes.ts";
 import { registerResetRoutes } from "./reset-routes.ts";
 import { registerSessionRoutes } from "./session-routes.ts";
+import { registerSettingsRoutes } from "./settings-routes.ts";
 import { registerTaskRoutes } from "./task-routes.ts";
-
-const screens = join(import.meta.dirname, "../../../dist/web");
 
 type Options = {
   database: Database;
@@ -31,6 +35,10 @@ type Options = {
   logStream?: Writable;
   /** Only the every-route test gives this: it needs to see each route as it is added. */
   onRoute?: (route: RouteOptions) => void;
+  /** Only tests give this: a hasher that can wait, so a race can be held open. */
+  hasher?: PasswordHasher;
+  /** Only tests give this: where the built screens live. */
+  screens?: string;
 };
 
 export async function buildServer({
@@ -42,7 +50,11 @@ export async function buildServer({
   log = false,
   logStream,
   onRoute,
+  hasher,
+  screens = screensFolder,
 }: Options): Promise<FastifyInstance> {
+  // AC-010.10: one version for every answer, read once when this server starts.
+  const appVersion = readAppVersion(screens);
   const server = Fastify({
     logger: log ? (logStream ? { level: "info", stream: logStream } : true) : false,
     // R-002: Fastify's own request lines can hold more than the log rule allows.
@@ -64,7 +76,15 @@ export async function buildServer({
   });
 
   // Every answer that can hold a person's data is fresh from the server, and a screen is never stale.
+  // AC-010.10: every answer says which version of the app it came from, including errors and 404s.
+  // The worker, its file list and the manifest are always rechecked so a new version is found.
   server.addHook("onSend", async (request, reply) => {
+    reply.header("taskapp-version", appVersion);
+    const path = request.url.split("?")[0];
+    if (path === "/sw.js" || path === "/version.json" || path === "/manifest.webmanifest") {
+      reply.header("cache-control", "no-cache");
+      return;
+    }
     if (request.url.startsWith("/api")) {
       reply.header("cache-control", "no-store");
       return;
@@ -103,10 +123,19 @@ export async function buildServer({
     now,
     passwordCost,
     unknownEmailHash,
+    ...(hasher ? { hasher } : {}),
+  });
+  registerPasswordRoutes(server, {
+    database,
+    config,
+    now,
+    passwordCost,
+    ...(hasher ? { hasher } : {}),
   });
   registerPlaceRoutes(server, { database, config, now });
   registerProjectRoutes(server, { database, config, now });
   registerResetRoutes(server, { database, config, now });
+  registerSettingsRoutes(server, { database, config, now });
   registerTaskRoutes(server, { database, config, now });
 
   // While developing, Vite serves the screens and this folder may not exist.

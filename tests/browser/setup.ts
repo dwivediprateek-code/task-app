@@ -24,11 +24,14 @@ export async function signUpByHand(
 /** Settings lives under More now, so every test reaches it the same way. */
 export async function openSettings(page: Page): Promise<void> {
   await page.getByRole("link", { name: "More" }).click();
+  await expect(page.getByRole("heading", { name: "More" })).toBeVisible();
+  // The lists move up when "Loading counts…" goes, so a tap before then can land between links.
+  await expect(page.getByText("Loading counts…")).toHaveCount(0);
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 }
 
-async function accountIdOn(page: Page): Promise<string> {
+export async function accountIdOn(page: Page): Promise<string> {
   const session = (await page.evaluate(() =>
     fetch("/api/session").then((answer) => answer.json()),
   )) as { account: { id: string } };
@@ -308,6 +311,20 @@ export async function setDates(
     { taskId, dates },
   );
   if (answer !== 200) throw new Error(`setting dates answered ${answer}`);
+}
+
+/** Makes a reset link through the test-only route, returning its secret. */
+export async function passwordLinkSecretFor(page: Page, email: string): Promise<string> {
+  return page.evaluate(async (email) => {
+    const answer = await fetch("/test/password-link", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    if (!answer.ok) throw new Error(`making a password link answered ${answer.status}`);
+    const body = (await answer.json()) as { secret: string };
+    return body.secret;
+  }, email);
 }
 
 /** Changes the account's time zone, so a test can travel without touching the computer's clock. */

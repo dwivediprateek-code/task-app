@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { useConnection } from "../../data/connection.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
 import { useResetSummary } from "../../data/use-reset.ts";
 import { Button } from "../../ui/button.tsx";
@@ -11,6 +12,7 @@ import "./reset-line.css";
  */
 export function ResetLine({ accountId }: { accountId: string }) {
   const summary = useResetSummary(accountId);
+  const online = useConnection().online;
   const line = summary.data?.line ?? null;
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -30,13 +32,24 @@ export function ResetLine({ accountId }: { accountId: string }) {
       <Link className="ready-reset-link" to="/reset">
         {line === "carry_on" ? "Carry on with your weekly reset" : "Time for your weekly reset"}
       </Link>
-      <Button type="button" variant="quiet" disabled={saving} onClick={() => void dismiss()}>
+      <Button
+        type="button"
+        variant="quiet"
+        disabled={saving}
+        needsConnection={!online}
+        onClick={() => void dismiss()}
+      >
         Not this week
       </Button>
       {failed ? (
         <div className="ready-reset-problem" role="alert">
           <p>Not saved. The line is still here.</p>
-          <Button type="button" disabled={saving} onClick={() => void dismiss()}>
+          <Button
+            type="button"
+            disabled={saving}
+            needsConnection={!online}
+            onClick={() => void dismiss()}
+          >
             Try again
           </Button>
         </div>

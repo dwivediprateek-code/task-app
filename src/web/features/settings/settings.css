@@ -4,6 +4,12 @@
   justify-items: start;
 }
 
+.settings .button,
+.settings .field-input,
+.settings select {
+  min-height: 45px;
+}
+
 .settings h1 {
   margin: 0.5rem 0 0.5rem;
   font-size: clamp(1.75rem, 6vw, 2.25rem);
@@ -42,6 +48,27 @@
   gap: 0.75rem;
 }
 
+.settings-change-password {
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 26rem;
+}
+
+.change-password-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.settings-status {
+  font-weight: 700;
+}
+
 .settings-problem {
   display: grid;
   gap: 0.5rem;
@@ -53,4 +80,28 @@
 .settings-problem p {
   color: #a3271c;
   font-weight: 700;
+}
+
+.settings-section-body {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  width: 100%;
+  max-width: 26rem;
+}
+
+.settings-section-body .field {
+  width: 100%;
+}
+
+.settings-select {
+  width: 100%;
+  max-width: 100%;
+}
+
+.settings-inline-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Button } from "../../ui/button.tsx";
-import { TextField } from "../../ui/field.tsx";
+import { Button } from "./button.tsx";
+import { TextField } from "./field.tsx";
 
 type Props = {
   id: string;
@@ -11,10 +11,20 @@ type Props = {
   autoComplete: "current-password" | "new-password";
   error?: string;
   hint?: ReactNode;
+  readOnly?: boolean;
 };
 
 /** Both password boxes offer "Show", and pasting and password managers work as usual. */
-export function PasswordField({ id, label, value, onChange, autoComplete, error, hint }: Props) {
+export function PasswordField({
+  id,
+  label,
+  value,
+  onChange,
+  autoComplete,
+  error,
+  hint,
+  readOnly = false,
+}: Props) {
   const [shown, setShown] = useState(false);
   return (
     <TextField
@@ -24,6 +34,7 @@ export function PasswordField({ id, label, value, onChange, autoComplete, error,
       onChange={onChange}
       type={shown ? "text" : "password"}
       autoComplete={autoComplete}
+      readOnly={readOnly}
       {...(error ? { error } : {})}
       {...(hint ? { hint } : {})}
       trailing={

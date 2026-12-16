@@ -1,5 +1,6 @@
 import { expect, test } from "./app-test.ts";
 import {
+  accountIdOn,
   addStepByRequest,
   catchByRequest,
   createProjectByRequest,
@@ -106,8 +107,41 @@ test("AC-004.5 stuck projects come first, in words as well as colour", async ({ 
 
 test("AC-004.12 a failed load says so and offers Try again", async ({ page, use }) => {
   await signUpByHand(page);
+  // With no saved copy, a refused load shows the message; remove the copy the app saved earlier.
+  await page.evaluate(
+    (accountId) =>
+      new Promise<void>((resolve, reject) => {
+        const serialized = JSON.stringify(["projects", accountId]);
+        const request = indexedDB.open("taskapp");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const transaction = database.transaction("copies", "readwrite");
+          const copies = transaction.objectStore("copies");
+          const all = copies.getAll();
+          all.onsuccess = () => {
+            for (const copy of all.result as Array<{ account: string; key: string }>) {
+              if (copy.key === serialized) copies.delete([copy.account, copy.key]);
+            }
+          };
+          transaction.oncomplete = () => {
+            database.close();
+            resolve();
+          };
+          transaction.onerror = () => reject(transaction.error);
+        };
+      }),
+    await accountIdOn(page),
+  );
   await page.route("**/api/projects", (route) =>
-    route.request().method() === "GET" ? route.abort() : route.continue(),
+    route.request().method() === "GET"
+      ? route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          headers: { "taskapp-version": "test" },
+          body: JSON.stringify({ code: "bad_request" }),
+        })
+      : route.continue(),
   );
   await page.goto("/projects");
   await expect(page.getByText("Couldn't load the projects.")).toBeVisible();

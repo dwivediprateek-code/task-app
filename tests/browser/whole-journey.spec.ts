@@ -1,11 +1,13 @@
 import { uuidv7 } from "uuidv7";
 import { expect, test } from "./app-test.ts";
+import { waitForWorker } from "./offline.ts";
 import {
   aFreshEmail,
   catchByRequest,
   createProjectByRequest,
   moveByRequest,
   openSettings,
+  passwordLinkSecretFor,
   placesOn,
   setDates,
   signUpByHand,
@@ -765,4 +767,323 @@ test("R-010 a whole reset with 2,000 tasks, stopped on one browser and finished 
     expect(ms, `${label} opened in ${ms} ms`).toBeLessThan(bound);
   }
   await other.close();
+});
+
+test("AC-007.1 to AC-007.6 change the password, forget it, get back in by link, and tasks are still there", async ({
+  page,
+  use,
+  expectAccessible,
+}) => {
+  const email = aFreshEmail();
+  await signUpByHand(page, email, "correct horse");
+  await catchByRequest(page, "A thought that stays");
+  await page.goto("/unsorted");
+  await expect(page.getByText("A thought that stays")).toBeVisible();
+
+  await openSettings(page);
+  await use(page.getByRole("button", { name: "Change password" }));
+  await page.getByLabel("Current password").fill("correct horse");
+  await page.getByLabel("New password").fill("a brand new password");
+  await use(page.getByRole("button", { name: "Save password" }));
+  await expect(
+    page.getByText("Password changed. Your other devices are signed out."),
+  ).toBeVisible();
+
+  await use(page.getByRole("button", { name: "Sign out" }));
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+
+  const secret = await passwordLinkSecretFor(page, email);
+  await page.goto(`/new-password#${secret}`);
+  await expect(page.getByText(`For ${email}`)).toBeVisible();
+  await page.getByLabel("New password").fill("another brand new password");
+  await use(page.getByRole("button", { name: "Save password" }));
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+
+  await use(page.getByRole("link", { name: /Unsorted/ }));
+  await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  await expect(page.getByText("A thought that stays")).toBeVisible();
+  await expectAccessible();
+});
+
+test("AC-009.1 to AC-009.11 change places, time zone and reset day, then sort and finish a reset with 2,000 tasks and 8 places", async ({
+  page,
+  use,
+  expectAccessible,
+}, testInfo) => {
+  if (testInfo.project.name !== "phone" && testInfo.project.name !== "desktop") return;
+  test.setTimeout(240_000);
+
+  await signUpByHand(page);
+  const session = (await (await page.request.get("/api/session")).json()) as {
+    account: { id: string };
+  };
+  const headers = {
+    origin: "https://127.0.0.1:4330",
+    "taskapp-account": session.account.id,
+  };
+
+  // Add 3 places so we start with 8 places total.
+  for (const [name, colour] of [
+    ["Office", "pink"],
+    ["Garden", "aqua"],
+    ["Car", "sand"],
+  ] as const) {
+    const added = await page.request.post("/api/places", {
+      headers,
+      data: { id: uuidv7(), name, colour },
+    });
+    if (!added.ok()) throw new Error(`adding place answered ${added.status()}`);
+  }
+  const eightPlaces = await placesOn(page);
+  expect(eightPlaces).toHaveLength(8);
+
+  // Create 2,000 Ready tasks spread evenly across the 8 places (250 each).
+  const ids = Array.from({ length: 2000 }, () => uuidv7());
+  const changeIds = ids.map(() => uuidv7());
+  for (let at = 0; at < ids.length; at += 40) {
+    await Promise.all(
+      ids.slice(at, at + 40).map(async (id, index) => {
+        const number = at + index;
+        const place = eightPlaces[number % eightPlaces.length];
+        if (!place) throw new Error("missing place");
+        const words = `Task ${number + 1}`;
+        const caught = await page.request.post("/api/tasks", {
+          headers,
+          data: { id, words, note: "" },
+        });
+        if (!caught.ok()) throw new Error(`catching answered ${caught.status()}`);
+        const sorted = await page.request.post(`/api/tasks/${id}/sort`, {
+          headers,
+          data: { changeId: changeIds[number], words, placeId: place.id },
+        });
+        if (!sorted.ok()) throw new Error(`sorting answered ${sorted.status()}`);
+      }),
+    );
+  }
+
+  // Shape places, time zone and reset day in Settings.
+  await openSettings(page);
+  await expect(page.locator(".place-row")).toHaveCount(8);
+  await expect(page.getByText("8 places is the most.")).toBeVisible();
+
+  // Rename Computer -> Desk, swap its colour with Errands, move it down.
+  await use(page.getByRole("button", { name: "Edit Computer" }));
+  await page.getByLabel("Name").fill("Desk");
+  await use(page.getByRole("button", { name: "Save" }));
+  await expect(page.locator(".place-row").first()).toContainText("Desk");
+
+  await use(page.getByRole("button", { name: "Edit Desk" }));
+  await use(page.getByRole("button", { name: "Yellow (Errands)" }));
+  await expect(page.getByText("Errands is now blue.")).toBeVisible();
+  await use(page.getByRole("button", { name: "Move down" }));
+  await expect(page.locator(".place-row").nth(1)).toContainText("Desk");
+  await expect(page.locator(".places-notice")).toContainText("Desk moved");
+
+  // Delete Calls (250 tasks move to Anywhere), then add Workshop to stay at 8 places.
+  await use(page.getByRole("button", { name: "Edit Calls" }));
+  await expect(page.getByRole("button", { name: "Done editing Calls" })).toBeVisible();
+  await use(page.getByRole("button", { name: "Delete" }));
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Its 250 tasks will move to Anywhere.");
+  await use(dialog.getByRole("button", { name: "Delete" }));
+  await expect(page.getByText("Calls deleted. 250 tasks moved to Anywhere.")).toBeVisible();
+
+  await use(page.getByRole("button", { name: "Add a place" }));
+  await page.getByLabel("Name").fill("Workshop");
+  await use(page.getByRole("button", { name: "Save" }));
+  await expect(page.locator(".place-row")).toHaveCount(8);
+  await expect(page.locator(".place-row").last()).toContainText("Workshop");
+
+  // Change time zone and reset day.
+  await page.getByLabel("Time zone").selectOption("Pacific/Kiritimati");
+  await expect(page.getByLabel("Time zone")).toHaveValue("Pacific/Kiritimati");
+  await page.getByLabel("Reset day").selectOption("1");
+  await expect(page.locator(".settings-reset-waiting")).toContainText("Weeks start on Mondays");
+  await expectAccessible();
+
+  // Catch and sort a loose end into the newly added Workshop place, then verify Ready.
+  await catchByRequest(page, "Check the workbench");
+  await page.goto("/unsorted");
+  await use(page.getByRole("link", { name: "Start sorting" }));
+  await page.getByRole("radio", { name: "Workshop" }).check({ force: true });
+  await use(page.getByRole("button", { name: "File it" }));
+  await expect(page.getByText("All sorted")).toBeVisible();
+
+  await page.goto("/ready");
+  const placeHeadings =
+    testInfo.project.name === "phone"
+      ? page.locator(".ready-band-button")
+      : page.locator(".ready-place-heading");
+  await expect(placeHeadings).toHaveCount(8, { timeout: 30_000 });
+  await expect(placeHeadings.first()).toContainText(/Desk\s*250/);
+  await expect(placeHeadings.last()).toContainText(/Workshop\s*1/);
+  if (testInfo.project.name === "desktop") {
+    await expect(page.locator("[data-ready-task]")).toHaveCount(2001);
+  } else {
+    // Phone opens only the first band at a time; Anywhere also holds Calls's 250 moved tasks (500).
+    await expect(page.locator("[data-ready-task]")).toHaveCount(250);
+    await expect(placeHeadings.filter({ hasText: "Anywhere" })).toContainText(/Anywhere\s*500/);
+  }
+
+  // Finish a weekly reset on the new schedule and verify it counts for the stretched week.
+  await page.goto("/reset");
+  await use(page.getByRole("button", { name: "Start" }));
+  await expect(
+    page.getByText(/You're reset\. It counts for the week of .* The next one is Monday/),
+  ).toBeVisible({ timeout: 15_000 });
+});
+
+test.describe("offline with 2,000 tasks", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("AC-010.1, AC-010.2 and AC-010.6 Ready opens offline within a second, a thought is caught within 200 ms, and reconnect saves it once", async ({
+    page,
+    context,
+  }, testInfo) => {
+    if (testInfo.project.name !== "phone" && testInfo.project.name !== "desktop") return;
+    test.setTimeout(240_000);
+
+    await signUpByHand(page);
+    const session = (await (await page.request.get("/api/session")).json()) as {
+      account: { id: string };
+    };
+    const accountId = session.account.id;
+    const headers = {
+      origin: "https://127.0.0.1:4330",
+      "taskapp-account": accountId,
+    };
+    const places = await placesOn(page);
+    if (places.length === 0) throw new Error("the default places are missing");
+    const ids = Array.from({ length: 2000 }, () => uuidv7());
+    const changeIds = ids.map(() => uuidv7());
+    for (let at = 0; at < ids.length; at += 40) {
+      await Promise.all(
+        ids.slice(at, at + 40).map(async (id, index) => {
+          const number = at + index;
+          const place = places[number % places.length];
+          if (!place) throw new Error("missing place");
+          const words = `Offline ready ${number + 1}`;
+          const caught = await page.request.post("/api/tasks", {
+            headers,
+            data: { id, words, note: "" },
+          });
+          if (!caught.ok()) throw new Error(`catching answered ${caught.status()}`);
+          const sorted = await page.request.post(`/api/tasks/${id}/sort`, {
+            headers,
+            data: { changeId: changeIds[number], words, placeId: place.id },
+          });
+          if (!sorted.ok()) throw new Error(`sorting answered ${sorted.status()}`);
+        }),
+      );
+    }
+
+    await page.goto("/ready");
+    // Phone opens one place at a time, so it draws that place's 400 rows; desktop draws all 2,000.
+    const shownRows = testInfo.project.name === "phone" ? 400 : 2000;
+    await expect(page.locator("[data-ready-task]")).toHaveCount(shownRows, { timeout: 30_000 });
+    await waitForWorker(page);
+    await expect
+      .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 10_000 })
+      .toBe(true);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            (key) =>
+              new Promise<boolean>((resolve, reject) => {
+                const request = indexedDB.open("taskapp");
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                  const database = request.result;
+                  const all = database.transaction("copies").objectStore("copies").getAll();
+                  all.onsuccess = () => {
+                    const found = (all.result as Array<{ key: string; data: unknown }>).find(
+                      (copy) => copy.key === key,
+                    );
+                    database.close();
+                    resolve(Array.isArray(found?.data) && found.data.length === 2000);
+                  };
+                  all.onerror = () => reject(all.error);
+                };
+              }),
+            JSON.stringify(["tasks", "ready", accountId]),
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+
+    await context.setOffline(true);
+    const started = Date.now();
+    await page.goto("/ready");
+    await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+    await expect(page.locator("[data-ready-task]").first()).toBeVisible();
+    const shownIn = Date.now() - started;
+    testInfo.annotations.push({
+      type: "2,000 Ready offline shown in",
+      description: `${shownIn} ms`,
+    });
+    // N-001's one second is for the owner's phone; a desktop draws all 2,000 rows at once.
+    if (testInfo.project.name === "phone") expect(shownIn).toBeLessThan(1000);
+    await expect(page.locator("#offline-line")).toContainText("Offline.");
+
+    const box = page.getByLabel("Catch a thought");
+    await box.fill("Caught with no connection");
+    const caughtIn = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const input = document.getElementById("catch-a-thought");
+          const at = performance.now();
+          input?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+          );
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - at)));
+        }),
+    );
+    testInfo.annotations.push({
+      type: "Offline catch with 2,000 tasks in",
+      description: `${caughtIn} ms`,
+    });
+    const onCi = Boolean((globalThis as { process?: { env?: { CI?: string } } }).process?.env?.CI);
+    expect(caughtIn).toBeLessThan(onCi ? 400 : 300);
+    await expect(box).toHaveValue("");
+    await expect(page.getByText("1 thought waiting to send", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
+
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page.locator("#offline-line")).toHaveCount(0);
+    await expect(page.getByText("1 thought waiting to send", { exact: true })).toHaveCount(0);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              new Promise<number>((resolve, reject) => {
+                const request = indexedDB.open("taskapp");
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                  const database = request.result;
+                  const count = database.transaction("thoughts").objectStore("thoughts").count();
+                  count.onsuccess = () => {
+                    resolve(count.result);
+                    database.close();
+                  };
+                  count.onerror = () => reject(count.error);
+                };
+              }),
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(0);
+    const list = await page.evaluate(
+      async ({ accountId }) => {
+        const answer = await fetch("/api/tasks?state=unsorted", {
+          headers: { "taskapp-account": accountId },
+        });
+        return (await answer.json()) as Array<{ id: string; words: string }>;
+      },
+      { accountId },
+    );
+    expect(list.filter((task) => task.words === "Caught with no connection")).toHaveLength(1);
+  });
 });

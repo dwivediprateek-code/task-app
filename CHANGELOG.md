@@ -4,6 +4,38 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Offline catching and Home Screen
+
+- Catch a thought with no connection: it is written to the device first, shows "Waiting to send" at once, and sends in order once the app answers again. Closing the app, tab or phone doesn't lose it.
+- Read Ready, Unsorted, the lists, Projects, a task and a project offline from their last loaded copies, with an "Offline. As of ..." line in the account's time zone. Sorting and the weekly reset wait for a connection, and offline fields and controls stay reachable but say they can't change anything yet.
+- A thought the app refuses shows "Not saved" with Try again and Remove; Remove asks first and works offline. If this browser can't keep thoughts, a line says so and the app keeps them in memory.
+- Signing out, an ended session, another account signing in or up, a new-password link for another account, and a saved copy over 30 days old remove what was kept on the device as the spec says.
+- Add the app to the Home Screen on iPhone or Android using the steps in Settings, with its own icons, name and no browser bars.
+- The app keeps one whole version of its files at a time. A clean tab switches to a new version when it comes back to the front; a tab with typed words or unsaved work shows "A new version is ready" with Reload, and waiting thoughts survive the switch.
+
+### Places and settings
+
+- Manage your places in Settings: see them in your order with each colour named in words, add up to 8 places (starting with the first unused colour), rename any place other than Anywhere, and pick from the 8 colours — choosing another place's colour swaps the two and says so.
+- Reorder places with "Move up" and "Move down" (keeping keyboard focus) or by dragging the handle with a mouse or finger; Escape or dropping outside puts it back. Ready, place buttons and the 1 to 8 sort shortcuts follow the new order.
+- Delete any place other than Anywhere: Settings counts how many tasks will move to Anywhere (including Done, Later and Trash) and asks first; "Keep it" or Escape returns focus. Anywhere says it can't be renamed or deleted, and can still be moved and recoloured.
+- Change your time zone in Settings, seeing today's date in that zone and a one-tap button when this device is in a different zone. Due, bring-back and handed-over dates stay the same plain days, while "today" and what comes back follow the new zone.
+- Change your weekly reset day in Settings. Changes start on the next chosen weekday (never today), stretching or shortening the current week while keeping past weeks' dates and "Resets finished" honest. Replacing or cancelling before it starts works cleanly.
+
+### Everyday running
+
+- There is now a live app for real use at `https://prateek-ubuntu.tailbfa444.ts.net:10444`, starting empty and separate from the preview. It starts with the computer and comes back by itself after a crash or restart.
+- `/home/prateekdwivedi/taskapp-live/livectl` has one command each to start, stop, read logs or update the live copy. Updates build and check a clean `main` release, copy and verify the live database first, then switch; any failure restores the previous version and data. The last 10 owner-only copies are kept.
+- `livectl password-link -- email` and `livectl remove-account -- email` work on live accounts and print the live address.
+- The preview stays separate at `https://prateek-ubuntu.tailbfa444.ts.net:10443`; anything in it stays pretend.
+
+### Account safety
+
+- Change your password in Settings, under the email. Your other devices are signed out, and this browser stays signed in.
+- After 10 wrong passwords for one email, sign-in pauses for 15 minutes and says how long is left. Wrong current passwords in Settings pause too, counted separately. A right password starts the count again.
+- Forgot your password? The sign-in page always says to ask whoever runs this app. They can run `npm run password-link -- name@example.com` to make a one-time link for a phone or desktop. It works for one hour, opening or previewing it doesn't use it up, and setting a new password ends every earlier session and any pause. Only the newest link works, and changing the password in Settings cancels it.
+- Someone with access to the computer can remove an account with `npm run remove-account -- name@example.com`. It names the account, says everything in it goes for good, and asks for the email before removing; anything else removes nothing. The email can sign up again, starting empty.
+- Reset links and passwords never appear in logs or the address bar, and failed tries are stored without a readable email and deleted within a day.
+
 ### Weekly reset
 
 - A new Weekly reset on More leads through five short steps: sort loose ends, look at last week and next week, give every stuck project a next step, chase what's with others, and look through Later. Stop at any point and carry on within 7 days, on any device.

@@ -6,6 +6,8 @@ export const queryClient = new QueryClient({
     queries: {
       retry: false,
       networkMode: "always",
+      // AC-010.6: saved copies loaded before the first draw stay until their screen opens.
+      gcTime: Number.POSITIVE_INFINITY,
       // R-011: a device picks up others' changes when returned to (and at least every 60 seconds
       // while visible, set on the lists and the session below).
       refetchOnWindowFocus: true,
@@ -19,6 +21,7 @@ export function forgetAccountLists(): void {
     ["tasks"],
     ["task"],
     ["places"],
+    ["settings"],
     ["projects"],
     ["project"],
     ["resets"],

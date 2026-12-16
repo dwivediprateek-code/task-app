@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { shortDay } from "../../../shared/dates.ts";
+import { messages } from "../../../shared/messages.ts";
 import { noteRuns } from "../../../shared/note-links.ts";
 import { hiddenInLater, leftProject } from "../../../shared/projects.ts";
 import { taskChanges } from "../../data/changes.ts";
+import { useConnection } from "../../data/connection.ts";
 import {
   checkDraft,
   type DateDraft,
@@ -216,6 +218,7 @@ function TaskForm({
 }) {
   const places = usePlaces(accountId);
   const projects = useProjects(accountId);
+  const online = useConnection().online;
   const navigate = useNavigate();
   const today = useToday();
   const [words, setWords] = useState(task.words);
@@ -238,6 +241,63 @@ function TaskForm({
   const [notice, setNotice] = useState<string | null>(null);
   const [askPlace, setAskPlace] = useState(false);
   const [askName, setAskName] = useState(false);
+  const applied = useRef({
+    words: task.words,
+    note: task.note,
+    placeId: task.placeId,
+    projectId: task.projectId,
+    due: task.dueOn ?? "",
+    bringBack: task.bringBackOn ?? "",
+    openedAs: task.state,
+  });
+
+  // AC-010.6: a saved copy opens at once; the server's fresh answer refreshes the form in place
+  // unless the person has already typed changes here.
+  useEffect(() => {
+    const current = {
+      words,
+      note,
+      placeId,
+      projectId,
+      due: draft.due,
+      bringBack: draft.bringBack,
+      openedAs,
+    };
+    const clean = Object.entries(current).every(
+      ([name, value]) => value === applied.current[name as keyof typeof applied.current],
+    );
+    const next = {
+      words: task.words ?? applied.current.words,
+      note: task.note ?? applied.current.note,
+      // A place or project cleared elsewhere comes back as null, and is taken as it is.
+      placeId: task.placeId,
+      projectId: task.projectId,
+      due: task.dueOn ?? "",
+      bringBack: task.bringBackOn ?? "",
+      openedAs: task.state,
+    };
+    const changed = Object.entries(next).some(
+      ([name, value]) => value !== applied.current[name as keyof typeof applied.current],
+    );
+    applied.current = next;
+    if (!clean || !changed) return;
+    setWords(next.words);
+    setNote(next.note);
+    setPlaceId(next.placeId);
+    setProjectId(next.projectId);
+    setOpenedAs(next.openedAs);
+    setDraft((now) => {
+      if (
+        now.due === (task.dueOn ?? "") &&
+        now.bringBack === (task.bringBackOn ?? "") &&
+        !now.dueBad &&
+        !now.bringBackBad
+      ) {
+        return now;
+      }
+      return { ...emptyDraft(), due: task.dueOn ?? "", bringBack: task.bringBackOn ?? "" };
+    });
+  }, [task, words, note, placeId, projectId, draft.due, draft.bringBack, openedAs]);
 
   const allowDue = task.state !== "unsorted" && task.state !== "trashed";
   const allowBringBack = task.state === "ready" || task.state === "later";
@@ -327,7 +387,8 @@ function TaskForm({
       setDateErrors(dateErrorsOf(answer.fields));
       focusDate(answer.fields);
     } else if (answer.code === "place_not_found") {
-      setFieldErrors({ placeId: "That place is no longer there." });
+      setFieldErrors({ placeId: "That place is no longer there. Choose another." });
+      void places.refetch();
     } else if (answer.code === "project_not_active") {
       setFieldErrors({ projectId: "That project isn't active any more." });
       setProjectId(task.projectId);
@@ -378,7 +439,8 @@ function TaskForm({
       return;
     }
     if (answer.code === "place_not_found") {
-      setFieldErrors({ placeId: "That place is no longer there." });
+      setFieldErrors({ placeId: "That place is no longer there. Choose another." });
+      void places.refetch();
       return;
     }
     if (answer.code === "invalid" && answer.fields) {
@@ -462,7 +524,10 @@ function TaskForm({
             id="task-words"
             className="field-input"
             value={words}
-            onChange={(event) => setWords(event.target.value)}
+            readOnly={!online}
+            onChange={(event) => {
+              if (online) setWords(event.target.value);
+            }}
             aria-invalid={fieldErrors["words"] ? true : undefined}
           />
           {fieldErrors["words"] ? (
@@ -483,7 +548,10 @@ function TaskForm({
             className="task-note"
             rows={5}
             value={note}
-            onChange={(event) => setNote(event.target.value)}
+            readOnly={!online}
+            onChange={(event) => {
+              if (online) setNote(event.target.value);
+            }}
             aria-invalid={fieldErrors["note"] ? true : undefined}
           />
           {fieldErrors["note"] ? (
@@ -506,6 +574,7 @@ function TaskForm({
             onChange={setPlaceId}
             name="task-place"
             error={fieldErrors["placeId"]}
+            needsConnection={!online}
           />
         )}
         {allowDue || allowBringBack ? (
@@ -530,6 +599,7 @@ function TaskForm({
             bringBackHint={bringBackHint}
             errors={dateErrors}
             idPrefix="task"
+            needsConnection={!online}
           />
         ) : null}
         {task.state === "unsorted" || task.state === "trashed" ? null : (
@@ -543,6 +613,7 @@ function TaskForm({
             }
             onChange={setProjectId}
             error={fieldErrors["projectId"]}
+            needsConnection={!online}
           />
         )}
         {task.state === "with_others" && task.withWhom ? (
@@ -558,7 +629,12 @@ function TaskForm({
         ) : null}
 
         <div className="task-save-row">
-          <Button type="button" disabled={saving} onClick={() => void save()}>
+          <Button
+            type="button"
+            disabled={saving}
+            needsConnection={!online}
+            onClick={() => void save()}
+          >
             {saving ? "Saving" : "Save changes"}
           </Button>
           {status === "saved" ? <span role="status">Saved</span> : null}
@@ -581,13 +657,25 @@ function TaskForm({
       <h2>State</h2>
       <div className="task-state-actions">
         {task.state === "trashed" ? (
-          <Button type="button" variant="quiet" disabled={saving} onClick={() => void restore()}>
+          <Button
+            type="button"
+            variant="quiet"
+            disabled={saving}
+            needsConnection={!online}
+            onClick={() => void restore()}
+          >
             Restore
           </Button>
         ) : (
           <>
             {task.state !== "ready" ? (
-              <Button type="button" variant="quiet" disabled={saving} onClick={makeReady}>
+              <Button
+                type="button"
+                variant="quiet"
+                disabled={saving}
+                needsConnection={!online}
+                onClick={makeReady}
+              >
                 {makeReadyLabel}
               </Button>
             ) : null}
@@ -596,6 +684,7 @@ function TaskForm({
                 type="button"
                 variant="quiet"
                 disabled={saving}
+                needsConnection={!online}
                 onClick={() => setAskName(true)}
               >
                 With someone
@@ -606,6 +695,7 @@ function TaskForm({
                 type="button"
                 variant="quiet"
                 disabled={saving}
+                needsConnection={!online}
                 onClick={() => void move("later")}
               >
                 Keep for later
@@ -616,6 +706,7 @@ function TaskForm({
                 type="button"
                 variant="quiet"
                 disabled={saving}
+                needsConnection={!online}
                 onClick={() => void move("done")}
               >
                 Mark done
@@ -625,6 +716,7 @@ function TaskForm({
               type="button"
               variant="quiet"
               disabled={saving}
+              needsConnection={!online}
               onClick={() => void move("trashed")}
             >
               Move to Trash
@@ -636,6 +728,7 @@ function TaskForm({
       <PlacePicker
         open={askPlace}
         places={places.data ?? []}
+        needsConnection={!online}
         onChoose={(chosen) => {
           setAskPlace(false);
           void move("ready", { placeId: chosen });
@@ -644,6 +737,7 @@ function TaskForm({
       />
       <WithWhomDialog
         open={askName}
+        needsConnection={!online}
         onChoose={(name) => {
           setAskName(false);
           void move("with_others", { withWhom: name });
@@ -659,13 +753,24 @@ export function TaskPage({ accountId }: { accountId: string }) {
   const at = useLocation();
   const from = (at.state as { from?: string } | null)?.from;
   const task = useTask(accountId, id);
+  const online = useConnection().online;
   const wide = useMedia("(min-width: 720px)");
 
-  if (task.isPending) {
+  if (task.isPending && !task.data) {
     return <p role="status">Loading the task…</p>;
   }
-  if (task.isError || !task.data) {
+  if (!task.data) {
     const missing = task.error instanceof Error && task.error.message === "not_found";
+    if (!online && !missing) {
+      return (
+        <section className="task-missing">
+          <p role="status">{messages.notSavedOnDevice}</p>
+          <Button type="button" onClick={() => void task.refetch()}>
+            Try again
+          </Button>
+        </section>
+      );
+    }
     return (
       <section className="task-missing">
         <h1>{missing ? "Task not found" : "Couldn't load the task."}</h1>

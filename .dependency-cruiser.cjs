@@ -9,6 +9,7 @@ module.exports = {
     rule("shared-runs-anywhere", { path: "^src/shared", pathNot: "\\.test\\.ts$" }, { dependencyTypes: ["core"] }, "shared also runs in the browser."),
     rule("web-not-server", { path: "^src/web" }, { path: "^src/server" }, "web and server only meet in shared."),
     rule("server-not-web", { path: "^src/server" }, { path: "^src/web" }, "web and server only meet in shared."),
+    rule("service-worker-is-basic", { path: "^src/web/service-worker" }, { path: "^src/web/(app|data|ui|features)" }, "the service worker uses shared only."),
     rule("ui-is-basic", { path: "^src/web/ui" }, { path: "^src/web/(app|data|features)" }, "ui knows nothing about the app."),
     rule("data-is-basic", { path: "^src/web/data" }, { path: "^src/web/(app|ui|features)" }, "data knows nothing about screens."),
     rule("screens-not-app", { path: "^src/web/features" }, { path: "^src/web/app" }, "app puts screens together, not the other way round."),

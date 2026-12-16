@@ -37,30 +37,68 @@ test("AC-001.8 a thought from the other device appears within 60 seconds", async
   await expect(box).toBeFocused();
 });
 
-test("AC-001.8 a failed check keeps the list and says it may be out of date", async ({ page }) => {
+test("AC-001.8, AC-010.6 a failed check keeps the list and shows the offline line", async ({
+  page,
+  context,
+}) => {
   await page.clock.install();
   await signUpByHand(page);
   await catchOn(page, "Already loaded");
 
-  await page.route("**/api/tasks?state=unsorted", (route) => route.abort());
+  await context.route("**/api/**", (route) => route.abort());
   await page.clock.runFor(60_000);
 
-  await expect(page.getByText("This list may be out of date.")).toBeVisible();
+  await expect(page.locator("#offline-line")).toContainText("Offline.");
   await expect(page.getByText("Already loaded")).toBeVisible();
 
-  await page.unroute("**/api/tasks?state=unsorted");
+  await context.unroute("**/api/**");
   await page.clock.runFor(60_000);
-  await expect(page.getByText("This list may be out of date.")).toHaveCount(0);
+  await expect(page.locator("#offline-line")).toHaveCount(0);
 });
 
-test("AC-001.8 with nothing loaded yet it says so and offers Try again", async ({ page }) => {
-  await page.route("**/api/tasks?state=unsorted", (route) => route.abort());
+test("AC-001.8 with nothing loaded yet it says so and offers Try again", async ({
+  page,
+  context,
+}) => {
   await signUpByHand(page);
-
-  await expect(page.getByText("Couldn't load your thoughts.")).toBeVisible();
+  const accountId = await page.evaluate(async () => {
+    const session = (await fetch("/api/session").then((answer) => answer.json())) as {
+      account: { id: string };
+    };
+    return session.account.id;
+  });
+  await page.evaluate(
+    (id) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("taskapp");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const transaction = database.transaction("copies", "readwrite");
+          const copies = transaction.objectStore("copies");
+          const all = copies.getAll();
+          all.onsuccess = () => {
+            for (const copy of all.result as Array<{ account: string; key: string }>) {
+              if (copy.key === JSON.stringify(["tasks", "unsorted", id])) {
+                copies.delete([copy.account, copy.key]);
+              }
+            }
+          };
+          transaction.oncomplete = () => {
+            database.close();
+            resolve();
+          };
+          transaction.onerror = () => reject(transaction.error);
+        };
+      }),
+    accountId,
+  );
+  await context.route("**/api/**", (route) => route.abort());
+  await page.goto("/unsorted");
+  await expect(page.getByText("Not saved on this device yet. Connect to open it.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 
-  await page.unroute("**/api/tasks?state=unsorted");
+  await context.unroute("**/api/**");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("No thoughts yet. Type one above.")).toBeVisible();
 });

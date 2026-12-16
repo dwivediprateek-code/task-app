@@ -1,6 +1,7 @@
 import { type Kysely, sql } from "kysely";
-import { resetDay, weekStart } from "../../../shared/reset-weeks.ts";
+import { weekStartsOn } from "../../../shared/reset-weeks.ts";
 import type { ProductTables } from "../../db/tables.ts";
+import { resetSchedule } from "./schedule.ts";
 
 /**
  * AC-006.10: the first week someone sorted a loose end in, remembered once, even if that task is
@@ -12,11 +13,12 @@ export async function recordFirstWeek(
   accountId: string,
   today: string,
 ): Promise<void> {
+  const schedule = await resetSchedule(product);
   await product
     .insertInto("reset_settings")
     .values({
       account_id: accountId,
-      first_week_starts_on: weekStart(today, resetDay),
+      first_week_starts_on: weekStartsOn(today, schedule),
       dismissed_week_starts_on: null,
     })
     .onConflict((conflict) =>

@@ -1,13 +1,22 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { messages } from "../../shared/messages.ts";
+import { reloadForUpdate, useAppUpdate } from "../data/app-version.ts";
+import { useConnection } from "../data/connection.ts";
+import { savedAccountNow } from "../data/saved-copies.ts";
 import type { Account } from "../data/session.ts";
+import { useSettings } from "../data/settings.ts";
 import { sorting } from "../data/sorting.ts";
 import { ticking } from "../data/ticking.ts";
+import { useToday } from "../data/today.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { useUnsorted } from "../data/use-unsorted.ts";
 import { ThoughtBox } from "../features/tasks/thought-box.tsx";
 import { UnsavedStrip } from "../features/tasks/unsaved-strip.tsx";
+import { Button } from "../ui/button.tsx";
+import { OfflineLine } from "../ui/offline-line.tsx";
 import { ShortcutDialog } from "./shortcut-dialog.tsx";
 import { useShortcutKeys } from "./shortcuts.ts";
 
@@ -23,12 +32,49 @@ export function AppLayout({
   wide?: boolean;
 }) {
   const at = useLocation();
+  const queryClient = useQueryClient();
   const queue = useUnsavedThoughts(unsaved);
   const list = useUnsorted(account.id);
+  // AC-010.6: the account's time zone is kept for the offline line, Settings opened or not.
+  const settings = useSettings(account.id);
+  const online = useConnection().online;
+  const update = useAppUpdate();
+  const today = useToday();
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const wasOnline = useRef(online);
   const [helpOpen, setHelpOpen] = useState(false);
 
   const showHelp = useCallback(() => setHelpOpen(true), []);
   useShortcutKeys({ onHelp: showHelp });
+
+  // AC-010.6: "As of" is the oldest loaded active query on this screen, not counting the session.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a route change is when the active screen's queries change.
+  useEffect(() => {
+    function update() {
+      let oldest: number | null = null;
+      for (const query of queryClient.getQueryCache().getAll()) {
+        if (query.queryKey.length === 1 && query.queryKey[0] === "session") continue;
+        if (query.getObserversCount() === 0 || query.state.data === undefined) continue;
+        const at = query.state.dataUpdatedAt;
+        if (at > 0 && (oldest === null || at < oldest)) oldest = at;
+      }
+      setLoadedAt((now) => (now === oldest ? now : oldest));
+    }
+    update();
+    return queryClient.getQueryCache().subscribe(update);
+  }, [queryClient, at.pathname]);
+
+  // AC-010.6: when the app answers again, the line goes and each screen that failed while
+  // offline refreshes in place. Healthy answers don't refetch, or one failing route that flips
+  // the connection back offline would make a loop.
+  useEffect(() => {
+    if (!wasOnline.current && online) {
+      void queryClient.invalidateQueries({
+        predicate: (query) => query.state.status === "error",
+      });
+    }
+    wasOnline.current = online;
+  }, [online, queryClient]);
 
   // Signed in to this page's own account again: send what was waiting (AC-001.12).
   useEffect(() => {
@@ -42,16 +88,17 @@ export function AppLayout({
     if (list.data) unsaved.dropSaved(list.data.map((thought) => thought.id));
   }, [list.data]);
 
-  // AC-001.7: closing or reloading with something unsaved asks first, where the browser allows it.
+  // AC-010.3 and AC-010.8: closing asks only when a thought is held just in memory, or for the
+  // half-typed box. Thoughts kept on the device survive a reload.
   useEffect(() => {
     function askFirst(event: BeforeUnloadEvent) {
-      if (queue.waiting === 0 && queue.draft === "") return;
+      if (!(queue.heldInMemory && queue.waiting > 0) && queue.draft === "") return;
       event.preventDefault();
       event.returnValue = "";
     }
     window.addEventListener("beforeunload", askFirst);
     return () => window.removeEventListener("beforeunload", askFirst);
-  }, [queue.waiting, queue.draft]);
+  }, [queue.heldInMemory, queue.waiting, queue.draft]);
 
   const queued = new Set(queue.queue.map((thought) => thought.id));
   const saved = (list.data ?? []).filter((thought) => !queued.has(thought.id)).length;
@@ -96,6 +143,21 @@ export function AppLayout({
           </Link>
         </nav>
         <UnsavedStrip unsaved={unsaved} />
+        {!online ? (
+          <OfflineLine
+            loadedAt={loadedAt}
+            timeZone={settings.data?.timeZone ?? savedAccountNow()?.timeZone ?? "UTC"}
+            today={today}
+          />
+        ) : null}
+        {update.ready ? (
+          <div className="app-update">
+            <p role="status">{messages.updateReady}</p>
+            <Button type="button" variant="quiet" onClick={reloadForUpdate}>
+              Reload
+            </Button>
+          </div>
+        ) : null}
       </header>
       <main className={`app-main${wide ? " app-main-wide" : ""}`}>{children}</main>
       <ShortcutDialog open={helpOpen} onClose={() => setHelpOpen(false)} />

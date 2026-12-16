@@ -39,6 +39,8 @@ export type TaskChanges = {
   move: (input: MoveInput) => Promise<Answer<MovedAnswer>>;
   restore: (input: RestoreInput) => Promise<Answer<RestoreResult>>;
   edit: (input: EditInput) => Promise<Answer<EditedTask>>;
+  /** AC-010.10: a retry ID kept or a save in flight keeps the tab busy for an update. */
+  hasChanges: () => boolean;
   forget: () => void;
 };
 
@@ -113,9 +115,14 @@ export function createTaskChanges({
         (answer) => {
           const account = accountId();
           if (!account) return;
-          client.setQueryData(["task", account, input.id], answer.task);
+          client.setQueryData(["task", account, input.id], (old: unknown) =>
+            old && typeof old === "object" ? { ...old, ...answer.task } : answer.task,
+          );
         },
       );
+    },
+    hasChanges() {
+      return changeIds.size > 0 || running.size > 0;
     },
     edit(input) {
       return run(

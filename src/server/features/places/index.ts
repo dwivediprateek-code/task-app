@@ -1,7 +1,20 @@
 import { randomUUID } from "node:crypto";
 import type { Kysely } from "kysely";
 import { defaultPlaces } from "../../../shared/default-places.ts";
+import type { Place } from "../../../shared/places.ts";
 import type { AccountsTables, ProductTables } from "../../db/tables.ts";
+import { isPlaceId, listPlacesIn, renumberPlaces } from "./place-rules.ts";
+
+export { type AddPlaceResult, addPlace } from "./add-place.ts";
+export { type MovePlaceResult, movePlace } from "./move-place.ts";
+export { isPlaceId, listPlacesIn, placeOf, renumberPlaces } from "./place-rules.ts";
+export {
+  type RecolourPlaceResult,
+  recolourPlace,
+  type SwappedPlace,
+} from "./recolour-place.ts";
+export { type RenamePlaceResult, renamePlace } from "./rename-place.ts";
+export type { Place };
 
 /**
  * R-004: every new account gets the five default places, saved in the same transaction as the
@@ -29,9 +42,7 @@ export async function addDefaultPlaces(
     .execute();
 }
 
-export type Place = { id: string; name: string; colour: string };
-
-/** AC-002.7: the person's places in their own order. */
+/** AC-002.7 and AC-009.1: the person's places in their own order. */
 export async function listPlaces(
   withAccount: <T>(
     accountId: string,
@@ -39,13 +50,12 @@ export async function listPlaces(
   ) => Promise<T>,
   accountId: string,
 ): Promise<Place[]> {
-  return withAccount(accountId, (product) =>
-    product.selectFrom("places").select(["id", "name", "colour"]).orderBy("position").execute(),
-  );
+  return withAccount(accountId, listPlacesIn);
 }
 
 /** Looked up in the same transaction as the change, so a missing and another account's place match. */
 export async function hasPlace(product: Kysely<ProductTables>, placeId: string): Promise<boolean> {
+  if (!isPlaceId(placeId)) return false;
   const place = await product
     .selectFrom("places")
     .select("id")
@@ -54,7 +64,7 @@ export async function hasPlace(product: Kysely<ProductTables>, placeId: string):
   return place !== undefined;
 }
 
-/** The place a restored task goes to when its own place is gone (R-008). */
+/** The place a restored or moved task goes to when its own place is gone (R-004, R-008). */
 export async function anywherePlaceId(product: Kysely<ProductTables>): Promise<string | null> {
   const place = await product
     .selectFrom("places")
@@ -63,4 +73,35 @@ export async function anywherePlaceId(product: Kysely<ProductTables>): Promise<s
     .orderBy("position")
     .executeTakeFirst();
   return place?.id ?? null;
+}
+
+/** Looks up one place inside a transaction, or null when missing or not a valid UUID. */
+export async function placeById(
+  product: Kysely<ProductTables>,
+  placeId: string,
+): Promise<{ id: string; isAnywhere: boolean } | null> {
+  if (!isPlaceId(placeId)) return null;
+  const row = await product
+    .selectFrom("places")
+    .select(["id", "is_anywhere"])
+    .where("id", "=", placeId)
+    .executeTakeFirst();
+  return row ? { id: row.id, isAnywhere: row.is_anywhere } : null;
+}
+
+/** Removes a non-Anywhere place and renumbers the remaining places in the same transaction. */
+export async function removePlaceRow(
+  product: Kysely<ProductTables>,
+  placeId: string,
+  now: Date,
+): Promise<boolean> {
+  const deleted = await product.deleteFrom("places").where("id", "=", placeId).executeTakeFirst();
+  if (Number(deleted.numDeletedRows) === 0) return false;
+  const remaining = await product.selectFrom("places").select("id").orderBy("position").execute();
+  await renumberPlaces(
+    product,
+    remaining.map((row) => row.id),
+    now,
+  );
+  return true;
 }

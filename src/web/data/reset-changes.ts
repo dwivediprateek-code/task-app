@@ -41,6 +41,7 @@ export type ResetChanges = {
   redo: (input: { id: string }) => Promise<Answer<ResetView>>;
   end: (input: { id: string }) => Promise<Answer<ResetView>>;
   dismiss: () => Promise<Answer<ResetSummary>>;
+  hasChanges: () => boolean;
   forget: () => void;
 };
 
@@ -191,6 +192,9 @@ export function createResetChanges({
         const account = accountId();
         if (account) client.setQueryData(resetSummaryKey(account), summary);
       });
+    },
+    hasChanges() {
+      return startId !== null || running.size > 0;
     },
     forget() {
       startId = null;

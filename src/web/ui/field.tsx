@@ -12,6 +12,8 @@ type Props = {
   hint?: ReactNode;
   /** A control beside the box, such as "Show". */
   trailing?: ReactNode;
+  /** AC-010.6: offline, a task or project field is read-only. */
+  readOnly?: boolean;
 };
 
 export function TextField({
@@ -24,6 +26,7 @@ export function TextField({
   error,
   hint,
   trailing,
+  readOnly = false,
 }: Props) {
   return (
     <div className="field">
@@ -38,6 +41,7 @@ export function TextField({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           autoComplete={autoComplete}
+          readOnly={readOnly}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
         />

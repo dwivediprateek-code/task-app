@@ -191,7 +191,7 @@ Rows for `groupTwoWeeks` leave out every unfinished task in a Later project.
 | `/reset` | The list of steps, with "Start", "Carry on" or the finish screen. Menu, no catch box | The same list, with the catch box |
 | `/reset/step` | The current step, filling the screen, with no menu | The list beside the current step |
 
-Pressing "Start" or "Carry on" opens `/reset/step`. "Stop" returns to `/reset`, and so does Back on a phone. Beside an open step the list has no "Carry on" (D-091).
+Pressing "Start" or "Carry on" opens `/reset/step`. "Stop" returns to `/reset`, and so does Back on a phone. Beside an open step the list has no "Carry on" (D-126).
 
 | File in `src/web` | Job |
 |---|---|

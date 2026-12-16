@@ -129,6 +129,7 @@ test("AC-003.8 a refused field says so in words, not a code", async ({ page, use
       ? route.fulfill({
           status: 422,
           contentType: "application/json",
+          headers: { "taskapp-version": "test" },
           body: JSON.stringify({ code: "invalid", fields: { placeId: "not_allowed" } }),
         })
       : route.fallback(),
@@ -152,6 +153,7 @@ test("AC-003.8 restoring a task Trash has already emptied says it is gone", asyn
     route.fulfill({
       status: 404,
       contentType: "application/json",
+      headers: { "taskapp-version": "test" },
       body: JSON.stringify({ code: "not_found" }),
     }),
   );

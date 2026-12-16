@@ -1,7 +1,7 @@
 import type { Kysely } from "kysely";
 import type { StepAt, StepResult, TwoWeeks } from "../../../shared/reset-steps.ts";
 import { currentStep } from "../../../shared/reset-steps.ts";
-import { nextWeekStart, resetDay, weekStart } from "../../../shared/reset-weeks.ts";
+import { nextWeekStartsOn, weekStartsOn } from "../../../shared/reset-weeks.ts";
 import type { Database } from "../../db/open-database.ts";
 import type { ProductTables, ProjectRow, TaskRow } from "../../db/tables.ts";
 import { type FullProjectSummary, projectSummaries } from "../project-changes/index.ts";
@@ -12,6 +12,7 @@ import {
   itemsOf,
   latestEnded,
   type Reset,
+  resetSchedule,
   unfinishedReset,
 } from "../resets/index.ts";
 import {
@@ -227,16 +228,17 @@ export async function viewIn(
   timeZone: string,
   now: Date,
 ): Promise<ResetView> {
-  const weekStartsOn = weekStart(today, resetDay);
+  const schedule = await resetSchedule(product);
+  const currentWeek = weekStartsOn(today, schedule);
   const reset = await unfinishedReset(product, now);
   const ended = await latestEnded(product);
   const { stuck } = await stuckProjects(product, today);
 
   return {
     week: {
-      startsOn: weekStartsOn,
-      nextStartsOn: nextWeekStart(today, resetDay),
-      counted: await countedWeek(product, weekStartsOn),
+      startsOn: currentWeek,
+      nextStartsOn: nextWeekStartsOn(today, schedule),
+      counted: await countedWeek(product, currentWeek),
     },
     reset: reset ? await resetPart(product, reset, today, timeZone) : null,
     ended:

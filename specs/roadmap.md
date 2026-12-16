@@ -12,17 +12,18 @@ Built one at a time, in this order. Each ends with something the owner tries on 
 | 004-projects | Group tasks, and see which projects are stuck | Done |
 | 005-dates | Set a due date, or put a task away until a day | Done |
 | 006-weekly-reset | Do the five-step reset and see how many weeks you've finished | Done |
-| 007-account-safety | Change your password, or get back in if you forget it | |
-| 008-everyday-running | Use the real app, which starts with the computer | |
+| 007-account-safety | Change your password, or get back in if you forget it | Done |
+| 008-everyday-running | Use the real app, which starts with the computer | Done |
 
 **Real use starts here,** in an empty live copy. Anything typed into the preview before this is pretend and isn't carried over.
 
 ## Phase 2: finish version 1
 
-| Feature | When it's done you can |
-|---|---|
-| 009-places-and-settings | Make places your own, and change your time zone and reset day |
-| 010-offline-and-home-screen | Catch a thought with no connection, read your lists offline, and open it from the Home Screen |
+| Feature | When it's done you can | Status |
+|---|---|---|
+| 009-places-and-settings | Make places your own, and change your time zone and reset day | Done |
+| 010-offline-and-home-screen | Catch a thought with no connection, read your lists offline, and open it from the Home Screen | Done |
+| 011-new-look | Enjoy a calmer, more colourful app, with the menu at your thumb on a phone, in light or dark | Approved |
 
 ## Dates that matter
 

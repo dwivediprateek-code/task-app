@@ -108,3 +108,22 @@
     padding: 0;
   }
 }
+
+.app-update {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.app-update p {
+  margin: 0;
+  font-weight: 700;
+}

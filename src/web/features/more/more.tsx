@@ -1,4 +1,6 @@
 import { Link, useSearchParams } from "react-router";
+import { messages } from "../../../shared/messages.ts";
+import { useConnection } from "../../data/connection.ts";
 import { useCounts } from "../../data/use-counts.ts";
 import { Button } from "../../ui/button.tsx";
 import "./more.css";
@@ -14,6 +16,7 @@ const lists = [
 /** AC-003.9: one page for the four other lists, with counts that match them. */
 export function More({ accountId }: { accountId: string }) {
   const counts = useCounts(accountId);
+  const online = useConnection().online;
   const [params] = useSearchParams();
   const cameFrom = params.get("from");
 
@@ -22,18 +25,27 @@ export function More({ accountId }: { accountId: string }) {
       <h1>More</h1>
 
       {counts.isPending && !counts.data ? <p role="status">Loading counts…</p> : null}
-      {counts.isError && counts.data ? (
+      {online && counts.isError && counts.data ? (
         <p className="more-stale" role="status">
           These counts may be out of date.
         </p>
       ) : null}
       {counts.isError && !counts.data ? (
-        <div className="more-problem" role="alert">
-          <p>Couldn't load the counts.</p>
-          <Button type="button" onClick={() => void counts.refetch()}>
-            Try again
-          </Button>
-        </div>
+        !online ? (
+          <div className="more-problem">
+            <p role="status">{messages.notSavedOnDevice}</p>
+            <Button type="button" onClick={() => void counts.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <div className="more-problem" role="alert">
+            <p>Couldn't load the counts.</p>
+            <Button type="button" onClick={() => void counts.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )
       ) : null}
 
       <ul className="more-list">
