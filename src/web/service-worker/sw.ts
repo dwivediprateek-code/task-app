@@ -15,6 +15,9 @@ const scope = self as unknown as ServiceWorkerGlobalScope;
 const version = self.__APP_VERSION__;
 const cacheName = `taskapp-app-${version}`;
 const appCachePrefix = "taskapp-app-";
+// The saved files are one fixed version, so a server's Vary header (Origin, say) must not hide
+// them from a module script's request, which carries an Origin the install didn't (AC-010.6).
+const matching: CacheQueryOptions = { ignoreVary: true };
 
 scope.addEventListener("install", (event) => {
   // A worker that finishes installing waits until no tab has anything unsaved (AC-010.10).
@@ -56,16 +59,16 @@ scope.addEventListener("fetch", (event) => {
       // Always this version's own cache, never the older version's copy of the same address.
       const cache = await caches.open(cacheName);
       if (request.mode === "navigate") {
-        const shell = await cache.match("/index.html");
+        const shell = await cache.match("/index.html", matching);
         if (shell) return shell;
         return fetch(request);
       }
-      const cached = await cache.match(request);
+      const cached = await cache.match(request, matching);
       if (cached) return cached;
       // A tab still running the version before asks for its own files, kept until it reloads.
       for (const name of await caches.keys()) {
         if (name === cacheName || !name.startsWith(appCachePrefix)) continue;
-        const older = await (await caches.open(name)).match(request);
+        const older = await (await caches.open(name)).match(request, matching);
         if (older) return older;
       }
       return fetch(request);

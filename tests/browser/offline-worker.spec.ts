@@ -106,3 +106,32 @@ test("AC-010.6 and AC-010.9 the worker caches the app files, never answers /api,
   await expect(deepPage.getByLabel("First step")).toHaveValue("Worker deep link");
   await expect(deepPage.getByRole("heading", { name: "Worker deep link" })).toBeVisible();
 });
+
+test("AC-010.6 files sent with Vary: Origin still open offline from the worker", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.addCookies([
+    { name: "taskapp-test-vary", value: "1", url: baseURL ?? "https://127.0.0.1:4330" },
+  ]);
+  await signUpByHand(page);
+  const accountId = await accountIdOn(page);
+  await page.goto("/ready");
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await waitForCopy(page, ["tasks", "ready", accountId], (data) => Array.isArray(data));
+  await waitForWorker(page);
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  const sent = await page.evaluate(() =>
+    fetch(document.querySelector('script[type="module"]')?.getAttribute("src") ?? "/").then(
+      (answer) => answer.headers.get("vary"),
+    ),
+  );
+  expect(sent).toBe("Origin");
+
+  await cutConnection(context);
+  const reopened = await context.newPage();
+  await reopened.goto("/ready");
+  await expect(reopened.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await expect(reopened.locator("#offline-line")).toContainText("Offline.");
+});

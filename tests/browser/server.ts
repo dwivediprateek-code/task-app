@@ -108,8 +108,14 @@ server.addHook("onRequest", async (request, reply) => {
   }
   return reply.code(200).send(readFileSync(file));
 });
+// AC-010.6 test-only: a browser context with this cookie gets files that vary by Origin, as some
+// servers and proxies send, so a test proves the worker still finds them offline.
+function wantsVary(headers: { cookie?: string | undefined }): boolean {
+  return /(?:^|;\s*)taskapp-test-vary=1(?:;|$)/.test(headers.cookie ?? "");
+}
 server.addHook("onSend", async (request, reply) => {
   if (wantsSecondVersion(request.headers)) reply.header("taskapp-version", "test-v2");
+  if (wantsVary(request.headers) && !request.url.startsWith("/api")) reply.header("vary", "Origin");
 });
 
 // Test-only routes that never exist in the product (design, "Tests and the calendar"). They set a
