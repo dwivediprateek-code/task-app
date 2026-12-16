@@ -83,6 +83,7 @@ Found by the walk, not by the review or the tests:
 Found after the merge, by GitHub's check and by running the check in UTC under load:
 
 - **A first-time iPhone visitor could see "A new version is ready" while signing up.** On a first visit WebKit can report the first worker as in control before its "installed" event arrives, so the app took the first install for an update, and the half-typed sign-up form made it ask for a reload. Fixed: only a tab already run by an earlier version has an update. The update test failed 7 of 140 times on the phone under load before, and 200 of 200 passed after.
+- **A signed-out tab could try one more send before the screen paused it.** If that send failed, the sign-in form turned offline until the next minute's check. Each send now checks the server's last answer first. The change-password test failed 9 of 60 times in Firefox under load before, and 60 of 60 passed after.
 - Two test faults, not app faults: the offline line test took the account's zone from the computer (it passed in India, failed in UTC), and the S-and-W test cut the connection while sign-up's loads were still answering. Both fixed in the tests.
 
 ## Still works

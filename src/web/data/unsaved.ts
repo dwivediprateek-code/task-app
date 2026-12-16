@@ -55,6 +55,12 @@ export const unsaved = createUnsavedThoughts({
   channel,
   isPersistent: () => deviceStore.isPersistent(),
   async send(thought) {
+    // AC-010.5: once the server has said this browser is signed out, or on another account, a
+    // send could only be refused. Stop here rather than wait for the screen to pause the queue.
+    const session = queryClient.getQueryData<{ id: string } | null>(["session"]);
+    const page = pageAccountNow();
+    if (session === null) return "signed-out";
+    if (session && page && session.id !== page.id) return "other-account";
     const answer = await catchThought(thought);
     if (answer.ok) return "saved";
     if (answer.status === 0 || answer.code === "unreachable") return "unreachable";
