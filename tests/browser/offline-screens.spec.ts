@@ -605,6 +605,9 @@ test("AC-010.6 sorting and the weekly reset show their lines offline, and S and 
   context,
 }) => {
   await signUpByHand(page);
+  // A load still on its way when the connection is cut answers afterwards, and a real answer
+  // rightly means connected again, which would take the line, and its focus, away.
+  await page.waitForLoadState("networkidle");
   await context.route("**/api/**", (route) => route.abort());
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.locator("#offline-line")).toBeVisible();
