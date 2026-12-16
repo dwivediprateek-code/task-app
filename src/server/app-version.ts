@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const screensFolder = join(import.meta.dirname, "../../../dist/web");
+export const screensFolder = join(import.meta.dirname, "../../dist/web");
 
 /**
  * AC-010.10: the version of the screens this server is serving. It is read once at start, and

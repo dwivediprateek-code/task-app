@@ -1,34 +1,56 @@
 import { useSyncExternalStore } from "react";
+import {
+  compareThoughtOrder,
+  createMemoryStore,
+  type DeviceStore,
+  type StoredThought,
+} from "./device-store.ts";
 
 export type Thought = { id: string; words: string; note: string };
-export type ThoughtStatus = "sending" | "not-saved";
+export type ThoughtStatus = "waiting" | "refused";
 
 export type Unsaved = Thought & {
   status: ThoughtStatus;
+  addedAt: Date;
   /** When the last try began, so a screen can say "Saving" only when it is slow. */
   attemptedAt: Date;
 };
 
-export type SaveOutcome = "saved" | "not-saved" | "signed-out" | "other-account";
+export type SaveOutcome = "saved" | "unreachable" | "refused" | "signed-out" | "other-account";
 
 export type Snapshot = {
-  /** Oldest first. While sending, the thought shows at the top of Unsorted. */
+  /** Matching the page's account, oldest first. */
   queue: readonly Unsaved[];
   /** The half-typed box, kept in memory so it isn't lost between screens. */
   draft: string;
-  /** Every thought not yet saved, which the Unsorted count includes (AC-001.7). */
+  /** Every thought not yet saved, waiting and refused together (AC-001.7, AC-010.3). */
   waiting: number;
+  refused: number;
   paused: boolean;
   /** The account these thoughts belong to. It outlives signing out, so they can wait for it. */
   owner: string | null;
+  /** AC-010.8: true when this browser could not keep thoughts on the device. */
+  heldInMemory: boolean;
+};
+
+/** One tab at a time sends: `navigator.locks.request("taskapp-send")` in the browser. */
+export type SendLock = <T>(run: () => Promise<T>) => Promise<T>;
+
+/** Other tabs hear every change, so marks drop everywhere (AC-010.2). */
+export type ChangesChannel = {
+  post: () => void;
+  listen: (listener: () => void) => () => void;
 };
 
 export type UnsavedThoughts = {
   getSnapshot: () => Snapshot;
   subscribe: (listener: () => void) => () => void;
-  /** Sends in the order things were added, one at a time (AC-001.5, AC-001.7). */
+  /** Accepts a thought at once, writes it to the device, then sends it (AC-010.1). */
   add: (thought: Thought) => void;
+  /** Sends refused thoughts again, or every refused one when no ID is given. */
   retry: (id?: string) => void;
+  /** Refused thoughts only: forgets one on the device. Works offline (AC-010.3). */
+  remove: (id: string) => void;
   /** A thought the list or a saved answer already holds is not shown twice. */
   dropSaved: (ids: readonly string[]) => void;
   setDraft: (text: string) => void;
@@ -36,40 +58,87 @@ export type UnsavedThoughts = {
   pause: () => void;
   /** The page's own account, once known. Later sign-ins compare against it. */
   belongTo: (accountId: string) => void;
-  /** AC-001.11: the same account resumes the queue; another account empties it. */
+  /** AC-001.11 and AC-010.5: the same account resumes; another account forgets the old one. */
   resumeFor: (accountId: string) => void;
-  /** AC-001.12: "Continue" as the account the browser now has. */
+  /** AC-001.12 and AC-010.4: deletes every thought on the device and clears the box. */
   discard: () => void;
+  /** Tries a sending round now: a connection answer, the page coming back, or the browser online. */
+  start: () => void;
+};
+
+const silentChannel: ChangesChannel = {
+  post: () => undefined,
+  listen: () => () => undefined,
 };
 
 /**
- * Unsent thoughts live in memory, never on disk, because the device may be shared (R-003).
- * `send` and the clock are passed in, so this has no DOM and can be tested on its own.
+ * Unsent thoughts stay on the device until the server has them, for one account at a time.
+ * `send`, the store, the lock and the channel are passed in, so the queue can be tested alone.
  */
 export function createUnsavedThoughts({
   send,
   now,
   onSaved,
+  store = createMemoryStore(),
+  lock = (run) => run(),
+  channel = silentChannel,
+  isPersistent = () => true,
 }: {
   send: (thought: Thought) => Promise<SaveOutcome>;
   now: () => Date;
   onSaved?: (thought: Thought) => void;
+  store?: DeviceStore;
+  lock?: SendLock;
+  channel?: ChangesChannel;
+  /** AC-010.8: false when the browser fell back to memory for this page. */
+  isPersistent?: () => boolean;
 }): UnsavedThoughts {
-  let queue: Unsaved[] = [];
+  let records: StoredThought[] = [];
+  const pendingWrites = new Set<string>();
   let draft = "";
   let paused = false;
   let owner: string | null = null;
-  let running = false;
+  let running: Promise<void> | null = null;
+  let runAgain = false;
   const listeners = new Set<() => void>();
   let snapshot: Snapshot;
 
-  const makeSnapshot = (): Snapshot => ({
-    queue,
-    draft,
-    waiting: queue.length,
-    paused,
-    owner,
-  });
+  // Every read and write of the device goes through this, so a reload can never see half a step.
+  let tail: Promise<unknown> = Promise.resolve();
+  function serial<T>(task: () => Promise<T>): Promise<T> {
+    const next = tail.then(task, task);
+    tail = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  function visible(): StoredThought[] {
+    const shown = owner === null ? records : records.filter((entry) => entry.account === owner);
+    return [...shown].sort(compareThoughtOrder);
+  }
+
+  function makeSnapshot(): Snapshot {
+    const shown = visible();
+    const queue: Unsaved[] = shown.map((entry) => ({
+      id: entry.id,
+      words: entry.words,
+      note: entry.note,
+      status: entry.status,
+      addedAt: new Date(entry.addedAt),
+      attemptedAt: new Date(entry.addedAt),
+    }));
+    return {
+      queue,
+      draft,
+      waiting: queue.length,
+      refused: queue.filter((entry) => entry.status === "refused").length,
+      paused,
+      owner,
+      heldInMemory: !isPersistent() && queue.length > 0,
+    };
+  }
   snapshot = makeSnapshot();
 
   function notify(): void {
@@ -77,37 +146,135 @@ export function createUnsavedThoughts({
     for (const listener of listeners) listener();
   }
 
-  async function run(): Promise<void> {
-    if (running) return;
-    running = true;
-    try {
+  function announce(): void {
+    channel.post();
+  }
+
+  async function reloadFromStore(): Promise<void> {
+    const stored = await store.allThoughts();
+    const byId = new Map(stored.map((entry) => [entry.id, entry]));
+    for (const entry of records) {
+      if (pendingWrites.has(entry.id)) byId.set(entry.id, entry);
+    }
+    records = [...byId.values()].sort(compareThoughtOrder);
+  }
+
+  function oldestWaiting(): StoredThought | null {
+    if (owner === null) return null;
+    return (
+      visible().find(
+        (entry) =>
+          entry.status === "waiting" && entry.account === owner && !pendingWrites.has(entry.id),
+      ) ?? null
+    );
+  }
+
+  type RoundEnd = "done" | "unreachable" | "paused";
+
+  async function runRound(): Promise<RoundEnd> {
+    return await lock(async (): Promise<RoundEnd> => {
+      if (paused) return "paused";
       while (!paused) {
-        const next = queue.find((thought) => thought.status === "sending");
-        if (!next) break;
-
-        next.attemptedAt = now();
-        notify();
-
+        const next = await serial(async () => {
+          await reloadFromStore();
+          return oldestWaiting();
+        });
+        if (!next) {
+          notify();
+          return "done";
+        }
         const outcome = await send({ id: next.id, words: next.words, note: next.note });
-
-        // The list may have shown this ID while it was away, so it is already saved.
-        if (!queue.includes(next)) continue;
-
+        const present = () =>
+          records.some(
+            (entry) =>
+              entry.id === next.id &&
+              (owner === null || entry.account === owner) &&
+              entry.status === "waiting",
+          );
         if (outcome === "saved") {
-          onSaved?.({ id: next.id, words: next.words, note: next.note });
-          queue = queue.filter((thought) => thought !== next);
-        } else if (outcome === "not-saved") {
-          next.status = "not-saved";
+          const keepNotice = present();
+          await serial(async () => {
+            try {
+              await store.deleteThought(next.id);
+            } catch {
+              // The device failed; the thought is gone from this page's memory either way.
+            }
+            records = records.filter((entry) => entry.id !== next.id);
+            pendingWrites.delete(next.id);
+            if (keepNotice) announce();
+          });
+          if (keepNotice) onSaved?.({ id: next.id, words: next.words, note: next.note });
+          notify();
+        } else if (outcome === "refused") {
+          if (present()) {
+            await serial(async () => {
+              try {
+                await store.putThought({ ...next, status: "refused" });
+              } catch {
+                // Kept in memory as refused.
+              }
+              records = records.map((entry) =>
+                entry.id === next.id ? { ...entry, status: "refused" } : entry,
+              );
+              announce();
+            });
+            notify();
+          }
+        } else if (outcome === "unreachable") {
+          // Keep it waiting and stop this round; the next trigger tries again (AC-010.2).
+          return "unreachable";
         } else {
           // Signing out or another account: keep every thought, and stop until it is safe.
           paused = true;
+          notify();
+          return "paused";
         }
-        notify();
       }
-    } finally {
-      running = false;
-    }
+      return paused ? "paused" : "done";
+    });
   }
+
+  function start(): void {
+    if (paused) return;
+    if (running !== null) {
+      runAgain = true;
+      return;
+    }
+    running = (async () => {
+      let stop: RoundEnd = "done";
+      do {
+        runAgain = false;
+        stop = await runRound();
+        if (paused || stop !== "done") break;
+      } while (runAgain);
+    })()
+      .catch(() => undefined)
+      .finally(() => {
+        running = null;
+      });
+  }
+
+  channel.listen(() => {
+    void serial(async () => {
+      await reloadFromStore();
+    })
+      .then(() => notify())
+      .catch(() => undefined);
+  });
+
+  // AC-010.1: load what this device kept from before, then let the page resume it when known.
+  void serial(async () => {
+    try {
+      await reloadFromStore();
+    } catch {
+      // A store that can't be read leaves the queue empty; new thoughts still live in memory.
+    }
+  })
+    .then(() => {
+      notify();
+      if (owner !== null) start();
+    })
+    .catch(() => undefined);
 
   return {
     getSnapshot: () => snapshot,
@@ -116,32 +283,97 @@ export function createUnsavedThoughts({
       return () => listeners.delete(listener);
     },
     add(thought) {
-      if (queue.some((queued) => queued.id === thought.id)) return;
-      queue = [...queue, { ...thought, status: "sending", attemptedAt: now() }];
+      if (records.some((entry) => entry.id === thought.id)) return;
+      const account = owner ?? "";
+      const stamp = now().getTime();
+      const record: StoredThought = {
+        id: thought.id,
+        account,
+        words: thought.words,
+        note: thought.note,
+        status: "waiting",
+        addedAt: stamp,
+        order: stamp,
+      };
+      records = [...records, record].sort(compareThoughtOrder);
+      pendingWrites.add(record.id);
       notify();
-      void run();
+      const written = serial(async () => {
+        try {
+          await store.putThought(record);
+        } catch {
+          // The thought stays in memory; a browser that can't keep it says so (AC-010.8).
+        }
+        pendingWrites.delete(record.id);
+        announce();
+      });
+      void written
+        .then(() => {
+          notify();
+          start();
+        })
+        .catch(() => undefined);
     },
     retry(id) {
-      let changed = false;
-      queue = queue.map((thought) => {
-        if (thought.status !== "not-saved" || (id !== undefined && thought.id !== id))
-          return thought;
-        changed = true;
-        return { ...thought, status: "sending", attemptedAt: now() };
-      });
-      if (changed) {
-        notify();
-        void run();
+      const targets = visible().filter(
+        (entry) => entry.status === "refused" && (id === undefined || entry.id === id),
+      );
+      if (targets.length === 0) {
+        start();
+        return;
       }
+      const ids = new Set(targets.map((entry) => entry.id));
+      records = records.map((entry) =>
+        ids.has(entry.id) ? { ...entry, status: "waiting" } : entry,
+      );
+      for (const entry of targets) pendingWrites.add(entry.id);
+      notify();
+      const saved = serial(async () => {
+        for (const entry of targets) {
+          try {
+            await store.putThought({ ...entry, status: "waiting" });
+          } catch {
+            // It is waiting in memory and will be tried once more.
+          }
+          pendingWrites.delete(entry.id);
+        }
+        announce();
+      });
+      void saved.then(() => start()).catch(() => undefined);
+    },
+    remove(id) {
+      const found = records.find(
+        (entry) => entry.id === id && (owner === null || entry.account === owner),
+      );
+      if (found?.status !== "refused") return;
+      records = records.filter((entry) => entry.id !== id);
+      pendingWrites.delete(id);
+      notify();
+      void serial(async () => {
+        try {
+          await store.deleteThought(id);
+        } catch {
+          // It is already gone from this page.
+        }
+        announce();
+      }).catch(() => undefined);
     },
     dropSaved(ids) {
       if (ids.length === 0) return;
       const saved = new Set(ids);
-      const fewer = queue.filter((thought) => !saved.has(thought.id));
-      if (fewer.length !== queue.length) {
-        queue = fewer;
-        notify();
-      }
+      const present = records.filter((entry) => saved.has(entry.id));
+      if (present.length === 0) return;
+      records = records.filter((entry) => !saved.has(entry.id));
+      for (const entry of present) pendingWrites.delete(entry.id);
+      notify();
+      void serial(async () => {
+        try {
+          await store.deleteThoughts([...saved]);
+        } catch {
+          // It is already gone from this page.
+        }
+        announce();
+      }).catch(() => undefined);
     },
     setDraft(text) {
       if (text === draft) return;
@@ -161,21 +393,81 @@ export function createUnsavedThoughts({
       }
     },
     resumeFor(accountId) {
-      if (owner !== null && owner !== accountId) {
-        queue = [];
+      const changed = owner !== null && owner !== accountId;
+      const cleanup = owner === null || changed;
+      if (changed) {
         draft = "";
+        records = records.filter((entry) => entry.account === accountId);
+        pendingWrites.clear();
       }
       owner = accountId;
-      paused = false;
+      if (cleanup) paused = true;
       notify();
-      void run();
+      if (!cleanup) {
+        paused = false;
+        notify();
+        start();
+        return;
+      }
+      void serial(async () => {
+        try {
+          // AC-010.5: another account's thoughts leave the device before this account uses it.
+          await store.deleteThoughtsNotFor(accountId);
+        } catch {
+          // The device may already be gone.
+        }
+        await reloadFromStore();
+      })
+        .then(() => {
+          if (owner !== accountId) return;
+          paused = false;
+          notify();
+          start();
+        })
+        .catch(() => {
+          if (owner !== accountId) return;
+          paused = false;
+          notify();
+          start();
+        });
     },
     discard() {
-      queue = [];
+      records = [];
+      pendingWrites.clear();
       draft = "";
       paused = false;
       notify();
+      void serial(async () => {
+        try {
+          await store.clearThoughts();
+        } catch {
+          // Nothing is left on this page, and the next account starts clean.
+        }
+        announce();
+      }).catch(() => undefined);
     },
+    start,
+  };
+}
+
+export type WakeupSources = {
+  /** Connection turns online after a problem. */
+  whenConnected: (listener: () => void) => () => void;
+  /** The page comes back to the front. */
+  whenFront: (listener: () => void) => () => void;
+  /** The browser says it is online again. */
+  whenBrowserOnline: (listener: () => void) => () => void;
+};
+
+/** AC-010.2: every start trigger wakes the queue; tested with fake sources in Vitest. */
+export function listenForWakeups(queue: { start: () => void }, sources: WakeupSources): () => void {
+  const offs = [
+    sources.whenConnected(() => queue.start()),
+    sources.whenFront(() => queue.start()),
+    sources.whenBrowserOnline(() => queue.start()),
+  ];
+  return () => {
+    for (const off of offs) off();
   };
 }
 

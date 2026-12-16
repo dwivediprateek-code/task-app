@@ -37,3 +37,29 @@ test("AC-010.6, AC-010.8 with IndexedDB blocked the app still runs and catches a
   await expect(page.getByText("Caught without a database")).toBeVisible();
   await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
 });
+
+test("AC-010.1 a waiting thought written to the device survives a reload and saves once", async ({
+  page,
+}) => {
+  await signUpByHand(page);
+  await page.route("**/api/tasks", async (route) => {
+    if (route.request().method() === "POST") return route.abort();
+    return route.continue();
+  });
+  const box = page.getByLabel("Catch a thought");
+  await box.fill("Kept on device");
+  await box.press("Enter");
+  await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  await expect(page.getByText("Kept on device")).toBeVisible();
+  await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
+
+  await page.unroute("**/api/tasks");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Waiting to send", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
+  await expect(page.getByText("Kept on device")).toHaveCount(1);
+});

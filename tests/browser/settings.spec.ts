@@ -57,7 +57,7 @@ test("AC-001.11 signing out with unsaved thoughts asks first, and discards on re
     return route.continue();
   });
   await catchByHand(page, "Keep this");
-  await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
 
   await openSettings(page);
   await page.getByRole("button", { name: "Sign out" }).click();
@@ -83,13 +83,13 @@ test("AC-001.11 a session that ended opens sign-in in place and saves waiting th
     return route.continue();
   });
   await catchByHand(page, "Wait for me");
-  await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
 
   // The session ends, as when it runs out or another tab signs out.
   await page.context().clearCookies();
   // Let the next try reach the server, which finds no session.
   await page.unroute("**/api/tasks");
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
 
   // Sign-in opens where the page was, with the count above the form.
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
@@ -121,6 +121,7 @@ test("AC-001.11 signing in to another account discards waiting thoughts", async 
     return route.continue();
   });
   await catchByHand(page, "Not for anyone else");
+  await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
 
   const other = await browser.newContext({
     ignoreHTTPSErrors: true,
@@ -133,7 +134,7 @@ test("AC-001.11 signing in to another account discards waiting thoughts", async 
   await page.context().clearCookies();
   // Let the next try reach the server, which finds no session.
   await page.unroute("**/api/tasks");
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
   await page.getByLabel("Email").fill(otherEmail);

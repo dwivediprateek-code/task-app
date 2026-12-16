@@ -34,6 +34,7 @@ export type DeviceStore = {
   putThought: (thought: StoredThought) => Promise<void>;
   deleteThought: (id: string) => Promise<void>;
   deleteThoughts: (ids: readonly string[]) => Promise<void>;
+  clearThoughts: () => Promise<void>;
   deleteThoughtsFor: (account: string) => Promise<void>;
   deleteThoughtsNotFor: (account: string) => Promise<void>;
   allCopies: () => Promise<StoredCopy[]>;
@@ -73,6 +74,9 @@ export function createMemoryStore(): DeviceStore {
     },
     async deleteThoughts(ids) {
       for (const id of ids) thoughts.delete(id);
+    },
+    async clearThoughts() {
+      thoughts.clear();
     },
     async deleteThoughtsFor(account) {
       for (const [id, thought] of thoughts) {
@@ -143,6 +147,9 @@ export async function openIdbStore(): Promise<DeviceStore> {
     async deleteThoughts(ids) {
       const tx = database.transaction("thoughts", "readwrite");
       await Promise.all([...ids.map((id) => tx.store.delete(id)), tx.done]);
+    },
+    async clearThoughts() {
+      await database.clear("thoughts");
     },
     async deleteThoughtsFor(account) {
       const tx = database.transaction("thoughts", "readwrite");
@@ -275,6 +282,7 @@ export function createResilientDeviceStore(
     putThought: (thought) => run((inner) => inner.putThought(thought)),
     deleteThought: (id) => run((inner) => inner.deleteThought(id)),
     deleteThoughts: (ids) => run((inner) => inner.deleteThoughts(ids)),
+    clearThoughts: () => run((inner) => inner.clearThoughts()),
     deleteThoughtsFor: (account) => run((inner) => inner.deleteThoughtsFor(account)),
     deleteThoughtsNotFor: (account) => run((inner) => inner.deleteThoughtsNotFor(account)),
     allCopies: () => run((inner) => inner.allCopies()),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useNote } from "../../data/use-note.ts";
@@ -8,22 +8,6 @@ import { Note } from "../../ui/note.tsx";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import type { TasksProps } from "./types.ts";
 import "./tasks.css";
-
-/** Says "Saving" only when the save takes over a second (AC-001.5). */
-function Saving({ since }: { since: Date }) {
-  const [slow, setSlow] = useState(false);
-  useEffect(() => {
-    const left = 1000 - (Date.now() - since.getTime());
-    if (left <= 0) {
-      setSlow(true);
-      return;
-    }
-    const timer = setTimeout(() => setSlow(true), left);
-    return () => clearTimeout(timer);
-  }, [since]);
-
-  return slow ? <span className="thought-state">Saving</span> : null;
-}
 
 function SavedThought({
   accountId,
@@ -69,12 +53,13 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
   });
 
   const queued = new Set(queue.map((thought) => thought.id));
-  const sending = queue
-    .filter((thought) => thought.status === "sending")
+  // AC-010.1: newest first, marked waiting until the server has it.
+  const waiting = queue
+    .filter((thought) => thought.status === "waiting")
     .slice()
     .reverse();
   const saved = (list.data ?? []).filter((thought) => !queued.has(thought.id));
-  const nothing = sending.length === 0 && saved.length === 0;
+  const nothing = waiting.length === 0 && saved.length === 0;
 
   return (
     <section className="unsorted">
@@ -104,10 +89,10 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
       ) : null}
 
       <ul className="thoughts">
-        {sending.map((thought) => (
+        {waiting.map((thought) => (
           <li className="thought" key={thought.id}>
             <span className="thought-words">{thought.words}</span>
-            <Saving since={thought.attemptedAt} />
+            <span className="thought-state">Waiting to send</span>
           </li>
         ))}
         {saved.map((thought) => (

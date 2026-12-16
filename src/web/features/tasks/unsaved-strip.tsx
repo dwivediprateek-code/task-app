@@ -4,7 +4,7 @@ import { Button } from "../../ui/button.tsx";
 /** AC-001.7: thoughts that didn't save stay beside the box, still counted, on both screens. */
 export function UnsavedStrip({ unsaved }: { unsaved: UnsavedThoughts }) {
   const { queue } = useUnsavedThoughts(unsaved);
-  const notSaved = queue.filter((thought) => thought.status === "not-saved");
+  const notSaved = queue.filter((thought) => thought.status === "refused");
   if (notSaved.length === 0) return null;
 
   return (
