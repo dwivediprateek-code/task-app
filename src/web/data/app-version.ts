@@ -43,13 +43,67 @@ export function useAppUpdate(): AppUpdateState {
   );
 }
 
+/**
+ * AC-010.10: every field a person has touched, with its value when they first reached it. A
+ * field whose value now differs, and is still on the screen, is a form with changes.
+ */
+const touchedFields = new Map<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, string>();
+
+function fieldValue(field: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): string {
+  if (field instanceof HTMLInputElement && (field.type === "checkbox" || field.type === "radio")) {
+    return String(field.checked);
+  }
+  return field.value;
+}
+
+function hasChangedFields(): boolean {
+  for (const [field, first] of touchedFields) {
+    if (!field.isConnected) {
+      touchedFields.delete(field);
+      continue;
+    }
+    if (fieldValue(field) !== first) return true;
+  }
+  return false;
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "focusin",
+    (event) => {
+      const field = event.target;
+      if (
+        (field instanceof HTMLInputElement ||
+          field instanceof HTMLTextAreaElement ||
+          field instanceof HTMLSelectElement) &&
+        !touchedFields.has(field)
+      ) {
+        touchedFields.set(field, fieldValue(field));
+      }
+    },
+    true,
+  );
+}
+
+/** A tab a person has used since it loaded is never reloaded under them; see `handleWaiting`. */
+let usedSinceLoad = false;
+if (typeof window !== "undefined") {
+  const used = () => {
+    usedSinceLoad = true;
+  };
+  window.addEventListener("pointerdown", used, { capture: true, once: true });
+  window.addEventListener("keydown", used, { capture: true, once: true });
+}
+
 /** AC-010.10: a tab is unsaved if it holds typed words or unsaved work anywhere. */
 export function tabHasUnsavedWork(): boolean {
   if (typeof document === "undefined") return false;
   if (document.querySelector("dialog[open]") !== null) return true;
   const queue = unsaved.getSnapshot();
   if (queue.draft !== "" || queue.heldInMemory) return true;
-  if (sorting.getSnapshot().hasChanges) return true;
+  if (hasChangedFields()) return true;
+  const sort = sorting.getSnapshot();
+  if (sort.hasChanges || sort.canUndo) return true;
   if (ticking.getSnapshot().tasks.length > 0) return true;
   if (taskChanges.hasChanges() || projectChanges.hasChanges()) return true;
   if (placeChanges.hasChanges() || resetChanges.hasChanges()) return true;
@@ -99,36 +153,24 @@ function channelNow(): BroadcastChannel | null {
   return channel;
 }
 
+/**
+ * AC-010.10: asks every other tab whether it holds unsaved work, and listens for 300 ms. Any one
+ * saying yes stops the switch; a tab too busy to answer in time doesn't.
+ */
 function askOtherTabs(): Promise<boolean> {
   const bus = channelNow();
   if (!bus) return Promise.resolve(false);
   const id = `${tabId}-${Date.now()}-${Math.random()}`;
   return new Promise<boolean>((resolve) => {
-    let answered = false;
-    const finish = (unsaved: boolean) => {
-      if (answered) return;
-      if (unsaved) {
-        answered = true;
-        waiters.delete(id);
-        clearTimeout(timer);
-        resolve(true);
-      }
+    const done = (unsaved: boolean) => {
+      waiters.delete(id);
+      clearTimeout(timer);
+      resolve(unsaved);
     };
     waiters.set(id, (unsaved) => {
-      if (unsaved) {
-        finish(true);
-        return;
-      }
-      // One clean answer isn't enough; wait for the rest or the 300 ms window.
-      if (othersKnown === 0) finish(false);
+      if (unsaved) done(true);
     });
-    const othersKnown = 0;
-    const timer = setTimeout(() => {
-      if (answered) return;
-      answered = true;
-      waiters.delete(id);
-      resolve(false);
-    }, 300);
+    const timer = setTimeout(() => done(false), 300);
     bus.postMessage({ type: "ask", from: tabId, id } satisfies TabMessage);
   });
 }
@@ -140,7 +182,12 @@ function requestSwitch(): void {
   worker.postMessage({ type: "SKIP_WAITING" });
 }
 
-async function handleWaiting(): Promise<void> {
+/**
+ * AC-010.10: switches only when the tab loads, or comes back to the front. A worker that
+ * finishes installing while someone is using a clean tab waits for that, rather than reloading
+ * the screen they're reading.
+ */
+async function handleWaiting(when: "start" | "front" | "installed"): Promise<void> {
   if (checking) return;
   if (!registered?.waiting) return;
   if (document.visibilityState === "hidden") return;
@@ -150,6 +197,7 @@ async function handleWaiting(): Promise<void> {
       setUpdateReady(true);
       return;
     }
+    if (when === "installed" && usedSinceLoad) return;
     const otherUnsaved = await askOtherTabs();
     if (registered?.waiting && !otherUnsaved && !tabHasUnsavedWork()) {
       setUpdateReady(false);
@@ -181,7 +229,7 @@ function inspect(reg: ServiceWorkerRegistration): void {
         // The registration's `waiting` slot is filled just after this event in some browsers.
         const notice = (tries: number): void => {
           if (reg.waiting) {
-            void handleWaiting();
+            void handleWaiting("installed");
             return;
           }
           if (tries < 40) setTimeout(() => notice(tries + 1), 25);
@@ -190,14 +238,17 @@ function inspect(reg: ServiceWorkerRegistration): void {
       }
     });
   });
-  if (reg.waiting && navigator.serviceWorker.controller) void handleWaiting();
+  if (reg.waiting && navigator.serviceWorker.controller) void handleWaiting("start");
 }
 
-function requestUpdate(): void {
+function requestUpdate(version: string): void {
   if (!registration) return;
   void registration.then((reg) => {
     if (!reg) return;
-    void reg.update().catch(() => undefined);
+    // A check lost to a dropped connection is asked again on the next answer.
+    void reg.update().catch(() => {
+      if (requestedVersion === version) requestedVersion = null;
+    });
   });
 }
 
@@ -218,10 +269,16 @@ export function registerServiceWorker(): Promise<ServiceWorkerRegistration | nul
           hadController = true;
           return;
         }
-        if (reloadWhenControlled || !tabHasUnsavedWork()) window.location.reload();
+        if (reloadWhenControlled || !tabHasUnsavedWork()) {
+          window.location.reload();
+          return;
+        }
+        // AC-010.10: another tab switched while this one has unsaved work. It keeps its old
+        // files from the worker's previous cache, and says a new version is ready.
+        setUpdateReady(true);
       });
       const onFront = () => {
-        if (document.visibilityState === "visible") void handleWaiting();
+        if (document.visibilityState === "visible") void handleWaiting("front");
       };
       document.addEventListener("visibilitychange", onFront);
       window.addEventListener("focus", onFront);
@@ -246,5 +303,5 @@ onServerVersion((version) => {
   if (version === appVersion()) return;
   if (requestedVersion === version) return;
   requestedVersion = version;
-  requestUpdate();
+  requestUpdate(version);
 });

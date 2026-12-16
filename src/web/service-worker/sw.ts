@@ -27,8 +27,10 @@ scope.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const names = (await caches.keys()).filter((name) => name.startsWith(appCachePrefix));
-      // Keep this version and the one before it, so a tab still on the old files keeps working.
-      const keep = new Set(names.slice(-2));
+      // Keep this version, always, and the newest other one, so a tab still on the old files
+      // keeps working (AC-010.10).
+      const others = names.filter((name) => name !== cacheName);
+      const keep = new Set([cacheName, ...others.slice(-1)]);
       await Promise.all(names.filter((name) => !keep.has(name)).map((name) => caches.delete(name)));
       await claiming;
     })(),
@@ -60,6 +62,12 @@ scope.addEventListener("fetch", (event) => {
       }
       const cached = await cache.match(request);
       if (cached) return cached;
+      // A tab still running the version before asks for its own files, kept until it reloads.
+      for (const name of await caches.keys()) {
+        if (name === cacheName || !name.startsWith(appCachePrefix)) continue;
+        const older = await (await caches.open(name)).match(request);
+        if (older) return older;
+      }
       return fetch(request);
     })(),
   );

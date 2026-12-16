@@ -1,6 +1,6 @@
 import { expect, test } from "./app-test.ts";
 import { allowServiceWorkers, blockTaskPosts, useSecondVersion, waitForWorker } from "./offline.ts";
-import { signUpByHand } from "./setup.ts";
+import { catchByRequest, signUpByHand } from "./setup.ts";
 
 allowServiceWorkers();
 
@@ -8,6 +8,24 @@ async function waitControlled(page: import("@playwright/test").Page): Promise<vo
   await expect
     .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 10_000 })
     .toBe(true);
+}
+
+async function waitForWaitingWorker(page: import("@playwright/test").Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker.getRegistration();
+          return registration?.waiting?.state ?? null;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe("installed");
+}
+
+/** Coming back to the front, as switching tabs or apps does. */
+async function comeToFront(page: import("@playwright/test").Page): Promise<void> {
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 }
 
 async function pageVersion(page: import("@playwright/test").Page): Promise<string | undefined> {
@@ -52,8 +70,15 @@ test("AC-010.10 a clean tab switches to the new whole version on its own, never 
     .toBe(1);
 
   await useSecondVersion(context, baseURL);
-  const autoSwitch = page.waitForEvent("framenavigated", { timeout: 15_000 });
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await waitForWaitingWorker(page);
+  // Someone reading a clean tab is never reloaded under them; it switches when it next comes to
+  // the front.
+  await page.waitForTimeout(500);
+  expect(await pageVersion(page)).toBe(firstVersion);
+  await expect(page.getByText("A new version is ready", { exact: true })).toHaveCount(0);
+  const autoSwitch = page.waitForEvent("framenavigated", { timeout: 15_000 });
+  await comeToFront(page);
   await autoSwitch;
   await expect.poll(() => pageVersion(page), { timeout: 15_000 }).toBe("test-v2");
   await expect(page.getByText("A new version is ready", { exact: true })).toHaveCount(0);
@@ -160,6 +185,7 @@ test("AC-010.10 a second tab with text stops the clean tab switching and both sh
     timeout: 15_000,
   });
   await page.bringToFront();
+  await comeToFront(page);
   await expect(page.getByText("A new version is ready", { exact: true })).toBeVisible();
   expect(await pageVersion(page)).toBe(firstVersion);
   expect(await pageVersion(second)).toBe(firstVersion);
@@ -173,4 +199,31 @@ test("AC-010.10 a second tab with text stops the clean tab switching and both sh
   expect(await pageVersion(second)).toBe(firstVersion);
   await expect(box).toHaveValue("Text in the second tab");
   await second.close();
+});
+
+test("AC-010.10 a task page with a typed change is not switched, and shows A new version is ready", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signUpByHand(page);
+  await waitForWorker(page);
+  await waitControlled(page);
+  const id = await catchByRequest(page, "Words before");
+  await page.goto(`/tasks/${id}`);
+  await waitControlled(page);
+  const firstVersion = await pageVersion(page);
+  const words = page.getByLabel("First step");
+  await expect(words).toHaveValue("Words before");
+  await words.fill("Words typed but not saved");
+
+  await useSecondVersion(context, baseURL);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await waitForWaitingWorker(page);
+  await comeToFront(page);
+  await expect(page.getByText("A new version is ready", { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
+  expect(await pageVersion(page)).toBe(firstVersion);
+  await expect(words).toHaveValue("Words typed but not saved");
 });
