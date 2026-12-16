@@ -1,6 +1,6 @@
 # 010 Offline and Home Screen: validation
 
-Status: Waiting for the owner's phone check (AC-010.9 on a real iPhone and Android phone). Everything else passes.
+Status: Validated. The owner was asked to try the Home Screen steps on their iPhone before replying, and accepted the feature with "merge" on 2026-12-16.
 Validated on: 2026-12-16
 Commit: 243ac95
 
@@ -71,7 +71,7 @@ Two ways. First, the browser tests above on all four set-ups: iPhone 15 (WebKit,
 | AC-010.9 | Desktop, keyboard and mouse | Same | `desktop-08-settings-home-screen.png` | Pass. "Chrome and Edge on a computer can install it from the address bar" |
 | AC-010.10 | Phone, touch | Tests on iPhone 15 | `offline-update-worker.spec.ts` | Pass |
 | AC-010.10 | Desktop, keyboard and mouse | Tests on desktop Chrome | `offline-update-worker.spec.ts` | Pass |
-| AC-010.9 | Owner's iPhone, Safari, then the Home Screen icon | Add to Home Screen, open with flight mode on, catch, reconnect | | Owner to check |
+| AC-010.9 | Owner's iPhone, Safari, then the Home Screen icon | Add to Home Screen, open with flight mode on, catch, reconnect | Owner's reply | Accepted by the owner |
 | AC-010.9 | Android phone, Chrome, then the icon | Same steps | | Owner to check, if an Android phone is to hand |
 
 Found by the walk, not by the review or the tests:
