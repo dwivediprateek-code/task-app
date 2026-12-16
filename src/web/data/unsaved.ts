@@ -28,7 +28,14 @@ const channel: ChangesChannel = {
   post: () => broadcast?.postMessage("changed"),
   listen: (listener) => {
     if (!broadcast) return () => undefined;
-    const onMessage = () => listener();
+    const onMessage = () => {
+      listener();
+      // AC-010.2: when any tab sends, the other tabs' Unsorted list follows the change.
+      const accountId = pageAccountNow()?.id;
+      if (accountId) {
+        void queryClient.invalidateQueries({ queryKey: ["tasks", "unsorted", accountId] });
+      }
+    };
     broadcast.addEventListener("message", onMessage);
     return () => broadcast.removeEventListener("message", onMessage);
   },
