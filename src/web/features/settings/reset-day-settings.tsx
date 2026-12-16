@@ -17,7 +17,7 @@ export function ResetDaySettings({ accountId }: { accountId: string }) {
   const shownDay = pendingDay ?? serverDay;
 
   async function applyDay(day: number) {
-    if (!online) {
+    if (!online && error === null) {
       document.getElementById("offline-line")?.focus();
       return;
     }

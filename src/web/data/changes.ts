@@ -115,7 +115,9 @@ export function createTaskChanges({
         (answer) => {
           const account = accountId();
           if (!account) return;
-          client.setQueryData(["task", account, input.id], answer.task);
+          client.setQueryData(["task", account, input.id], (old: unknown) =>
+            old && typeof old === "object" ? { ...old, ...answer.task } : answer.task,
+          );
         },
       );
     },

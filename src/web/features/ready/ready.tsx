@@ -229,7 +229,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
 
       {loading && !ready.data ? <p role="status">Loading what's ready…</p> : null}
 
-      {ready.isError && ready.data ? (
+      {online && ready.isError && ready.data ? (
         <p className="ready-stale" role="status">
           This list may be out of date.
         </p>
@@ -237,7 +237,12 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
 
       {ready.isError && !ready.data ? (
         !online ? (
-          <p role="status">{messages.notSavedOnDevice}</p>
+          <div className="ready-problem">
+            <p role="status">{messages.notSavedOnDevice}</p>
+            <Button type="button" onClick={() => void ready.refetch()}>
+              Try again
+            </Button>
+          </div>
         ) : (
           <div className="ready-problem" role="alert">
             <p>Couldn't load what's ready.</p>

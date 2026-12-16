@@ -4,6 +4,15 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Offline catching and Home Screen
+
+- Catch a thought with no connection: it is written to the device first, shows "Waiting to send" at once, and sends in order once the app answers again. Closing the app, tab or phone doesn't lose it.
+- Read Ready, Unsorted, the lists, Projects, a task and a project offline from their last loaded copies, with an "Offline. As of ..." line in the account's time zone. Sorting and the weekly reset wait for a connection, and offline fields and controls stay reachable but say they can't change anything yet.
+- A thought the app refuses shows "Not saved" with Try again and Remove; Remove asks first and works offline. If this browser can't keep thoughts, a line says so and the app keeps them in memory.
+- Signing out, an ended session, another account signing in or up, a new-password link for another account, and a saved copy over 30 days old remove what was kept on the device as the spec says.
+- Add the app to the Home Screen on iPhone or Android using the steps in Settings, with its own icons, name and no browser bars.
+- The app keeps one whole version of its files at a time. A clean tab switches to a new version when it comes back to the front; a tab with typed words or unsaved work shows "A new version is ready" with Reload, and waiting thoughts survive the switch.
+
 ### Places and settings
 
 - Manage your places in Settings: see them in your order with each colour named in words, add up to 8 places (starting with the first unused colour), rename any place other than Anywhere, and pick from the 8 colours — choosing another place's colour swaps the two and says so.

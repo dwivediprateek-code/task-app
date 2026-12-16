@@ -4,29 +4,35 @@ import { accountIdOn, catchByRequest, fileByRequest, placesOn, signUpByHand } fr
 
 allowServiceWorkers();
 
-async function waitForCopies(page: import("@playwright/test").Page, count: number): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(
-          () =>
-            new Promise<number>((resolve, reject) => {
-              const request = indexedDB.open("taskapp");
-              request.onerror = () => reject(request.error);
-              request.onsuccess = () => {
-                const database = request.result;
-                const counted = database.transaction("copies").objectStore("copies").count();
-                counted.onsuccess = () => {
-                  resolve(counted.result);
-                  database.close();
-                };
-                counted.onerror = () => reject(counted.error);
-              };
-            }),
-        ),
-      { timeout: 5000 },
-    )
-    .toBeGreaterThanOrEqual(count);
+async function copyData(page: import("@playwright/test").Page, key: unknown[]): Promise<unknown> {
+  return page.evaluate(
+    (serialized) =>
+      new Promise<unknown>((resolve, reject) => {
+        const request = indexedDB.open("taskapp");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const all = database.transaction("copies").objectStore("copies").getAll();
+          all.onsuccess = () => {
+            const found = (all.result as Array<{ key: string; data: unknown }>).find(
+              (copy) => copy.key === serialized,
+            );
+            database.close();
+            resolve(found?.data);
+          };
+          all.onerror = () => reject(all.error);
+        };
+      }),
+    JSON.stringify(key),
+  );
+}
+
+async function waitForCopy(
+  page: import("@playwright/test").Page,
+  key: unknown[],
+  has: (data: unknown) => boolean,
+): Promise<void> {
+  await expect.poll(async () => has(await copyData(page, key)), { timeout: 5000 }).toBe(true);
 }
 
 test("AC-010.6 and AC-010.9 the worker caches the app files, never answers /api, and opens /ready and a deep link offline from scratch", async ({
@@ -41,11 +47,32 @@ test("AC-010.6 and AC-010.9 the worker caches the app files, never answers /api,
   const thoughtId = await catchByRequest(page, "Worker deep link");
   await page.goto("/ready");
   await expect(page.getByText("Worker ready task", { exact: true })).toBeVisible();
+  await waitForCopy(
+    page,
+    ["tasks", "ready", accountId],
+    (data) =>
+      Array.isArray(data) &&
+      (data as Array<{ words: string }>).some((task) => task.words === "Worker ready task"),
+  );
   await page.goto("/unsorted");
   await expect(page.getByText("Worker deep link", { exact: true })).toBeVisible();
+  await waitForCopy(
+    page,
+    ["tasks", "unsorted", accountId],
+    (data) =>
+      Array.isArray(data) &&
+      (data as Array<{ words: string }>).some((task) => task.words === "Worker deep link"),
+  );
   await page.goto(`/tasks/${thoughtId}`);
   await expect(page.getByLabel("First step")).toHaveValue("Worker deep link");
-  await waitForCopies(page, 5);
+  await waitForCopy(
+    page,
+    ["task", accountId, thoughtId],
+    (data) =>
+      typeof data === "object" &&
+      data !== null &&
+      (data as { words?: string }).words === "Worker deep link",
+  );
   await waitForWorker(page);
   await expect
     .poll(() =>

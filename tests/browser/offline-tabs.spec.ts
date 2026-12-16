@@ -84,12 +84,15 @@ test("AC-010.2 a send whose answer is lost halfway is sent again and kept once",
     startedResolve();
     await route.fetch();
     await gate;
-    await route.fulfill({
-      status: 503,
-      contentType: "application/json",
-      headers: { "taskapp-version": "test" },
-      body: JSON.stringify({ code: "server_error" }),
-    });
+    // Going offline can already abort the browser's waiting route; the client still sees failure.
+    await route
+      .fulfill({
+        status: 503,
+        contentType: "application/json",
+        headers: { "taskapp-version": "test" },
+        body: JSON.stringify({ code: "server_error" }),
+      })
+      .catch(() => undefined);
   });
 
   const box = page.getByLabel("Catch a thought");

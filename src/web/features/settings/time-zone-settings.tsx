@@ -23,7 +23,7 @@ export function TimeZoneSettings({ accountId }: { accountId: string }) {
   );
 
   async function applyZone(zone: string) {
-    if (!online) {
+    if (!online && error === null) {
       document.getElementById("offline-line")?.focus();
       return;
     }

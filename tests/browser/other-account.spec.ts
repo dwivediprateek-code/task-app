@@ -72,6 +72,16 @@ test("AC-001.12 signing out also finds the other account", async ({ page }) => {
 test("AC-001.12 if the browser is back on the first account, this page carries on", async ({
   page,
 }) => {
+  // AC-010.8: with storage blocked the thought is held only in this tab, so another tab's
+  // sign-out and account switch don't share it (AC-010.4), and this tab can still save it.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      configurable: true,
+      get() {
+        throw new DOMException("blocked", "SecurityError");
+      },
+    });
+  });
   const email = await signUpByHand(page);
   await page.route("**/api/tasks", async (route) => {
     if (route.request().method() === "POST") return route.abort();
@@ -81,27 +91,12 @@ test("AC-001.12 if the browser is back on the first account, this page carries o
   await box.fill("Still mine");
   await box.press("Enter");
   await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
-  // Wait until the thought is written to the shared device before another tab signs out.
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<number>((resolve, reject) => {
-            const request = indexedDB.open("taskapp");
-            request.onerror = () => reject(request.error);
-            request.onsuccess = () => {
-              const database = request.result;
-              const count = database.transaction("thoughts").objectStore("thoughts").count();
-              count.onsuccess = () => {
-                resolve(count.result);
-                database.close();
-              };
-              count.onerror = () => reject(count.error);
-            };
-          }),
-      ),
-    )
-    .toBe(1);
+  await expect(
+    page.getByText(
+      "This browser can't keep unsent thoughts. Keep the app open until they're sent.",
+      { exact: true },
+    ),
+  ).toBeVisible();
 
   // The second tab goes to another account, then comes back to this one.
   const second = await page.context().newPage();

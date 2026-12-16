@@ -23,6 +23,7 @@ test("AC-009.1 Settings order, places with colour names, adding, first free colo
     "Weekly reset",
     "Time zone",
     "Account",
+    "Add to Home Screen",
     "Keyboard shortcuts",
   ]);
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
@@ -677,6 +678,7 @@ test("AC-009.12 a place that failed to save is forgotten on sign-out, so the nex
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 
   await use(page.getByRole("button", { name: "Sign out" }));
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await signUpByHand(page);
   await openSettings(page);
   await use(page.getByRole("button", { name: "Add a place" }));

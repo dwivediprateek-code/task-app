@@ -276,14 +276,19 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
       </Link>
 
       {project.isPending && !project.data ? <p role="status">Loading this project…</p> : null}
-      {project.isError && project.data ? (
+      {online && project.isError && project.data ? (
         <p className="projects-stale" role="status">
           This project may be out of date.
         </p>
       ) : null}
       {project.isError && !project.data ? (
         !online && !gone ? (
-          <p role="status">{messages.notSavedOnDevice}</p>
+          <div className="projects-problem">
+            <p role="status">{messages.notSavedOnDevice}</p>
+            <Button type="button" onClick={() => void project.refetch()}>
+              Try again
+            </Button>
+          </div>
         ) : (
           <div className="projects-problem" role="alert">
             <p>{gone ? "That project is gone." : "Couldn't load this project."}</p>

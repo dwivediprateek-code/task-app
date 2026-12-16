@@ -187,15 +187,19 @@ test("AC-002.1 on a phone File it stays above the visible edge", async ({
   await expect(page.getByLabel("First step")).toHaveValue("Newer thought");
 });
 
-test("AC-002.6 a failed load of loose ends says so and offers Try again", async ({ page }) => {
+test("AC-002.6, AC-010.6 a failed load of loose ends waits for a connection", async ({
+  page,
+  context,
+}) => {
   await signUpByHand(page);
-  await page.route("**/api/tasks?state=unsorted", (route) => route.abort());
+  await context.route("**/api/**", (route) => route.abort());
   await page.goto("/sort");
-  await expect(page.getByText("Couldn't load your loose ends.")).toBeVisible();
+  await expect(page.getByText("Sorting needs a connection.")).toBeVisible();
   await expect(page.getByText("All sorted")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to Ready" })).toBeVisible();
 
-  await page.unroute("**/api/tasks?state=unsorted");
-  await page.getByRole("button", { name: "Try again" }).click();
+  await context.unroute("**/api/**");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Sorting needs a connection.")).toHaveCount(0);
   await expect(page.getByText("All sorted")).toBeVisible();
 });

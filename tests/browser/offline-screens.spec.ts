@@ -97,7 +97,8 @@ async function checkUnavailable(
   await control.focus();
   await expect(control).toBeFocused();
   const before = requests();
-  await control.dispatchEvent("click");
+  // A plain DOM click: Playwright's Firefox dispatchEvent on a checkbox crashes the content process.
+  await control.evaluate((element) => (element as HTMLElement).click());
   await expect(page.locator("#offline-line")).toBeFocused();
   expect(requests()).toBe(before);
 }
@@ -549,7 +550,8 @@ test("AC-010.6 Settings offline: server-backed controls unavailable, the shortcu
   const shortcuts = page.getByLabel("Keyboard shortcuts on this device");
   const before = await shortcuts.isChecked();
   await shortcuts.click();
-  await expect(shortcuts).toHaveJSProperty("checked", !before);
+  if (before) await expect(shortcuts).not.toBeChecked();
+  else await expect(shortcuts).toBeChecked();
   await shortcuts.click();
   expect(requests()).toBe(0);
   await expectAccessible();

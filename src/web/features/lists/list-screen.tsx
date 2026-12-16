@@ -186,14 +186,19 @@ export function ListScreen({
         </p>
       ) : null}
       {listData.isPending && !listData.data ? <p role="status">Loading this list…</p> : null}
-      {listData.isError && listData.data ? (
+      {online && listData.isError && listData.data ? (
         <p className="list-stale" role="status">
           This list may be out of date.
         </p>
       ) : null}
       {listData.isError && !listData.data ? (
         !online ? (
-          <p role="status">{messages.notSavedOnDevice}</p>
+          <div className="list-problem">
+            <p role="status">{messages.notSavedOnDevice}</p>
+            <Button type="button" onClick={() => void listData.refetch()}>
+              Try again
+            </Button>
+          </div>
         ) : (
           <div className="list-problem" role="alert">
             <p>Couldn't load this list.</p>

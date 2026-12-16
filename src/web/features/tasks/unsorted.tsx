@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { messages } from "../../../shared/messages.ts";
 import { useConnection } from "../../data/connection.ts";
@@ -11,7 +11,7 @@ import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import type { TasksProps } from "./types.ts";
 import "./tasks.css";
 
-function SavedThought({
+const SavedThought = memo(function SavedThought({
   accountId,
   thought,
 }: {
@@ -38,7 +38,7 @@ function SavedThought({
       ) : null}
     </li>
   );
-}
+});
 
 export function Unsorted({ accountId, unsaved }: TasksProps) {
   const { queue } = useUnsavedThoughts(unsaved);
@@ -76,7 +76,7 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
 
       {list.isPending && nothing ? <p role="status">Loading your thoughts…</p> : null}
 
-      {list.isError && list.data ? (
+      {online && list.isError && list.data ? (
         <p className="thoughts-stale" role="status">
           This list may be out of date.
         </p>
@@ -84,7 +84,12 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
 
       {list.isError && !list.data ? (
         !online ? (
-          <p role="status">{messages.notSavedOnDevice}</p>
+          <div className="thoughts-problem">
+            <p role="status">{messages.notSavedOnDevice}</p>
+            <Button type="button" onClick={() => void list.refetch()}>
+              Try again
+            </Button>
+          </div>
         ) : (
           <div className="thoughts-problem" role="alert">
             <p>Couldn't load your thoughts.</p>

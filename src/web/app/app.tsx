@@ -162,11 +162,12 @@ export function App() {
   }
 
   /** AC-010.4: confirmed sign-out removes thoughts and screen state from this device. */
-  function signedOut() {
+  async function signedOut() {
     unsaved.discard();
     forgetScreenState();
     forgetPageAccount();
-    void clearSavedCopies();
+    // Do not show sign-in until the saved account and copies are gone from the device.
+    await clearSavedCopies();
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
     forgetAccountLists();

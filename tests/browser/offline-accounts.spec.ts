@@ -303,6 +303,10 @@ test("AC-010.5 offline, the sign-in form says it is offline, cannot send, and be
 
   await page.context().clearCookies();
   await page.unroute("**/api/tasks");
+  // Let the server first say the session ended, so the device no longer has a saved account.
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByText("1 thought is waiting.", { exact: false })).toBeVisible();
   let sessionGets = 0;
   page.on("request", (request) => {
     if (request.method() === "GET" && new URL(request.url()).pathname === "/api/session") {

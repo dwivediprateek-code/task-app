@@ -267,10 +267,10 @@ function TaskForm({
       ([name, value]) => value === applied.current[name as keyof typeof applied.current],
     );
     const next = {
-      words: task.words,
-      note: task.note,
-      placeId: task.placeId,
-      projectId: task.projectId,
+      words: task.words ?? applied.current.words,
+      note: task.note ?? applied.current.note,
+      placeId: task.placeId ?? applied.current.placeId,
+      projectId: task.projectId ?? applied.current.projectId,
       due: task.dueOn ?? "",
       bringBack: task.bringBackOn ?? "",
       openedAs: task.state,
@@ -280,11 +280,11 @@ function TaskForm({
     );
     applied.current = next;
     if (!clean || !changed) return;
-    setWords(task.words);
-    setNote(task.note);
-    setPlaceId(task.placeId);
-    setProjectId(task.projectId);
-    setOpenedAs(task.state);
+    setWords(next.words);
+    setNote(next.note);
+    setPlaceId(next.placeId);
+    setProjectId(next.projectId);
+    setOpenedAs(next.openedAs);
     setDraft((now) => {
       if (
         now.due === (task.dueOn ?? "") &&
@@ -764,6 +764,9 @@ export function TaskPage({ accountId }: { accountId: string }) {
       return (
         <section className="task-missing">
           <p role="status">{messages.notSavedOnDevice}</p>
+          <Button type="button" onClick={() => void task.refetch()}>
+            Try again
+          </Button>
         </section>
       );
     }

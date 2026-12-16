@@ -61,9 +61,15 @@ export function AppLayout({
     return queryClient.getQueryCache().subscribe(update);
   }, [queryClient, at.pathname]);
 
-  // AC-010.6: when the app answers again, the line goes and the screen refreshes in place.
+  // AC-010.6: when the app answers again, the line goes and each screen that failed while
+  // offline refreshes in place. Healthy answers don't refetch, or one failing route that flips
+  // the connection back offline would make a loop.
   useEffect(() => {
-    if (!wasOnline.current && online) void queryClient.invalidateQueries();
+    if (!wasOnline.current && online) {
+      void queryClient.invalidateQueries({
+        predicate: (query) => query.state.status === "error",
+      });
+    }
     wasOnline.current = online;
   }, [online, queryClient]);
 

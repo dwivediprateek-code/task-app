@@ -60,7 +60,14 @@ test("AC-003.9 counts match the lists", async ({ page, use }) => {
 
 test("AC-003.9 a failed count says so, keeps the links and offers Try again", async ({ page }) => {
   await signUpByHand(page);
-  await page.route("**/api/tasks/counts", (route) => route.abort());
+  await page.route("**/api/tasks/counts", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      headers: { "taskapp-version": "test" },
+      body: JSON.stringify({ code: "bad_request" }),
+    }),
+  );
   await page.goto("/more");
   await expect(page.getByText("Couldn't load the counts.")).toBeVisible();
   await expect(page.getByRole("link", { name: "With others —" })).toBeVisible();

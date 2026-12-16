@@ -29,6 +29,7 @@ One server program sends the screens and answers their requests. There are no ot
 | `src/web/ui` | Buttons, fields, colours, and the rows shared by more than one screen | `shared` |
 | `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card, ticks, projects, the "What's next" queue, the account's day, the date fields and the weekly reset | `shared` |
 | `src/web/features/<area>` | Screens | `shared`, `web/ui`, `web/data` |
+| `src/web/service-worker` | The worker at `/sw.js`, scope `/`, keeping one whole version of the app's files for offline opening. It never answers `/api` | `shared` only |
 | `src/web/app` | Menu, addresses, shortcuts | Everything in `web` |
 | `migrations` | Numbered SQL files | |
 
@@ -40,6 +41,7 @@ One server program sends the screens and answers their requests. There are no ot
 |---|---|
 | Everything that matters | PostgreSQL |
 | Unsent thoughts, last loaded lists | The device, kept apart by account (feature 010) |
+| The app's files for offline opening | Cache Storage, one cache per whole version, no account data (ADR 0010) |
 | A half-filled card | Memory only. Leaving asks first |
 | Stuck, overdue, coming back, order, counts | Worked out when shown, never stored |
 | The day it is, and the account's time zone | The server works it out and sends it with every answer (`taskapp-today`); the browser keeps it for the screens |
@@ -103,6 +105,10 @@ The live database uses the container's own `pg_dump` and `pg_restore`, so moving
 - The server sends the day it is with every task and project answer, so a device set to another time zone never decides which day it is.
 - "Bring back on" for a Later task is applied when that account's lists are next loaded. It gives the same result however often it runs, and works if the computer was off that day. A Later project's tasks wait for the project instead.
 - At server start and once a day, the server removes Trash older than 30 days in small batches. Old sessions, failed tries over an hour old and reset links past their hour are removed at start and every hour.
+
+## Offline files and versions
+
+Every server answer carries `taskapp-version`, read once at start from `dist/web/version.json` (`"dev"` when missing). `/sw.js`, `/version.json` and the manifest are sent `no-cache`. The worker stays at `/sw.js` with scope `/` (ADR 0010), serves only its own version's cache, and never answers `/api`. A newer answer tells a page to update the worker; a clean tab switches to the new version as a whole when it comes back to the front, while a tab with typed or unsaved work shows "A new version is ready" with Reload. The worker's off switch is a release that deletes its caches and unregisters; see [LIVE.md](../docs/LIVE.md).
 
 ## Changes sent by a device
 

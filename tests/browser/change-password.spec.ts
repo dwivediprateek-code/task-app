@@ -31,14 +31,20 @@ test("AC-007.1 changing the password signs out another browser and keeps its wai
   await expect(otherPage.getByRole("heading", { name: "Unsorted" })).toBeVisible();
 
   // This other device cannot save its thought yet, so the thought waits there.
+  let attempts = 0;
   await otherPage.route("**/api/tasks", async (route) => {
-    if (route.request().method() === "POST") return route.abort();
+    if (route.request().method() === "POST") {
+      await route.abort();
+      attempts += 1;
+      return;
+    }
     return route.continue();
   });
   await otherPage.getByLabel("Catch a thought").fill("Waiting through the change");
   await otherPage.getByLabel("Catch a thought").press("Enter");
   await expect(otherPage.getByText("Waiting to send", { exact: true })).toBeVisible();
-  await otherPage.unroute("**/api/tasks");
+  await expect.poll(() => attempts).toBeGreaterThan(0);
+  await expect(otherPage.getByText("Waiting to send", { exact: true })).toBeVisible();
 
   await openSettings(page);
   await use(page.getByRole("button", { name: "Change password" }));
@@ -72,6 +78,10 @@ test("AC-007.1 changing the password signs out another browser and keeps its wai
   await expect(otherPage.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
   await expect(otherPage.getByText("Waiting through the change")).toBeVisible();
   await expect(otherPage.getByText("Not saved", { exact: true })).toHaveCount(0);
+  await otherPage.unroute("**/api/tasks");
+  await otherPage.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(otherPage.getByText("Waiting to send", { exact: true })).toHaveCount(0);
+  await expect(otherPage.getByText("Waiting through the change")).toBeVisible();
   await other.close();
 });
 
@@ -180,7 +190,10 @@ test("AC-007.2 no answer says the password may have changed, keeps what was type
   await expect(page.getByLabel("New password")).toHaveValue("a brand new password");
 
   await use(page.getByRole("button", { name: "Save password" }));
-  await expect(page.getByRole("status")).toHaveText(changedMessage);
+  await expect(page.locator(".settings-change-password .settings-status")).toHaveText(
+    changedMessage,
+  );
+  await expect(page.locator("#offline-line")).toHaveCount(0);
   expect(attempts).toBe(2);
   await page.unroute("**/api/password");
 });

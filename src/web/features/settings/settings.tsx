@@ -29,7 +29,7 @@ export function Settings({
 }: {
   account: Account;
   unsaved: UnsavedThoughts;
-  onSignedOut: () => void;
+  onSignedOut: () => void | Promise<void>;
 }) {
   const queue = useUnsavedThoughts(unsaved);
   const online = useConnection().online;
@@ -50,7 +50,7 @@ export function Settings({
     const answer = await signOutHere();
     setSigningOut(false);
     if (answer.ok || (answer.status === 401 && answer.code === "signed_out")) {
-      onSignedOut();
+      await onSignedOut();
       return;
     }
     setAsking(false);
@@ -63,7 +63,14 @@ export function Settings({
     <section className="settings">
       <h1>Settings</h1>
 
-      {missingSettings ? <p role="status">{messages.notSavedOnDevice}</p> : null}
+      {missingSettings ? (
+        <div className="settings-problem">
+          <p role="status">{messages.notSavedOnDevice}</p>
+          <Button type="button" variant="quiet" onClick={() => void settings.refetch()}>
+            {messages.tryAgain}
+          </Button>
+        </div>
+      ) : null}
 
       {queue.waiting > 0 ? (
         <section className="settings-unsent" aria-label="Unsent thoughts">

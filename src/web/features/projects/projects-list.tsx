@@ -81,14 +81,19 @@ export function ProjectsList({
       <h1>Projects</h1>
 
       {projects.isPending && !projects.data ? <p role="status">Loading projects…</p> : null}
-      {projects.isError && projects.data ? (
+      {online && projects.isError && projects.data ? (
         <p className="projects-stale" role="status">
           These projects may be out of date.
         </p>
       ) : null}
       {projects.isError && !projects.data ? (
         !online ? (
-          <p role="status">{messages.notSavedOnDevice}</p>
+          <div className="projects-problem">
+            <p role="status">{messages.notSavedOnDevice}</p>
+            <Button type="button" onClick={() => void projects.refetch()}>
+              Try again
+            </Button>
+          </div>
         ) : (
           <div className="projects-problem" role="alert">
             <p>Couldn't load the projects.</p>

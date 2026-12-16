@@ -1,5 +1,6 @@
 .button {
-  min-height: var(--touch);
+  /* +1px covers Firefox's subpixel layout, which can land a 44px flex button just under 44. */
+  min-height: calc(var(--touch) + 1px);
   padding: 0 1rem;
   border: 1px solid var(--ink);
   border-radius: 6px;

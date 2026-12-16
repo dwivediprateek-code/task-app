@@ -8,7 +8,7 @@
 | 4 | We write our own sign-in and get it wrong | Low | High | Small, uses only standard parts, and got independent reviews for 001 and 007 (ADR 0005) | Any change to sign-in, reset links or removal |
 | 5 | The app upsets your other apps on this computer | Low | High | Own ports, containers, cookies and link, and no settings that act on the whole computer name | When adding another app or changing a link (001 and 008 checked) |
 | 6 | Your other apps can receive this app's sign-in cookie, because they share a computer name | Certain, low harm | Low now | Fine while every app is yours | Must change before anyone else's data |
-| 7 | iPhone clears unsent thoughts | Low | Medium | Home Screen install, and a "Waiting to send" mark | Feature 010 |
+| 7 | iPhone clears unsent thoughts | Low | Medium | Thoughts are written to the device before sending, Home Screen install lowers the risk, and a "Waiting to send" mark shows what is waiting | After feature 010 on the owner's iPhone |
 | 8 | Real Safari behaves differently from the test version | Medium | Medium | The owner tries each feature on a real iPhone | Every feature |
 | 9 | The weekly reset feels like homework | Medium | High | Limits in R-010, and the success measure shows it early | Four weeks into real use |
 | 10 | A lost-answer tick retry re-ticks a task another device just undid | Low | Low | Accepted in the design: only undo is protected by `undoes`, and a retry carries this device's change ID | If ticks and undos start racing in real use |
@@ -30,5 +30,4 @@
 |---|---|---|
 | Node 22 stops getting security fixes on 30 April 2027 | Unfixed security holes, shared with your other apps on this computer | March 2027 |
 | TypeScript stays at 6 until the boundary checker supports 7.1 | Slower checks, nothing a person sees | When it's released |
-| No offline catching until feature 010 | A thought added with no connection stays on screen as "Not saved", and is lost if the app closes | Feature 010 |
 | Parked duties in D-029 | None can wait past the first account that isn't the owner's | That account |

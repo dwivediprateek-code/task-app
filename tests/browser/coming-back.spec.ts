@@ -70,21 +70,24 @@ test("AC-005.5 Coming back is soonest first, says where each returns, and opens 
   await expect(page.locator(`[data-list-task="${laterTask}"] .list-meta`)).toContainText("back");
 });
 
-test("AC-005.5 an empty list and a failed load read as the other lists do", async ({
-  page,
-  use,
-}) => {
+test("AC-005.5 an empty list and a failed load read as the other lists do", async ({ page }) => {
   await signUpByHand(page);
-  await page.goto("/coming-back");
-  await expect(page.getByText("Nothing is coming back.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Go to Unsorted" })).toBeVisible();
-
-  await page.route(/state=coming_back/, (route) => route.abort());
+  await page.route(/state=coming_back/, (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      headers: { "taskapp-version": "test" },
+      body: JSON.stringify({ code: "bad_request" }),
+    }),
+  );
   await page.goto("/more");
   await page.getByRole("link", { name: /Coming back/ }).click();
   await expect(page.getByText("Couldn't load this list.")).toBeVisible();
-  await use(page.getByRole("button", { name: "Try again" }));
-  await expect(page.getByText("Couldn't load this list.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.unroute(/state=coming_back/);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("Nothing is coming back.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to Unsorted" })).toBeVisible();
 });
 
 test("AC-005.8 Done and Trash never call a task overdue", async ({ page }) => {

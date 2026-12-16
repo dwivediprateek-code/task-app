@@ -57,3 +57,7 @@ It creates the live database container and volume, writes the settings files and
 ## Right now
 
 The preview keeps its own link and data at https://prateek-ubuntu.tailbfa444.ts.net:10443. See [PREVIEW.md](PREVIEW.md).
+
+## Off switch for offline files
+
+If a release ever needs to stop using offline files, keep the worker at `/sw.js` with scope `/` and replace `src/web/service-worker/sw.ts` with a worker that deletes the `taskapp-app-` caches and unregisters itself. Ship it through the normal `livectl update` path. The address and scope never change (ADR 0010); stored thoughts stay on each device until sent, refused, removed or discarded.

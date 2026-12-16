@@ -69,11 +69,17 @@ test("AC-003.7 a task changed on another device says so and is left alone", asyn
 
 test("AC-003.7 an empty Trash and a failed load say so", async ({ page }) => {
   await signUpByHand(page);
-  await page.goto("/trash");
-  await expect(page.getByText("Trash is empty.")).toBeVisible();
-  await page.route("**/api/tasks?state=trashed", (route) => route.abort());
+  await page.route("**/api/tasks?state=trashed", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      headers: { "taskapp-version": "test" },
+      body: JSON.stringify({ code: "bad_request" }),
+    }),
+  );
   await page.goto("/trash");
   await expect(page.getByText("Couldn't load this list.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.unroute("**/api/tasks?state=trashed");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Trash is empty.")).toBeVisible();

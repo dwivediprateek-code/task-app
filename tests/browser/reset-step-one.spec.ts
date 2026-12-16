@@ -123,7 +123,12 @@ test("AC-006.3 a thought still waiting to save stops the step clearing, and says
   await page.route("**/api/tasks", (route) => {
     const request = route.request();
     if (request.method() === "POST" && new URL(request.url()).pathname === "/api/tasks") {
-      return route.abort();
+      return route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        headers: { "taskapp-version": "test" },
+        body: JSON.stringify({ code: "bad_request" }),
+      });
     }
     return route.continue();
   });

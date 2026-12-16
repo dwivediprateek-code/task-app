@@ -46,17 +46,21 @@ test("AC-003.4 Take it back asks for a place and makes it Ready", async ({ page,
 
 test("AC-003.4 an empty list and a failed load say so", async ({ page }) => {
   await signUpByHand(page);
-  await page.goto("/with-others");
-  await expect(page.getByText("Nothing is with anyone.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Go to Unsorted" })).toBeVisible();
-
-  await page.route("**/api/tasks?state=with_others", (route) => route.abort());
+  await page.route("**/api/tasks?state=with_others", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      headers: { "taskapp-version": "test" },
+      body: JSON.stringify({ code: "bad_request" }),
+    }),
+  );
   await page.goto("/with-others");
   await expect(page.getByText("Couldn't load this list.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.unroute("**/api/tasks?state=with_others");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Nothing is with anyone.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go to Unsorted" })).toBeVisible();
 });
 
 test("AC-003.4 a failed action keeps the row and offers Try again", async ({ page, use }) => {

@@ -25,14 +25,19 @@ export function More({ accountId }: { accountId: string }) {
       <h1>More</h1>
 
       {counts.isPending && !counts.data ? <p role="status">Loading counts…</p> : null}
-      {counts.isError && counts.data ? (
+      {online && counts.isError && counts.data ? (
         <p className="more-stale" role="status">
           These counts may be out of date.
         </p>
       ) : null}
       {counts.isError && !counts.data ? (
         !online ? (
-          <p role="status">{messages.notSavedOnDevice}</p>
+          <div className="more-problem">
+            <p role="status">{messages.notSavedOnDevice}</p>
+            <Button type="button" onClick={() => void counts.refetch()}>
+              Try again
+            </Button>
+          </div>
         ) : (
           <div className="more-problem" role="alert">
             <p>Couldn't load the counts.</p>

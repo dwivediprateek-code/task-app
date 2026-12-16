@@ -179,7 +179,14 @@ function inspect(reg: ServiceWorkerRegistration): void {
     worker.addEventListener("statechange", () => {
       if (worker.state === "installed" && navigator.serviceWorker.controller) {
         // The registration's `waiting` slot is filled just after this event in some browsers.
-        setTimeout(() => void handleWaiting(), 0);
+        const notice = (tries: number): void => {
+          if (reg.waiting) {
+            void handleWaiting();
+            return;
+          }
+          if (tries < 40) setTimeout(() => notice(tries + 1), 25);
+        };
+        notice(0);
       }
     });
   });
