@@ -311,10 +311,17 @@ export function createUnsavedThoughts({
       };
       records = [...records, record].sort(compareThoughtOrder);
       pendingWrites.add(record.id);
+      // AC-010.1: the write starts now, in the same moment as the catch, not after other device
+      // work, so a reload or close straight after can't beat it. Writing the same record twice is
+      // harmless, and the queue below waits for this one.
+      const early = store.putThought(record).then(
+        () => true,
+        () => false,
+      );
       notify();
       const written = serial(async () => {
         try {
-          await store.putThought(record);
+          if (!(await early)) await store.putThought(record);
         } catch {
           // The thought stays in memory; a browser that can't keep it says so (AC-010.8).
         }

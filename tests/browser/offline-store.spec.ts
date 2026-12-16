@@ -1,4 +1,5 @@
 import { expect, test } from "./app-test.ts";
+import { blockTaskPosts } from "./offline.ts";
 import { aFreshEmail, signUpByHand } from "./setup.ts";
 
 test("AC-010.1 the device database is opened when the app starts", async ({ page }) => {
@@ -62,4 +63,26 @@ test("AC-010.1 a waiting thought written to the device survives a reload and sav
   await expect(page.getByText("Waiting to send", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
   await expect(page.getByText("Kept on device")).toHaveCount(1);
+});
+
+test("AC-010.1 a thought is on the device even when the tab is closed straight after catching it", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signUpByHand(page);
+  // The server refuses the send for now, so the thought can only be on the device.
+  await blockTaskPosts(context, baseURL, true);
+  const tab = await context.newPage();
+  await tab.goto("/unsorted");
+  const box = tab.getByLabel("Catch a thought");
+  await box.fill("Caught just before closing");
+  await box.press("Enter");
+  // No wait: the tab goes at once, as when the app is closed straight after.
+  await tab.close();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Unsorted" })).toBeVisible();
+  await expect(page.getByText("Caught just before closing")).toBeVisible();
+  await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
 });

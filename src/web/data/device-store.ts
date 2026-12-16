@@ -151,7 +151,13 @@ export async function openIdbStore(): Promise<DeviceStore> {
       return list.sort(compareThoughtOrder);
     },
     async putThought(thought) {
-      await database.put("thoughts", { ...thought });
+      // AC-010.1: committed at once rather than when the page next idles, so a thought is on the
+      // device as early as the browser allows.
+      const tx = database.transaction("thoughts", "readwrite", { durability: "strict" });
+      const written = tx.store.put({ ...thought });
+      // Older browsers without commit() still finish the write when the page idles.
+      if (typeof tx.commit === "function") tx.commit();
+      await Promise.all([written, tx.done]);
     },
     async deleteThought(id) {
       await database.delete("thoughts", id);
