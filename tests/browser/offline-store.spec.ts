@@ -1,0 +1,39 @@
+import { expect, test } from "./app-test.ts";
+import { aFreshEmail, signUpByHand } from "./setup.ts";
+
+test("AC-010.1 the device database is opened when the app starts", async ({ page }) => {
+  await signUpByHand(page);
+  const shape = await page.evaluate(async () => {
+    const databases = await indexedDB.databases();
+    const found = databases.find((entry) => entry.name === "taskapp");
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("taskapp");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    const stores = [...database.objectStoreNames];
+    const version = database.version;
+    database.close();
+    return { found: !!found, version, stores: stores.sort() };
+  });
+  expect(shape).toEqual({ found: true, version: 1, stores: ["copies", "meta", "thoughts"] });
+});
+
+test("AC-010.6, AC-010.8 with IndexedDB blocked the app still runs and catches a thought", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      configurable: true,
+      get() {
+        throw new DOMException("blocked", "SecurityError");
+      },
+    });
+  });
+  const email = aFreshEmail();
+  await signUpByHand(page, email);
+  await page.getByLabel("Catch a thought").fill("Caught without a database");
+  await page.getByLabel("Catch a thought").press("Enter");
+  await expect(page.getByText("Caught without a database")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
+});
