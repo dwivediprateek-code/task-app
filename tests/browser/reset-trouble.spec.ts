@@ -23,11 +23,23 @@ import {
 
 /** AC-006.13: what the reset does when a save fails, or another device gets there first. */
 
-/** Cuts off the first matching change, as a lost connection would, and lets the rest through. */
+/**
+ * The server refuses the change. A lost connection or a server error would turn the whole app
+ * offline instead (AC-010.6), and the weekly reset then says it needs a connection.
+ */
+function refuse(route: Route): Promise<void> {
+  return route.fulfill({
+    status: 400,
+    headers: { "taskapp-version": "test" },
+    json: { code: "bad_request" },
+  });
+}
+
+/** Refuses the first matching change, and lets the rest through. */
 async function failOnce(
   page: Page,
   url: string | RegExp,
-  answer: (route: Route) => Promise<void> = (route) => route.abort(),
+  answer: (route: Route) => Promise<void> = refuse,
 ): Promise<void> {
   let failed = false;
   await page.route(url, (route) => {
@@ -105,9 +117,7 @@ test("AC-006.13 a failed delete can't reach the next item when another device an
   const second = await laterTask(page, "Must stay");
   await openStepFive(page);
 
-  await failOnce(page, "**/api/tasks/*/move", (route) =>
-    route.fulfill({ status: 500, json: { code: "server_error" } }),
-  );
+  await failOnce(page, "**/api/tasks/*/move", refuse);
   await use(page.getByRole("button", { name: "Delete, Failed to delete" }));
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 
@@ -197,7 +207,11 @@ test("AC-006.7 a place that has gone is asked for again", async ({ page, use }) 
   await laterTask(page, "Needs a place");
   await openStepFive(page);
   await failOnce(page, "**/api/tasks/*/move", (route) =>
-    route.fulfill({ status: 404, json: { code: "place_not_found" } }),
+    route.fulfill({
+      status: 404,
+      headers: { "taskapp-version": "test" },
+      json: { code: "place_not_found" },
+    }),
   );
 
   await use(page.getByRole("button", { name: "Make ready, Needs a place" }));
@@ -469,7 +483,7 @@ test("AC-006.3 sorting the last card after a failed skip clears the step instead
   expect((await resetViewOn(page)).reset?.results[0]).toBe("clear");
 });
 
-test("AC-006.13 a question whose answer was saved but never heard closes, and the step goes on", async ({
+test("AC-006.13 and AC-010.6 an answer saved but never heard says the reset needs a connection, then the step goes on", async ({
   page,
   use,
 }) => {
@@ -481,7 +495,8 @@ test("AC-006.13 a question whose answer was saved but never heard closes, and th
   await expect(question).toBeVisible();
   await failOnce(page, "**/api/projects/*/move", loseTheAnswer);
   await use(question.getByRole("button", { name: "Delete them too" }));
-  await expect(question.getByText("Not saved. Nothing has changed.")).toBeVisible();
+  // A lost answer is a lost connection, so the whole reset waits for one (AC-010.6).
+  await expect(page.getByText("The weekly reset needs a connection.")).toBeVisible();
   expect((await getProjectByRequest(page, id)).state).toBe("trashed");
 
   await comeBackTo(page);
@@ -519,9 +534,7 @@ test("AC-006.13 step 1 stops asking when its list can't be read again", async ({
   await page.goto("/reset/step");
   await waitForHeading(page, "Sort every loose end");
   await catchByRequest(page, "Caught elsewhere");
-  await page.route("**/api/tasks?state=unsorted", (route) =>
-    route.fulfill({ status: 500, json: { code: "server_error" } }),
-  );
+  await page.route("**/api/tasks?state=unsorted", refuse);
   let sent = 0;
   await page.route("**/api/resets/*/steps/1", (route) => {
     sent += 1;

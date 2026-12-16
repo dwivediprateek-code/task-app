@@ -37,7 +37,8 @@
 .ready-start {
   display: inline-flex;
   align-items: center;
-  min-height: var(--touch);
+  /* One pixel over, as buttons do: Firefox can lay a 44-pixel box out a hair short. */
+  min-height: calc(var(--touch) + 1px);
   padding: 0 1rem;
   border: 1px solid var(--ink);
   border-radius: 6px;

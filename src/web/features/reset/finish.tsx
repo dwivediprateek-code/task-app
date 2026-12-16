@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
-import { addDays } from "../../../shared/day.ts";
 import { weekdayDay } from "../../../shared/reset-weeks.ts";
 import type { ResetView } from "../../data/resets.ts";
 import { useToday } from "../../data/today.ts";
@@ -44,7 +43,7 @@ export function ResetFinish({
       ) : (
         <p>
           You're reset. It counts for the week of {weekdayDay(week, today)}. The next one is{" "}
-          {weekdayDay(addDays(week, 7), today)}.
+          {weekdayDay(view.week.nextStartsOn, today)}.
         </p>
       )}
 
