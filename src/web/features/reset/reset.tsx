@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { messages } from "../../../shared/messages.ts";
 import { type StepResult, stepTitles } from "../../../shared/reset-steps.ts";
 import { weekdayDay } from "../../../shared/reset-weeks.ts";
+import { useConnection } from "../../data/connection.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
 import { noteResetSeen, resetSeenHere } from "../../data/reset-session.ts";
 import type { ResetView } from "../../data/resets.ts";
@@ -153,6 +155,7 @@ export function Reset({
   }) => ReactNode;
 }) {
   const view = useResetView(accountId);
+  const online = useConnection().online;
   const fine = useMedia("(hover: hover) and (pointer: fine)");
   const navigate = useNavigate();
   const [ending, setEnding] = useState<Ending | null>(null);
@@ -206,6 +209,18 @@ export function Reset({
     }
     lastStep.current = key;
   }, [openResetId, stepNow, resetResults]);
+
+  if (!online) {
+    return (
+      <section className="reset">
+        <h1>Weekly reset</h1>
+        <p role="status">{messages.weeklyResetNeedsConnection}</p>
+        <p className="reset-back">
+          <Link to="/ready">Go to Ready</Link>
+        </p>
+      </section>
+    );
+  }
 
   if (view.isPending && !view.data) {
     return (

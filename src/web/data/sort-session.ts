@@ -405,7 +405,7 @@ export function createSortSession({
         notify();
         return;
       }
-      if (!card && !ending) openNext();
+      if (!card && (!ending || eligible().length > 0)) openNext();
       notify();
     },
     setMode(mode) {

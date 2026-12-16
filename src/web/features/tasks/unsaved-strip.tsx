@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { messages } from "../../../shared/messages.ts";
+import { useConnection } from "../../data/connection.ts";
 import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { AskDialog } from "../../ui/ask-dialog.tsx";
 import { Button } from "../../ui/button.tsx";
@@ -10,6 +11,7 @@ import { Button } from "../../ui/button.tsx";
  */
 export function UnsavedStrip({ unsaved }: { unsaved: UnsavedThoughts }) {
   const { queue, waiting, refused, heldInMemory } = useUnsavedThoughts(unsaved);
+  const online = useConnection().online;
   const [removing, setRemoving] = useState<string | null>(null);
   const waitingOnly = waiting - refused;
   const refusedThoughts = queue.filter((thought) => thought.status === "refused");
@@ -33,7 +35,12 @@ export function UnsavedStrip({ unsaved }: { unsaved: UnsavedThoughts }) {
             <li key={thought.id}>
               <span className="unsaved-words">{thought.words}</span>
               <span className="unsaved-state">{messages.notSaved}</span>
-              <Button type="button" variant="quiet" onClick={() => unsaved.retry(thought.id)}>
+              <Button
+                type="button"
+                variant="quiet"
+                needsConnection={!online}
+                onClick={() => unsaved.retry(thought.id)}
+              >
                 {messages.tryAgain}
               </Button>
               <Button type="button" variant="quiet" onClick={() => setRemoving(thought.id)}>

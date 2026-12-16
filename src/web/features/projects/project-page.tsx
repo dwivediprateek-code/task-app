@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { bringBackWords } from "../../../shared/dates.ts";
+import { messages } from "../../../shared/messages.ts";
 import {
   checkProject,
   deleteQuestion,
@@ -8,6 +9,7 @@ import {
   isStuck,
   projectLine,
 } from "../../../shared/projects.ts";
+import { useConnection } from "../../data/connection.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import type { ProjectState, ProjectTask } from "../../data/projects.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
@@ -77,6 +79,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
   const project = useProject(accountId, id);
   const at = useLocation();
   const navigate = useNavigate();
+  const online = useConnection().online;
   const today = useToday();
   const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
   const ticked = useTicked();
@@ -279,14 +282,18 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
         </p>
       ) : null}
       {project.isError && !project.data ? (
-        <div className="projects-problem" role="alert">
-          <p>{gone ? "That project is gone." : "Couldn't load this project."}</p>
-          {gone ? null : (
-            <Button type="button" onClick={() => void project.refetch()}>
-              Try again
-            </Button>
-          )}
-        </div>
+        !online && !gone ? (
+          <p role="status">{messages.notSavedOnDevice}</p>
+        ) : (
+          <div className="projects-problem" role="alert">
+            <p>{gone ? "That project is gone." : "Couldn't load this project."}</p>
+            {gone ? null : (
+              <Button type="button" onClick={() => void project.refetch()}>
+                Try again
+              </Button>
+            )}
+          </div>
+        )
       ) : null}
 
       {project.data ? (
@@ -294,7 +301,12 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
           <div className="project-head">
             <h1>{project.data.name}</h1>
             {editing ? null : (
-              <Button type="button" variant="quiet" onClick={startEditing}>
+              <Button
+                type="button"
+                variant="quiet"
+                needsConnection={!online}
+                onClick={startEditing}
+              >
                 Edit
               </Button>
             )}
@@ -306,13 +318,19 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
 
           {editing ? null : project.data.state === "active" ? (
             <div className="project-actions">
-              <Button type="button" disabled={moving} onClick={() => void moveTo("finished")}>
+              <Button
+                type="button"
+                disabled={moving}
+                needsConnection={!online}
+                onClick={() => void moveTo("finished")}
+              >
                 Finish
               </Button>
               <Button
                 type="button"
                 variant="quiet"
                 disabled={moving}
+                needsConnection={!online}
                 onClick={() => void moveTo("later")}
               >
                 Move to Later
@@ -321,6 +339,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
                 type="button"
                 variant="quiet"
                 disabled={moving}
+                needsConnection={!online}
                 onClick={() => void moveTo("trashed")}
               >
                 Delete
@@ -329,7 +348,12 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
           ) : project.data.state === "later" ? (
             <div className="project-actions">
               <p className="project-state">In Later.</p>
-              <Button type="button" disabled={moving} onClick={() => void moveTo("active")}>
+              <Button
+                type="button"
+                disabled={moving}
+                needsConnection={!online}
+                onClick={() => void moveTo("active")}
+              >
                 Make active
               </Button>
             </div>
@@ -369,9 +393,10 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
                   setProblems((now) => ({ ...now, doneWhen: undefined }));
                 }}
                 problems={problems}
+                readOnly={!online}
               />
               <div className="project-form-actions">
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" disabled={saving} needsConnection={!online}>
                   {saving ? "Saving…" : "Save"}
                 </Button>
                 <Button
@@ -439,6 +464,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
                           }}
                           onRetry={() => void ticking.retry(task.id)}
                           onHold={(held, kind) => ticking.hold(task.id, kind, held)}
+                          needsConnection={!online}
                         />
                       );
                     }
@@ -496,6 +522,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
           }
           busy={moving}
           problem={choiceProblem}
+          needsConnection={!online}
           onChoose={(value) => {
             const tasks = value as "finish" | "keep" | "delete";
             setChoice(tasks);

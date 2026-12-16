@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { shortcutsEnabled } from "../../shared/shortcuts.ts";
+import { connection } from "../data/connection.ts";
 import { sorting } from "../data/sorting.ts";
 import { isTyping } from "../ui/is-typing.ts";
 
@@ -37,11 +38,19 @@ export function useShortcutKeys({ onHelp }: { onHelp: () => void }): void {
       }
       if (key === "s" && !changedCard) {
         event.preventDefault();
+        if (!connection.getSnapshot().online) {
+          document.getElementById("offline-line")?.focus();
+          return;
+        }
         void navigate("/sort");
         return;
       }
       if (key === "w" && !changedCard) {
         event.preventDefault();
+        if (!connection.getSnapshot().online) {
+          document.getElementById("offline-line")?.focus();
+          return;
+        }
         void navigate("/reset");
         return;
       }

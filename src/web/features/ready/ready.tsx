@@ -1,8 +1,10 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { dueMark } from "../../../shared/dates.ts";
+import { messages } from "../../../shared/messages.ts";
 import { hiddenInLater, leftProject, orderProjects } from "../../../shared/projects.ts";
 import { compareReady, groupByPlace } from "../../../shared/ready.ts";
+import { useConnection } from "../../data/connection.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
 import type { TickNotice } from "../../data/tick-list.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
@@ -70,6 +72,7 @@ function Tasks({
   announce: (text: string) => void;
 }) {
   const today = useToday();
+  const online = useConnection().online;
   const ticked = useTicked();
   const tickMap = new Map(ticked.tasks.map((entry) => [entry.task.id, entry]));
   const done = new Map(
@@ -115,6 +118,7 @@ function Tasks({
               });
             }}
             onHold={(held, kind) => ticking.hold(task.id, kind, held)}
+            needsConnection={!online}
           />
         );
       })}
@@ -128,6 +132,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const unsorted = useUnsorted(accountId);
   const projects = useProjects(accountId);
   const queue = useUnsavedThoughts(unsaved);
+  const online = useConnection().online;
   const ticked = useTicked();
   const wide = useMedia("(min-width: 720px)");
   const today = useToday();
@@ -231,12 +236,16 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
       ) : null}
 
       {ready.isError && !ready.data ? (
-        <div className="ready-problem" role="alert">
-          <p>Couldn't load what's ready.</p>
-          <Button type="button" onClick={() => void ready.refetch()}>
-            Try again
-          </Button>
-        </div>
+        !online ? (
+          <p role="status">{messages.notSavedOnDevice}</p>
+        ) : (
+          <div className="ready-problem" role="alert">
+            <p>Couldn't load what's ready.</p>
+            <Button type="button" onClick={() => void ready.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )
       ) : null}
 
       {ready.data && places.data && nothing ? (

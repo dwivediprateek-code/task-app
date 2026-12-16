@@ -2,8 +2,10 @@ import { useState } from "react";
 import { messages } from "../../../shared/messages.ts";
 import { finishedWords } from "../../../shared/reset-weeks.ts";
 import { setShortcutsEnabled, shortcutsEnabled } from "../../../shared/shortcuts.ts";
+import { useConnection } from "../../data/connection.ts";
 import type { Account } from "../../data/session.ts";
 import { signOutHere } from "../../data/session.ts";
+import { useSettings } from "../../data/settings.ts";
 import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useResetSummary } from "../../data/use-reset.ts";
 import { Button } from "../../ui/button.tsx";
@@ -29,6 +31,9 @@ export function Settings({
   onSignedOut: () => void;
 }) {
   const queue = useUnsavedThoughts(unsaved);
+  const online = useConnection().online;
+  const settings = useSettings(account.id);
+  const missingSettings = !online && !settings.data && settings.isError;
   const [asking, setAsking] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -56,6 +61,8 @@ export function Settings({
   return (
     <section className="settings">
       <h1>Settings</h1>
+
+      {missingSettings ? <p role="status">{messages.notSavedOnDevice}</p> : null}
 
       {queue.waiting > 0 ? (
         <section className="settings-unsent" aria-label="Unsent thoughts">

@@ -3,6 +3,7 @@ import { Link, useBlocker, useNavigate } from "react-router";
 import { bringBackWords, shortDay } from "../../../shared/dates.ts";
 import { messages } from "../../../shared/messages.ts";
 import { shortcutsEnabled } from "../../../shared/shortcuts.ts";
+import { useConnection } from "../../data/connection.ts";
 import { sorting, useSorting } from "../../data/sorting.ts";
 import { useToday } from "../../data/today.ts";
 import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
@@ -33,6 +34,7 @@ export function Sorting({
   reset?: { onStop: () => void; onSkipStep: () => void; onAllSorted: () => void };
 }) {
   const snapshot = useSorting();
+  const online = useConnection().online;
   const unsorted = useUnsorted(accountId);
   const places = usePlaces(accountId);
   const projects = useProjects(accountId);
@@ -245,6 +247,18 @@ export function Sorting({
               : snapshot.notice === "undo-changed"
                 ? "That thought changed on another device, so undo did nothing."
                 : "";
+
+  if (!online) {
+    return (
+      <section className="sorting">
+        <h1>Sort</h1>
+        <p role="status">{messages.sortingNeedsConnection}</p>
+        <Link className="sort-ready" to="/ready">
+          Go to Ready
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <section className={`sorting${fine ? "" : " sorting-phone"}`}>

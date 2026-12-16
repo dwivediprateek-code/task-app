@@ -1,7 +1,9 @@
 import { type FormEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { uuidv7 } from "uuidv7";
+import { messages } from "../../../shared/messages.ts";
 import { checkProject, orderProjects } from "../../../shared/projects.ts";
+import { useConnection } from "../../data/connection.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import { useProjects } from "../../data/use-projects.ts";
 import { Button } from "../../ui/button.tsx";
@@ -22,6 +24,7 @@ export function ProjectsList({
   selectedId: string | null;
 }) {
   const projects = useProjects(accountId);
+  const online = useConnection().online;
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -84,12 +87,16 @@ export function ProjectsList({
         </p>
       ) : null}
       {projects.isError && !projects.data ? (
-        <div className="projects-problem" role="alert">
-          <p>Couldn't load the projects.</p>
-          <Button type="button" onClick={() => void projects.refetch()}>
-            Try again
-          </Button>
-        </div>
+        !online ? (
+          <p role="status">{messages.notSavedOnDevice}</p>
+        ) : (
+          <div className="projects-problem" role="alert">
+            <p>Couldn't load the projects.</p>
+            <Button type="button" onClick={() => void projects.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )
       ) : null}
 
       {projects.data && projects.data.length === 0 ? <p>No active projects yet.</p> : null}
@@ -117,9 +124,10 @@ export function ProjectsList({
               setProblems((now) => ({ ...now, doneWhen: undefined }));
             }}
             problems={problems}
+            readOnly={!online}
           />
           <div className="project-form-actions">
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving} needsConnection={!online}>
               {saving ? "Adding…" : "Add project"}
             </Button>
             <Button type="button" variant="quiet" disabled={saving} onClick={stopAdding}>
@@ -136,7 +144,7 @@ export function ProjectsList({
           ) : null}
         </form>
       ) : (
-        <Button type="button" onClick={startAdding}>
+        <Button type="button" needsConnection={!online} onClick={startAdding}>
           Add a project
         </Button>
       )}

@@ -35,6 +35,7 @@ export function StepForm({
   onRetry,
   onCancel,
   who,
+  needsConnection = false,
 }: {
   words: string;
   placeId: string | null;
@@ -48,6 +49,7 @@ export function StepForm({
   onRetry: () => void;
   onCancel?: () => void;
   who?: StepWho;
+  needsConnection?: boolean;
 }) {
   const firstPlace = useRef<HTMLInputElement | null>(null);
   const nameField = useRef<HTMLDivElement | null>(null);
@@ -74,6 +76,7 @@ export function StepForm({
         label={someone ? "What you're waiting for" : "Step"}
         value={words}
         onChange={onWords}
+        readOnly={needsConnection}
         {...(problems.words ? { error: problems.words } : {})}
       />
       {who ? (
@@ -108,6 +111,7 @@ export function StepForm({
             label="Name"
             value={who.withWhom}
             onChange={who.onWithWhom}
+            readOnly={needsConnection}
             {...(problems.withWhom ? { error: problems.withWhom } : {})}
           />
           <p className="field-hint">Who has it.</p>
@@ -119,12 +123,13 @@ export function StepForm({
           onChange={onPlace}
           legend="Place"
           name="step-place"
+          needsConnection={needsConnection}
           {...(problems.placeId ? { error: problems.placeId, errorId: "step-place-error" } : {})}
           firstInputRef={firstPlace}
         />
       )}
       <div className="step-form-actions">
-        <Button type="submit" disabled={saving}>
+        <Button type="submit" disabled={saving} needsConnection={needsConnection}>
           {saving ? "Adding…" : "Add step"}
         </Button>
         {onCancel ? (

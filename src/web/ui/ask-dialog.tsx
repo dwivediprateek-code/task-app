@@ -11,6 +11,7 @@ export function AskDialog({
   discardLabel = "Discard",
   onKeep,
   onDiscard,
+  needsConnection = false,
 }: {
   open: boolean;
   title: string;
@@ -19,6 +20,7 @@ export function AskDialog({
   discardLabel?: string;
   onKeep: () => void;
   onDiscard: () => void;
+  needsConnection?: boolean;
 }) {
   const box = useRef<HTMLDialogElement>(null);
 
@@ -45,7 +47,7 @@ export function AskDialog({
         <Button type="button" onClick={onKeep}>
           {keepLabel}
         </Button>
-        <Button type="button" variant="quiet" onClick={onDiscard}>
+        <Button type="button" variant="quiet" needsConnection={needsConnection} onClick={onDiscard}>
           {discardLabel}
         </Button>
       </div>

@@ -8,10 +8,12 @@ export function WithWhomDialog({
   open,
   onChoose,
   onCancel,
+  needsConnection = false,
 }: {
   open: boolean;
   onChoose: (name: string) => void;
   onCancel: () => void;
+  needsConnection?: boolean;
 }) {
   const box = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
@@ -65,7 +67,10 @@ export function WithWhomDialog({
           className="field-input"
           value={name}
           maxLength={withWhomLimit + 10}
-          onChange={(event) => setName(event.target.value)}
+          readOnly={needsConnection}
+          onChange={(event) => {
+            if (!needsConnection) setName(event.target.value);
+          }}
           aria-invalid={problem ? true : undefined}
           aria-describedby={problem ? "with-whom-error" : undefined}
         />
@@ -75,7 +80,9 @@ export function WithWhomDialog({
           </p>
         ) : null}
         <div className="with-whom-row">
-          <Button type="submit">Hand it over</Button>
+          <Button type="submit" needsConnection={needsConnection}>
+            Hand it over
+          </Button>
           <Button type="button" variant="quiet" onClick={onCancel}>
             Cancel
           </Button>

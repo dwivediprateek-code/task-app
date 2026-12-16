@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { messages } from "../../../shared/messages.ts";
 import { resetDayChangeWords, weekdayNames } from "../../../shared/reset-weeks.ts";
+import { useConnection } from "../../data/connection.ts";
 import { settingsChanges, useSettings } from "../../data/settings.ts";
 import { Button } from "../../ui/button.tsx";
 
 /** AC-009.10 and AC-009.12: choose the weekly reset day, with waiting words until it starts. */
 export function ResetDaySettings({ accountId }: { accountId: string }) {
   const settings = useSettings(accountId);
+  const online = useConnection().online;
   const [pendingDay, setPendingDay] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -15,6 +17,10 @@ export function ResetDaySettings({ accountId }: { accountId: string }) {
   const shownDay = pendingDay ?? serverDay;
 
   async function applyDay(day: number) {
+    if (!online) {
+      document.getElementById("offline-line")?.focus();
+      return;
+    }
     if (saving || day < 1 || day > 7) return;
     setPendingDay(day);
     setSaving(true);
@@ -28,6 +34,7 @@ export function ResetDaySettings({ accountId }: { accountId: string }) {
     setError("Not saved. Try again.");
   }
 
+  if (!online && !settings.data && settings.isError) return null;
   if (settings.isPending && !settings.data) {
     return <p>Loading reset day…</p>;
   }
@@ -46,6 +53,20 @@ export function ResetDaySettings({ accountId }: { accountId: string }) {
           className="field-input settings-select"
           value={shownDay === null ? "" : String(shownDay)}
           disabled={saving || shownDay === null}
+          aria-disabled={!online || undefined}
+          aria-describedby={!online ? "offline-line" : undefined}
+          onMouseDown={(event) => {
+            if (!online) {
+              event.preventDefault();
+              document.getElementById("offline-line")?.focus();
+            }
+          }}
+          onKeyDown={(event) => {
+            if (!online && ["ArrowDown", "ArrowUp", " ", "Enter"].includes(event.key)) {
+              event.preventDefault();
+              document.getElementById("offline-line")?.focus();
+            }
+          }}
           onChange={(event) => void applyDay(Number(event.target.value))}
         >
           {weekdayNames.map((name, index) => (

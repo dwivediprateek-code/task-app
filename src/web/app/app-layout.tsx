@@ -1,13 +1,18 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { useConnection } from "../data/connection.ts";
+import { savedAccountNow } from "../data/saved-copies.ts";
 import type { Account } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
 import { ticking } from "../data/ticking.ts";
+import { useToday } from "../data/today.ts";
 import { unsaved } from "../data/unsaved.ts";
 import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { useUnsorted } from "../data/use-unsorted.ts";
 import { ThoughtBox } from "../features/tasks/thought-box.tsx";
 import { UnsavedStrip } from "../features/tasks/unsaved-strip.tsx";
+import { OfflineLine } from "../ui/offline-line.tsx";
 import { ShortcutDialog } from "./shortcut-dialog.tsx";
 import { useShortcutKeys } from "./shortcuts.ts";
 
@@ -23,12 +28,40 @@ export function AppLayout({
   wide?: boolean;
 }) {
   const at = useLocation();
+  const queryClient = useQueryClient();
   const queue = useUnsavedThoughts(unsaved);
   const list = useUnsorted(account.id);
+  const online = useConnection().online;
+  const today = useToday();
+  const [loadedAt, setLoadedAt] = useState<number | null>(null);
+  const wasOnline = useRef(online);
   const [helpOpen, setHelpOpen] = useState(false);
 
   const showHelp = useCallback(() => setHelpOpen(true), []);
   useShortcutKeys({ onHelp: showHelp });
+
+  // AC-010.6: "As of" is the oldest loaded active query on this screen, not counting the session.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a route change is when the active screen's queries change.
+  useEffect(() => {
+    function update() {
+      let oldest: number | null = null;
+      for (const query of queryClient.getQueryCache().getAll()) {
+        if (query.queryKey.length === 1 && query.queryKey[0] === "session") continue;
+        if (query.getObserversCount() === 0 || query.state.data === undefined) continue;
+        const at = query.state.dataUpdatedAt;
+        if (at > 0 && (oldest === null || at < oldest)) oldest = at;
+      }
+      setLoadedAt((now) => (now === oldest ? now : oldest));
+    }
+    update();
+    return queryClient.getQueryCache().subscribe(update);
+  }, [queryClient, at.pathname]);
+
+  // AC-010.6: when the app answers again, the line goes and the screen refreshes in place.
+  useEffect(() => {
+    if (!wasOnline.current && online) void queryClient.invalidateQueries();
+    wasOnline.current = online;
+  }, [online, queryClient]);
 
   // Signed in to this page's own account again: send what was waiting (AC-001.12).
   useEffect(() => {
@@ -97,6 +130,13 @@ export function AppLayout({
           </Link>
         </nav>
         <UnsavedStrip unsaved={unsaved} />
+        {!online ? (
+          <OfflineLine
+            loadedAt={loadedAt}
+            timeZone={savedAccountNow()?.timeZone ?? "UTC"}
+            today={today}
+          />
+        ) : null}
       </header>
       <main className={`app-main${wide ? " app-main-wide" : ""}`}>{children}</main>
       <ShortcutDialog open={helpOpen} onClose={() => setHelpOpen(false)} />

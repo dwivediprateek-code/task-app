@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
+import { messages } from "../../../shared/messages.ts";
+import { useConnection } from "../../data/connection.ts";
 import { useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { useNote } from "../../data/use-note.ts";
 import { useUnsorted } from "../../data/use-unsorted.ts";
@@ -41,6 +43,7 @@ function SavedThought({
 export function Unsorted({ accountId, unsaved }: TasksProps) {
   const { queue } = useUnsavedThoughts(unsaved);
   const list = useUnsorted(accountId);
+  const online = useConnection().online;
   const at = useLocation();
   const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
 
@@ -80,12 +83,16 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
       ) : null}
 
       {list.isError && !list.data ? (
-        <div className="thoughts-problem" role="alert">
-          <p>Couldn't load your thoughts.</p>
-          <Button type="button" onClick={() => void list.refetch()}>
-            Try again
-          </Button>
-        </div>
+        !online ? (
+          <p role="status">{messages.notSavedOnDevice}</p>
+        ) : (
+          <div className="thoughts-problem" role="alert">
+            <p>Couldn't load your thoughts.</p>
+            <Button type="button" onClick={() => void list.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )
       ) : null}
 
       <ul className="thoughts">

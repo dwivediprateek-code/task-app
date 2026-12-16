@@ -119,6 +119,7 @@ export function createSavedCopies({
   let savedAccountId: string | null = null;
   let savedAccount: StoredAccount | null = null;
   const lastWritten = new Map<string, number>();
+  const loadedStamps = new Map<string, number>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   let generation = 0;
   let unsubscribe: (() => void) | null = null;
@@ -133,6 +134,7 @@ export function createSavedCopies({
     savedAccountId = null;
     savedAccount = null;
     lastWritten.clear();
+    loadedStamps.clear();
     cancelTimers();
     await store.clearCopies();
     await store.deleteMeta("account");
@@ -324,6 +326,7 @@ export function createSavedCopies({
         continue;
       }
       client.setQueryData(key, copy.data, { updatedAt: copy.loadedAt });
+      loadedStamps.set(JSON.stringify(key), copy.loadedAt);
       newestLoadedAt = Math.max(newestLoadedAt, copy.loadedAt);
     }
 
@@ -359,6 +362,8 @@ export function createSavedCopies({
     }
     const kept = keptKeyOf(queryKey);
     if (!kept) return;
+    // Loading a saved copy into the query client is not a fresh answer from the server.
+    if (loadedStamps.get(JSON.stringify(queryKey)) === dataUpdatedAt) return;
     writeWhenAllowed(queryKey, data, dataUpdatedAt);
   }
 

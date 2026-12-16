@@ -22,6 +22,13 @@ export const messages = {
       ? "1 thought is waiting. Sign in to the same account to send it. Signing in to another account discards it."
       : `${count} thoughts are waiting. Sign in to the same account to send them. Signing in to another account discards them.`,
   offlineSignIn: "You're offline. Connect to sign in.",
+  offlineAsOf: (when: string | null) =>
+    when
+      ? `Offline. As of ${when}. You can still catch thoughts.`
+      : "Offline. You can still catch thoughts.",
+  notSavedOnDevice: "Not saved on this device yet. Connect to open it.",
+  sortingNeedsConnection: "Sorting needs a connection.",
+  weeklyResetNeedsConnection: "The weekly reset needs a connection.",
   tryAgain: "Try again",
   unreachable: "Couldn't reach the server. Your details are still here.",
   stillSignedIn: "You're still signed in. Couldn't reach the server.",

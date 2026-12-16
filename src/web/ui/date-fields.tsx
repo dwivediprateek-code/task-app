@@ -43,6 +43,7 @@ export function DateFields({
   bringBackHint,
   errors = {},
   idPrefix = "dates",
+  needsConnection = false,
 }: {
   due: string;
   bringBack: string;
@@ -64,6 +65,7 @@ export function DateFields({
   bringBackHint: string;
   errors?: DateErrors;
   idPrefix?: string;
+  needsConnection?: boolean;
 }) {
   const draft = { due, bringBack, dueBad, bringBackBad, droppedBringBack };
   const dueError = errorWords(errors.dueOn, "due");
@@ -90,20 +92,32 @@ export function DateFields({
               min="2000-01-01"
               max="2099-12-31"
               value={due}
-              onChange={(event) =>
-                onDue(event.currentTarget.value, event.currentTarget.validity.badInput)
+              readOnly={needsConnection}
+              aria-disabled={needsConnection || undefined}
+              aria-describedby={
+                needsConnection ? "offline-line" : dueError ? `${idPrefix}-due-error` : undefined
               }
-              onInput={(event) =>
-                onDue(event.currentTarget.value, event.currentTarget.validity.badInput)
-              }
-              onBlur={(event) =>
-                onDueBlur(event.currentTarget.value, event.currentTarget.validity.badInput)
-              }
+              onChange={(event) => {
+                if (needsConnection) return;
+                onDue(event.currentTarget.value, event.currentTarget.validity.badInput);
+              }}
+              onInput={(event) => {
+                if (needsConnection) return;
+                onDue(event.currentTarget.value, event.currentTarget.validity.badInput);
+              }}
+              onBlur={(event) => {
+                if (needsConnection) return;
+                onDueBlur(event.currentTarget.value, event.currentTarget.validity.badInput);
+              }}
               aria-invalid={dueError ? true : undefined}
-              aria-describedby={dueError ? `${idPrefix}-due-error` : undefined}
             />
             {due !== "" || dueBad ? (
-              <Button type="button" variant="quiet" onClick={onRemoveDue}>
+              <Button
+                type="button"
+                variant="quiet"
+                needsConnection={needsConnection}
+                onClick={onRemoveDue}
+              >
                 Remove
               </Button>
             ) : null}
@@ -130,19 +144,32 @@ export function DateFields({
               min="2000-01-01"
               max="2099-12-31"
               value={bringBack}
-              onChange={(event) =>
-                onBringBack(event.currentTarget.value, event.currentTarget.validity.badInput)
-              }
-              onInput={(event) =>
-                onBringBack(event.currentTarget.value, event.currentTarget.validity.badInput)
-              }
-              aria-invalid={bringBackError ? true : undefined}
+              readOnly={needsConnection}
+              aria-disabled={needsConnection || undefined}
               aria-describedby={
-                bringBackError ? `${idPrefix}-bring-back-error` : `${idPrefix}-bring-back-hint`
+                needsConnection
+                  ? "offline-line"
+                  : bringBackError
+                    ? `${idPrefix}-bring-back-error`
+                    : `${idPrefix}-bring-back-hint`
               }
+              onChange={(event) => {
+                if (needsConnection) return;
+                onBringBack(event.currentTarget.value, event.currentTarget.validity.badInput);
+              }}
+              onInput={(event) => {
+                if (needsConnection) return;
+                onBringBack(event.currentTarget.value, event.currentTarget.validity.badInput);
+              }}
+              aria-invalid={bringBackError ? true : undefined}
             />
             {bringBack !== "" || bringBackBad ? (
-              <Button type="button" variant="quiet" onClick={onRemoveBringBack}>
+              <Button
+                type="button"
+                variant="quiet"
+                needsConnection={needsConnection}
+                onClick={onRemoveBringBack}
+              >
                 Remove
               </Button>
             ) : null}

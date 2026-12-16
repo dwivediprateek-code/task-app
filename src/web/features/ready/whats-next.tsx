@@ -3,6 +3,7 @@ import { uuidv7 } from "uuidv7";
 import { messages } from "../../../shared/messages.ts";
 import { finishQuestion } from "../../../shared/projects.ts";
 import { checkCard } from "../../../shared/sort-card.ts";
+import { useConnection } from "../../data/connection.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import { useProjects } from "../../data/use-projects.ts";
 import { useWhatsNext, whatsNext } from "../../data/whats-next.ts";
@@ -33,6 +34,7 @@ export function WhatsNext({
   announce: (text: string) => void;
 }) {
   const snapshot = useWhatsNext();
+  const online = useConnection().online;
   const projects = useProjects(accountId);
   const project = snapshot.queue[0] ?? null;
   const projectId = project?.id ?? null;
@@ -241,9 +243,15 @@ export function WhatsNext({
             }}
             onSubmit={() => void add()}
             onRetry={() => void add()}
+            needsConnection={!online}
           />
           <div className="whats-next-answers">
-            <Button type="button" disabled={moveBusy} onClick={() => void finish()}>
+            <Button
+              type="button"
+              disabled={moveBusy}
+              needsConnection={!online}
+              onClick={() => void finish()}
+            >
               Project finished
             </Button>
             <Button
@@ -283,6 +291,7 @@ export function WhatsNext({
         ]}
         busy={moveBusy}
         problem={choiceProblem}
+        needsConnection={!online}
         onChoose={(value) => {
           const tasks = value === "keep" ? "keep" : "finish";
           setChoiceRetry(tasks);

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { uuidv7 } from "uuidv7";
 import { messages } from "../../../shared/messages.ts";
 import { checkCard } from "../../../shared/sort-card.ts";
+import { useConnection } from "../../data/connection.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import { stepDrafts, useStepDraft } from "../../data/step-drafts.ts";
 import { usePlaces } from "../../data/use-places.ts";
@@ -11,6 +12,7 @@ import { StepForm, type StepProblems } from "../../ui/step-form.tsx";
 /** AC-004.2: a step is a Ready task in the project, and the box clears for the next one. */
 export function AddStep({ accountId, projectId }: { accountId: string; projectId: string }) {
   const places = usePlaces(accountId);
+  const online = useConnection().online;
   const draft = useStepDraft(projectId);
   const [open, setOpen] = useState(false);
   const [problems, setProblems] = useState<StepProblems>({});
@@ -76,7 +78,7 @@ export function AddStep({ accountId, projectId }: { accountId: string; projectId
 
   if (!open) {
     return (
-      <Button type="button" variant="quiet" onClick={() => setOpen(true)}>
+      <Button type="button" variant="quiet" needsConnection={!online} onClick={() => setOpen(true)}>
         Add a step
       </Button>
     );
@@ -105,6 +107,7 @@ export function AddStep({ accountId, projectId }: { accountId: string; projectId
         setProblems({});
         setProblem(null);
       }}
+      needsConnection={!online}
     />
   );
 }

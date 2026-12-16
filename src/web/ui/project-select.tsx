@@ -18,6 +18,7 @@ export function ProjectSelect({
   error,
   allowNew = false,
   selectRef,
+  needsConnection = false,
 }: {
   id?: string;
   label?: string;
@@ -29,6 +30,7 @@ export function ProjectSelect({
   error?: string | undefined;
   allowNew?: boolean;
   selectRef?: RefObject<HTMLSelectElement | null>;
+  needsConnection?: boolean;
 }) {
   const missing =
     current && !projects.some((project) => project.id === current.id) ? current : null;
@@ -43,9 +45,25 @@ export function ProjectSelect({
         ref={selectRef}
         className="field-input"
         value={value ?? ""}
-        onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
+        aria-disabled={needsConnection || undefined}
+        aria-describedby={needsConnection ? "offline-line" : error ? `${id}-error` : undefined}
+        onMouseDown={(event) => {
+          if (needsConnection) {
+            event.preventDefault();
+            document.getElementById("offline-line")?.focus();
+          }
+        }}
+        onKeyDown={(event) => {
+          if (!needsConnection) return;
+          if (["ArrowDown", "ArrowUp", " ", "Enter"].includes(event.key)) {
+            event.preventDefault();
+            document.getElementById("offline-line")?.focus();
+          }
+        }}
+        onChange={(event) => {
+          if (!needsConnection) onChange(event.target.value === "" ? null : event.target.value);
+        }}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
       >
         <option value="">None</option>
         {projects.map((project) => (
