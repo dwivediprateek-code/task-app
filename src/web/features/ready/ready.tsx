@@ -211,8 +211,8 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   }
 
   const queued = new Set(queue.queue.map((thought) => thought.id));
-  const savedLoose = (unsorted.data ?? []).filter((thought) => !queued.has(thought.id)).length;
-  const loose = savedLoose + queue.waiting;
+  // AC-010.3: "Start sorting" counts only thoughts the server has.
+  const loose = (unsorted.data ?? []).filter((thought) => !queued.has(thought.id)).length;
   const loading = ready.isPending || places.isPending;
   const nothing = groups.length === 0;
   const active = projects.data ?? [];

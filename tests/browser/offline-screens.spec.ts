@@ -3,6 +3,7 @@ import {
   accountIdOn,
   addStepByRequest,
   catchByRequest,
+  changeTimeZone,
   createProjectByRequest,
   fileByRequest,
   moveByRequest,
@@ -143,6 +144,42 @@ test("AC-010.6 the offline line shows the account's time zone and day when not t
   await expect(page.locator("#offline-line")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
   await expect(box).toHaveValue("Typed while offline");
+});
+
+test("AC-010.6 the offline line uses the account's time zone without Settings ever being opened", async ({
+  page,
+  context,
+}) => {
+  await signUpByHand(page);
+  await changeTimeZone(page, "Pacific/Auckland");
+  const accountId = await accountIdOn(page);
+  await page.goto("/ready");
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await waitForCopy(page, ["tasks", "ready", accountId]);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<unknown>((resolve, reject) => {
+            const request = indexedDB.open("taskapp");
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const database = request.result;
+              const get = database.transaction("meta").objectStore("meta").get("account");
+              get.onsuccess = () => {
+                resolve((get.result as { timeZone?: string } | undefined)?.timeZone);
+                database.close();
+              };
+              get.onerror = () => reject(get.error);
+            };
+          }),
+      ),
+    )
+    .toBe("Pacific/Auckland");
+
+  await context.route("**/api/**", (route) => route.abort());
+  await page.reload();
+  await expect(page.locator("#offline-line")).toBeVisible();
 });
 
 test("AC-010.6 Ready offline: line, tick unavailable and no request", async ({

@@ -348,3 +348,35 @@ test("AC-010.5 offline, the sign-in form says it is offline, cannot send, and be
   await expect(page.getByText("Waiting offline", { exact: true })).toHaveCount(1);
   await expect.poll(() => storeCount(page, "thoughts")).toBe(0);
 });
+
+test("AC-010.5 sign-in and sign-up already open go offline in place when the connection drops, and recover", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/sign-in");
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  const signIn = page.getByRole("button", { name: "Sign in" });
+  await expect(signIn).not.toHaveAttribute("aria-disabled", "true");
+
+  await context.setOffline(true);
+  // The app finds out from its next check, here the browser's own hint.
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("You're offline. Connect to sign in.")).toBeVisible();
+  await expect(signIn).toHaveAttribute("aria-disabled", "true");
+
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await expect(page.getByRole("heading", { name: "Create an account" })).toBeVisible();
+  await expect(page.getByText("You're offline. Connect to sign in.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create account" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("You're offline. Connect to sign in.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Create account" })).not.toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+});

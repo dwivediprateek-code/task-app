@@ -6,6 +6,7 @@ import { reloadForUpdate, useAppUpdate } from "../data/app-version.ts";
 import { useConnection } from "../data/connection.ts";
 import { savedAccountNow } from "../data/saved-copies.ts";
 import type { Account } from "../data/session.ts";
+import { useSettings } from "../data/settings.ts";
 import { sorting } from "../data/sorting.ts";
 import { ticking } from "../data/ticking.ts";
 import { useToday } from "../data/today.ts";
@@ -34,6 +35,8 @@ export function AppLayout({
   const queryClient = useQueryClient();
   const queue = useUnsavedThoughts(unsaved);
   const list = useUnsorted(account.id);
+  // AC-010.6: the account's time zone is kept for the offline line, Settings opened or not.
+  const settings = useSettings(account.id);
   const online = useConnection().online;
   const update = useAppUpdate();
   const today = useToday();
@@ -143,7 +146,7 @@ export function AppLayout({
         {!online ? (
           <OfflineLine
             loadedAt={loadedAt}
-            timeZone={savedAccountNow()?.timeZone ?? "UTC"}
+            timeZone={settings.data?.timeZone ?? savedAccountNow()?.timeZone ?? "UTC"}
             today={today}
           />
         ) : null}

@@ -5,6 +5,8 @@ import {
   aFreshEmail,
   catchByRequest,
   createProjectByRequest,
+  editTaskByRequest,
+  fileByRequest,
   openSettings,
   placesOn,
   signUpByHand,
@@ -251,4 +253,22 @@ test("AC-010.7 a saved copy dated 31 days ago is dropped at start and shows sign
   await expect(page.getByText("An old saved copy", { exact: true })).toHaveCount(0);
   await expect.poll(() => copiesCount(page)).toBe(0);
   expect(await metaValue(page, "account")).toBeUndefined();
+});
+
+test("AC-010.6 a task page opened from its saved copy takes a project cleared on another device", async ({
+  page,
+}) => {
+  await signUpByHand(page);
+  const [place] = await placesOn(page);
+  if (!place) throw new Error("no place");
+  const task = await fileByRequest(page, { words: "Belongs nowhere now", placeId: place.id });
+  const project = await createProjectByRequest(page, "Old project");
+  await editTaskByRequest(page, task.id, { projectId: project.id });
+  await page.goto(`/tasks/${task.id}`);
+  await expect(page.getByLabel("Project")).toHaveValue(project.id);
+
+  // Another device takes it out of the project; this page hears it when it comes to the front.
+  await editTaskByRequest(page, task.id, { projectId: null });
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByLabel("Project")).toHaveValue("");
 });

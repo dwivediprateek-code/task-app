@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { messages } from "../../shared/messages.ts";
 import { taskChanges } from "../data/changes.ts";
+import { useConnection } from "../data/connection.ts";
 import { forgetLinkSecret } from "../data/password.ts";
 import { placeChanges } from "../data/places.ts";
 import { projectChanges } from "../data/project-changes.ts";
@@ -72,6 +73,7 @@ export function App() {
     wasAt.current = now;
   }, [at.pathname]);
   const { state, checkedAt } = useSession();
+  const connected = useConnection().online;
   const becomeAccount = useSignedIn();
   const queue = useUnsavedThoughts(unsaved);
   const today = useToday();
@@ -95,8 +97,9 @@ export function App() {
   }, [today, state]);
 
   // AC-001.12: hide the first account at once, and save nothing while the browser is on another.
+  // AC-010.5: signed out, a send could only be refused, so thoughts wait for the next sign-in.
   useEffect(() => {
-    if (state.kind === "other-account") unsaved.pause();
+    if (state.kind === "other-account" || state.kind === "signed-out") unsaved.pause();
   }, [state.kind]);
 
   // AC-007.5: a tab on the same account carries on after a reset link swaps the sessions. A save
@@ -136,6 +139,14 @@ export function App() {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
+
+  // AC-010.5: a sign-in form that turns offline checks once more at once, in case only one
+  // request failed; after that, the session's own check every 60 seconds brings it back.
+  const authOffline = state.kind !== "signed-in" && !connected;
+  useEffect(() => {
+    if (!authOffline) return;
+    void queryClient.refetchQueries({ queryKey: ["session"] }, { cancelRefetch: false });
+  }, [authOffline]);
 
   // AC-007.5: the link's secret goes once this tab shows any other path.
   useEffect(() => {
@@ -216,7 +227,8 @@ export function App() {
   }
 
   const signedIn = state.kind === "signed-in";
-  const offline = state.kind === "unreachable";
+  // AC-010.5: offline whether the check failed first, or the form was open when it dropped.
+  const offline = state.kind === "unreachable" || (!signedIn && !connected);
   const signIn = (
     <AuthPage>
       <SignIn unsaved={unsaved} offline={offline} />

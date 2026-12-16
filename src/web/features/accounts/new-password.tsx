@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { isAcceptablePassword } from "../../../shared/account-details.ts";
 import { messages } from "../../../shared/messages.ts";
+import { useConnection } from "../../data/connection.ts";
 import {
   checkLinkSecret,
   forgetLinkSecret,
@@ -35,6 +36,8 @@ export function NewPassword({
   onDone: (account: Account) => void;
 }) {
   const queue = useUnsavedThoughts(unsaved);
+  // AC-010.5: a form already open goes offline in place when the connection drops.
+  const connected = useConnection().online;
   const [stage, setStage] = useState<Stage>({ kind: "checking" });
   const [attempt, setAttempt] = useState(0);
   const [newPassword, setNewPassword] = useState("");
@@ -106,9 +109,10 @@ export function NewPassword({
     };
   }, [stage.kind]);
 
-  async function save() {
-    // AC-007.6: two presses in one moment send once. Try again sends the same again.
-    if (sendingRef.current) return;
+  async function save(retry = false) {
+    // AC-007.6: two presses in one moment send once. Try again sends the same again, and is
+    // itself the check that the connection is back, so it isn't held offline.
+    if (sendingRef.current || (!connected && !retry)) return;
     const secret = linkSecretNow();
     if (secret === null) {
       setStage({ kind: "dead" });
@@ -229,6 +233,11 @@ export function NewPassword({
         {queue.waiting > 0 ? (
           <p className="account-waiting">{messages.thoughtsWaitingNotice(queue.waiting)}</p>
         ) : null}
+        {!connected ? (
+          <p id="offline-line" className="account-offline" role="status" tabIndex={-1}>
+            {messages.offlineSignIn}
+          </p>
+        ) : null}
         <p>For {stage.email}</p>
         {/* Password managers know which account this is for. */}
         <input type="text" autoComplete="username" value={stage.email} readOnly hidden />
@@ -248,7 +257,7 @@ export function NewPassword({
         ) : null}
         {unconfirmed ? (
           <div className="account-row">
-            <Button type="button" disabled={sending} onClick={() => void save()}>
+            <Button type="button" disabled={sending} onClick={() => void save(true)}>
               {messages.tryAgain}
             </Button>
             <p className="account-switch">
@@ -256,7 +265,7 @@ export function NewPassword({
             </p>
           </div>
         ) : (
-          <Button type="submit" disabled={sending}>
+          <Button type="submit" disabled={sending} needsConnection={!connected}>
             Save password
           </Button>
         )}

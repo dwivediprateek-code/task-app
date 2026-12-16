@@ -195,3 +195,29 @@ test("AC-010.3 Settings says how many thoughts are waiting and how many are not 
   await expect(settings.getByText("1 thought not saved", { exact: true })).toBeVisible();
   await expectAccessible();
 });
+
+test("AC-010.3 Start sorting counts only thoughts the server has, on Ready and Unsorted", async ({
+  page,
+}) => {
+  await signUpByHand(page);
+  await page.getByRole("link", { name: "Ready" }).click();
+  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+  await page.route("**/api/tasks", async (route) => {
+    if (route.request().method() === "POST") return route.abort();
+    return route.continue();
+  });
+  const box = page.getByLabel("Catch a thought");
+  await box.fill("Only on this device");
+  await box.press("Enter");
+  await expect(page.getByText("1 thought waiting to send", { exact: true })).toBeVisible();
+  await expect(page.getByText("Nothing is ready", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start sorting" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Unsorted (1)" }).click();
+  await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start sorting" })).toHaveCount(0);
+
+  await page.unroute("**/api/tasks");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Waiting to send", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Start sorting" })).toBeVisible();
+});

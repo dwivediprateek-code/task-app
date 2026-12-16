@@ -269,8 +269,9 @@ function TaskForm({
     const next = {
       words: task.words ?? applied.current.words,
       note: task.note ?? applied.current.note,
-      placeId: task.placeId ?? applied.current.placeId,
-      projectId: task.projectId ?? applied.current.projectId,
+      // A place or project cleared elsewhere comes back as null, and is taken as it is.
+      placeId: task.placeId,
+      projectId: task.projectId,
       due: task.dueOn ?? "",
       bringBack: task.bringBackOn ?? "",
       openedAs: task.state,
