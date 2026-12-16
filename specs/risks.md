@@ -30,4 +30,6 @@
 |---|---|---|
 | Node 22 stops getting security fixes on 30 April 2027 | Unfixed security holes, shared with your other apps on this computer | March 2027 |
 | TypeScript stays at 6 until the boundary checker supports 7.1 | Slower checks, nothing a person sees | When it's released |
+| The device database has no `blocking` handler, so a second schema version would wait while an old tab is open | An update that changes the device database could stall until every tab closes | Before the device database's version 2 |
+| A storage error other than a full disk keeps that page on memory until it reloads (D-119) | Thoughts caught in that page say they're held in memory, and are lost if it closes before they send | If it's seen in real use |
 | Parked duties in D-029 | None can wait past the first account that isn't the owner's | That account |
