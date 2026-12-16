@@ -35,6 +35,7 @@ test("AC-006.1 Start opens step 1, and Stop then Carry on keeps the place", asyn
 
   await use(page.getByRole("button", { name: "Stop" }));
   await expect(page.getByText("Step 1 of 5. Your place is saved.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
   await use(page.getByRole("button", { name: "Carry on" }));
   await waitForHeading(page, "Sort every loose end");
   await expect(page.getByRole("heading", { name: "Sort every loose end" })).toBeVisible();
@@ -112,9 +113,12 @@ test("R-010 a desktop keeps the catch box beside the steps", async ({ page }, te
   await signUpByHand(page);
   await catchByRequest(page, "A loose end");
   await aResetAt(page, 1);
-  await page.goto("/reset");
+  await page.goto("/reset/step");
   await expect(page.getByLabel("Catch a thought")).toBeVisible();
   await expect(page.getByText("Step 1 of 5. Your place is saved.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+  // The step is already beside the list, so there is nothing to carry on to.
+  await expect(page.getByRole("button", { name: "Carry on" })).toHaveCount(0);
 });
 
 test("AC-006.2 each step is marked in words, and skipping says what it costs", async ({

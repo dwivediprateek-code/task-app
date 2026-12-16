@@ -20,6 +20,7 @@ export {
   listState,
 } from "./list-state.ts";
 export { listUnsorted } from "./list-unsorted.ts";
+export { lookAtLaterTask } from "./look-at.ts";
 export {
   type MovedTask,
   type MoveFields,

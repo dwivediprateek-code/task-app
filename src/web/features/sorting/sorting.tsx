@@ -53,7 +53,7 @@ export function Sorting({
   const bringBackField = useRef<HTMLInputElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
-  const [asking, setAsking] = useState<"skip" | "stop" | "undo" | null>(null);
+  const [asking, setAsking] = useState<"skip" | "skip-step" | "stop" | "undo" | null>(null);
   const allowLeave = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -229,6 +229,12 @@ export function Sorting({
   function skip() {
     if (sorting.getSnapshot().hasChanges) setAsking("skip");
     else sorting.skip();
+  }
+
+  /** AC-006.3: leaving the step with a changed card asks first, like Stop. */
+  function skipStep() {
+    if (sorting.getSnapshot().hasChanges) setAsking("skip-step");
+    else reset?.onSkipStep();
   }
 
   // The same words as everywhere else: "back tomorrow", "back Friday", "back 12 Jan".
@@ -538,6 +544,20 @@ export function Sorting({
                 </Button>
               </div>
             ) : null}
+
+            {reset ? (
+              <div className="sort-skip-step">
+                <Button
+                  type="button"
+                  variant="quiet"
+                  onClick={skipStep}
+                  disabled={snapshot.saving || snapshot.undoing}
+                >
+                  Skip this step
+                </Button>
+                <p>It won't count unless you come back to it.</p>
+              </div>
+            ) : null}
           </div>
 
           {moreOpen ? (
@@ -629,6 +649,7 @@ export function Sorting({
               </Link>
             )}
           </div>
+          {reset ? <p>It won't count unless you come back to it.</p> : null}
         </div>
       ) : null}
 
@@ -663,12 +684,18 @@ export function Sorting({
           setAsking(null);
           if (blocker.state === "blocked") {
             blocker.proceed();
+            // The step can be opened again without leaving the reset, so the card goes now.
+            sorting.close();
             return;
           }
           if (answer === "stop") {
             allowLeave.current = true;
             sorting.close();
             finishStop();
+          } else if (answer === "skip-step") {
+            // The changed card goes back to Unsorted first, so a step that fails to skip carries on.
+            sorting.skip();
+            reset?.onSkipStep();
           } else if (answer === "skip") {
             sorting.skip();
           } else if (answer === "undo") {

@@ -8,6 +8,7 @@ export function PlacePicker({
   open,
   places,
   title = "Choose a place",
+  problem = null,
   onChoose,
   onCancel,
   needsConnection = false,
@@ -15,6 +16,8 @@ export function PlacePicker({
   open: boolean;
   places: readonly PlaceOption[];
   title?: string;
+  /** Said beside the places, such as when the chosen one has gone. */
+  problem?: string | null;
   onChoose: (placeId: string) => void;
   onCancel: () => void;
   needsConnection?: boolean;
@@ -44,6 +47,8 @@ export function PlacePicker({
         value={null}
         onChange={onChoose}
         name="place-picker"
+        error={problem ?? undefined}
+        errorId="place-picker-error"
         needsConnection={needsConnection}
       />
       <div className="place-picker-row">

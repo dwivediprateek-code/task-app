@@ -3,7 +3,6 @@ import { z } from "zod";
 import { isId } from "../../shared/ids.ts";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/open-database.ts";
-import { accountTimeZone } from "../features/accounts/index.ts";
 import {
   answerResetItem,
   clearStep,
@@ -42,8 +41,13 @@ export function registerResetRoutes(server: FastifyInstance, deps: ResetDeps): v
   server.get("/api/resets", { preHandler: [guard, today] }, async (request, reply) => {
     const accountId = accountOf(request);
     if (!accountId) return reply.code(401).send({ code: "signed_out" });
-    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
-    return resetView(deps.database.withAccount, accountId, request.today, timeZone, deps.now());
+    return resetView(
+      deps.database.withAccount,
+      accountId,
+      request.today,
+      request.timeZone,
+      request.moment,
+    );
   });
 
   // AC-006.9 and AC-006.10: the line Ready shows and the measure Settings shows. Reading it
@@ -56,7 +60,7 @@ export function registerResetRoutes(server: FastifyInstance, deps: ResetDeps): v
       deps.database.accounts,
       accountId,
       request.today,
-      deps.now(),
+      request.moment,
     );
   });
 
@@ -70,7 +74,7 @@ export function registerResetRoutes(server: FastifyInstance, deps: ResetDeps): v
       deps.database.accounts,
       accountId,
       request.today,
-      deps.now(),
+      request.moment,
     );
   });
 
@@ -85,13 +89,13 @@ export function registerResetRoutes(server: FastifyInstance, deps: ResetDeps): v
       return reply.code(422).send({ code: "invalid", fields: { id: "invalid" } });
     }
 
-    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
     const outcome = await startResetHere(
       deps.database.withAccount,
       accountId,
-      { id: body.data.id, today: request.today, timeZone },
-      deps.now(),
+      { id: body.data.id, today: request.today, timeZone: request.timeZone },
+      request.moment,
     );
+    if (!outcome.ok) return reply.code(404).send({ code: outcome.code });
     return reply.code(outcome.created ? 201 : 200).send(outcome.view);
   });
 
@@ -113,13 +117,12 @@ export function registerResetRoutes(server: FastifyInstance, deps: ResetDeps): v
       const body = stepBody.safeParse(request.body);
       if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
 
-      const timeZone = await accountTimeZone(deps.database.accounts, accountId);
       const outcome = await clearStep(
         deps.database.withAccount,
         accountId,
         { id, step, result: body.data.result },
-        { today: request.today, timeZone },
-        deps.now(),
+        { today: request.today, timeZone: request.timeZone },
+        request.moment,
       );
       if (!outcome.ok) {
         if (outcome.code === "not_found") return reply.code(404).send({ code: "not_found" });
@@ -141,13 +144,12 @@ export function registerResetRoutes(server: FastifyInstance, deps: ResetDeps): v
     const body = answerBody.safeParse(request.body);
     if (!body.success) return reply.code(422).send({ code: "invalid", fields: {} });
 
-    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
     const outcome = await answerResetItem(
       deps.database.withAccount,
       accountId,
       { id, step: body.data.step, itemId: body.data.itemId },
-      { today: request.today, timeZone },
-      deps.now(),
+      { today: request.today, timeZone: request.timeZone },
+      request.moment,
     );
     if (!outcome.ok) {
       if (outcome.code === "not_found") return reply.code(404).send({ code: "not_found" });
@@ -164,13 +166,12 @@ export function registerResetRoutes(server: FastifyInstance, deps: ResetDeps): v
 
     const id = resetIdOf(request);
     if (!id) return reply.code(404).send({ code: "not_found" });
-    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
     const outcome = await redoSkipped(
       deps.database.withAccount,
       accountId,
       { id },
-      { today: request.today, timeZone },
-      deps.now(),
+      { today: request.today, timeZone: request.timeZone },
+      request.moment,
     );
     if (!outcome.ok) {
       if (outcome.code === "not_found") return reply.code(404).send({ code: "not_found" });
@@ -186,13 +187,12 @@ export function registerResetRoutes(server: FastifyInstance, deps: ResetDeps): v
 
     const id = resetIdOf(request);
     if (!id) return reply.code(404).send({ code: "not_found" });
-    const timeZone = await accountTimeZone(deps.database.accounts, accountId);
     const outcome = await endWithoutCounting(
       deps.database.withAccount,
       accountId,
       { id },
-      { today: request.today, timeZone },
-      deps.now(),
+      { today: request.today, timeZone: request.timeZone },
+      request.moment,
     );
     if (!outcome.ok) {
       if (outcome.code === "not_found") return reply.code(404).send({ code: "not_found" });

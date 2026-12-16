@@ -10,6 +10,8 @@ declare module "fastify" {
     today: string;
     /** The account's time zone, for the handlers that still need it. */
     timeZone: string;
+    /** The moment `today` was worked out from, so a day and its moment can't disagree. */
+    moment: Date;
   }
 }
 
@@ -26,6 +28,7 @@ export function startsToday({ database, now }: { database: Database; now: () => 
     const today = localDay(moment.toISOString(), timeZone);
     request.today = today;
     request.timeZone = timeZone;
+    request.moment = moment;
     await bringBackForAccount(database.withAccount, accountId, { today, now: moment });
     reply.header("taskapp-today", today);
   };

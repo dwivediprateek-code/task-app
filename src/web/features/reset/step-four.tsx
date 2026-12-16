@@ -5,6 +5,7 @@ import { becameStuck } from "../../../shared/reset-steps.ts";
 import { taskChanges } from "../../data/changes.ts";
 import { projectChanges } from "../../data/project-changes.ts";
 import { listProjects } from "../../data/projects.ts";
+import { mayHaveSaved } from "../../data/request.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
 import type { ResetItem, ResetView } from "../../data/resets.ts";
 import { useToday } from "../../data/today.ts";
@@ -12,14 +13,21 @@ import { usePlaces } from "../../data/use-places.ts";
 import { Button } from "../../ui/button.tsx";
 import { ChoiceDialog } from "../../ui/choice-dialog.tsx";
 import { PlacePicker } from "../../ui/place-picker.tsx";
+import { answeredElsewhere, type ResetNotice } from "./notice.ts";
 import { ProjectQuestion } from "./project-question.tsx";
 import "./reset.css";
 
-type Retrying = {
-  action: "still" | "done" | "back" | "keep" | "ready" | "delete";
-  placeId?: string;
-  chosen?: "delete" | "keep";
-};
+/** One answer, whole, so Try again can only ever send the same one. */
+type Action =
+  | { act: "answer" }
+  | { act: "task"; to: "done" | "trashed" }
+  | { act: "task"; to: "ready"; placeId: string }
+  | { act: "project"; to: "active" }
+  | { act: "project"; to: "trashed"; tasks?: "delete" | "keep" };
+
+function keyOf(item: ResetItem): string {
+  return `${item.kind}:${item.id}`;
+}
 
 function askWords(item: ResetItem, today: string): string {
   if (item.kind === "project") return "A project";
@@ -41,13 +49,13 @@ export function ResetStepFour({
   view,
   last = false,
   reload,
-  onAnswered,
+  onNotice,
 }: {
   accountId: string;
   view: ResetView;
   last?: boolean;
   reload: () => void;
-  onAnswered: (notice: { text: string; id: string; kind: "task" | "project" }) => void;
+  onNotice: (notice: ResetNotice) => void;
 }) {
   const reset = view.reset;
   const step = last ? 5 : 4;
@@ -55,16 +63,21 @@ export function ResetStepFour({
   const places = usePlaces(accountId);
   const today = useToday();
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [askPlace, setAskPlace] = useState<Retrying | null>(null);
+  // Each of these keeps the item it was opened for, because a refresh can put another one in front.
+  const [failure, setFailure] = useState<{ target: ResetItem; action: Action } | null>(null);
+  const [askPlace, setAskPlace] = useState<{ target: ResetItem; problem: string | null } | null>(
+    null,
+  );
   const [asking, setAsking] = useState<{
+    target: ResetItem;
     counts: { tasks: number; done: number };
-    chosen: "delete" | "keep" | null;
   } | null>(null);
-  const [retry, setRetry] = useState<Retrying | null>(null);
   const [askingProject, setAskingProject] = useState<{ id: string; name: string } | null>(null);
   const [checking, setChecking] = useState(false);
   const clearing = useRef(false);
+  const busy = useRef(false);
+  const shownKey = useRef<string | null>(null);
+  const answeredKey = useRef<string | null>(null);
   const itemHeading = useRef<HTMLHeadingElement>(null);
   const retriedNotClear = useRef(false);
   const [clearProblem, setClearProblem] = useState(false);
@@ -72,8 +85,7 @@ export function ResetStepFour({
   // AC-006.2: when the last item has an answer, the screen tells the server.
   useEffect(() => {
     if (reset?.left !== 0 || clearing.current || clearProblem) return;
-    if (saving || checking || askPlace !== null || asking !== null || askingProject !== null)
-      return;
+    if (saving || checking || askingProject !== null) return;
     clearing.current = true;
     void resetChanges
       .clear({ id: reset.id, step, result: "clear" })
@@ -93,22 +105,41 @@ export function ResetStepFour({
       .finally(() => {
         clearing.current = false;
       });
-  }, [reset, saving, checking, askPlace, asking, askingProject, step, clearProblem, reload]);
+  }, [reset, saving, checking, askingProject, step, clearProblem, reload]);
 
-  const itemKey = item ? `${item.kind}:${item.id}` : null;
+  const itemKey = item ? keyOf(item) : null;
+
+  // AC-006.13: the item in front went without an answer from here, so another device answered it.
+  useEffect(() => {
+    const before = shownKey.current;
+    shownKey.current = itemKey;
+    if (before === null || before === itemKey) return;
+    if (before !== answeredKey.current) onNotice({ text: answeredElsewhere });
+  }, [itemKey, onNotice]);
+
   useEffect(() => {
     if (itemKey !== null && askingProject === null) itemHeading.current?.focus();
   }, [itemKey, askingProject]);
 
   if (!reset) return null;
+  const resetId = reset.id;
+  const left = reset.left;
 
-  /** AC-006.11: after an answer, ask whether an active project just lost its last next step. */
-  async function maybeAsk(projectId: string | null, beforeStuck: boolean) {
-    if (!projectId) return;
+  // Anything open about an item goes when that item does, however it went.
+  function inFront<T extends { target: ResetItem }>(about: T | null): T | null {
+    return about !== null && keyOf(about.target) === itemKey ? about : null;
+  }
+  const failed = inFront(failure);
+  const placeFor = inFront(askPlace);
+  const question = inFront(asking);
+
+  /** AC-006.11: after an answer, ask whether an active project just lost its last next step. False when it couldn't check. */
+  async function maybeAsk(projectId: string | null, beforeStuck: boolean): Promise<boolean> {
+    if (!projectId) return true;
     const answer = await listProjects();
-    if (!answer.ok) return;
+    if (!answer.ok) return false;
     const after = answer.data.find((project) => project.id === projectId);
-    if (!after) return;
+    if (!after) return true;
     const before = {
       state: "active" as const,
       ready: beforeStuck ? 0 : 1,
@@ -128,168 +159,135 @@ export function ResetStepFour({
     ) {
       setAskingProject({ id: after.id, name: after.name });
     }
+    return true;
   }
 
   function elsewhere() {
-    setProblem("It was answered somewhere else. Here the step is now.");
+    onNotice({ text: answeredElsewhere });
     reload();
   }
 
-  async function keep() {
-    if (!reset || !item) return;
+  function send(target: ResetItem, action: Action) {
+    if (action.act === "answer") {
+      return resetChanges.answer({ id: resetId, step, itemId: target.id, lastOne: left === 1 });
+    }
+    if (action.act === "task") {
+      return taskChanges.move({
+        id: target.id,
+        to: action.to,
+        ...(action.to === "ready" ? { placeId: action.placeId } : {}),
+      });
+    }
+    return projectChanges.move({
+      id: target.id,
+      from: "later",
+      to: action.to,
+      ...(action.to === "trashed" && action.tasks ? { tasks: action.tasks } : {}),
+    });
+  }
+
+  function savedWords(target: ResetItem, action: Action): string {
+    if (action.act === "answer") {
+      return last
+        ? `${target.words} is kept for later.`
+        : `${target.words} is still with ${target.withWhom ?? "them"}.`;
+    }
+    if (action.to === "trashed") return `${target.words} is in Trash.`;
+    if (action.to === "done") return `${target.words} is done.`;
+    return action.act === "project"
+      ? `${target.words} is active.`
+      : `${target.words} is ready again.`;
+  }
+
+  /** Every answer goes through here, with the item it was asked about, never the one in front now. */
+  async function act(target: ResetItem, action: Action) {
+    if (busy.current) return;
+    busy.current = true;
+    answeredKey.current = keyOf(target);
     setSaving(true);
-    setProblem(null);
-    const answer = await resetChanges.answer({ id: reset.id, step, itemId: item.id });
-    setSaving(false);
-    if (answer.ok) {
-      onAnswered({
-        text: `${item.words} is kept for later.`,
-        id: item.id,
-        kind: item.kind,
-      });
-      return;
-    }
-    if (answer.code === "ran_out" || answer.code === "ended") {
-      reload();
-      return;
-    }
-    if (answer.code === "not_found") {
-      elsewhere();
-      return;
-    }
-    setRetry({ action: "keep" });
-    setProblem("Not saved. Nothing has changed.");
-  }
-
-  async function stillWaiting() {
-    if (!reset || !item) return;
-    setSaving(true);
-    setProblem(null);
-    const answer = await resetChanges.answer({ id: reset.id, step, itemId: item.id });
-    setSaving(false);
-    if (answer.ok) {
-      onAnswered({
-        text: `Still with ${item.withWhom ?? "them"}.`,
-        id: item.id,
-        kind: item.kind,
-      });
-      return;
-    }
-    if (answer.code === "ran_out" || answer.code === "ended") {
-      reload();
-      return;
-    }
-    if (answer.code === "not_found") {
-      elsewhere();
-      return;
-    }
-    setRetry({ action: "still" });
-    setProblem("Not saved. Nothing has changed.");
-  }
-
-  async function moveTask(to: "done" | "ready" | "trashed", placeId?: string) {
-    if (!item) return;
     setChecking(true);
+    setFailure(null);
     try {
-      setSaving(true);
-      setProblem(null);
-      const answer = await taskChanges.move({
-        id: item.id,
-        to,
-        ...(placeId ? { placeId } : {}),
-      });
-      setSaving(false);
-      if (answer.ok) {
-        onAnswered({
-          text:
-            to === "done"
-              ? `${item.words} is done.`
-              : to === "ready"
-                ? `${item.words} is ready again.`
-                : `${item.words} is in Trash.`,
-          id: item.id,
-          kind: "task",
-        });
-        await maybeAsk(item.projectId, item.projectStuck);
-        return;
-      }
-      if (
-        answer.code === "not_found" ||
-        answer.code === "wrong_state" ||
-        answer.code === "place_not_found"
-      ) {
-        elsewhere();
-        return;
-      }
-      setRetry({ action: to === "done" ? "done" : to === "ready" ? "back" : "delete" });
-      setProblem("Not saved. Nothing has changed.");
-    } finally {
-      setChecking(false);
-    }
-  }
-
-  async function moveProject(to: "active" | "trashed", tasks?: "delete" | "keep") {
-    if (!item) return;
-    setChecking(true);
-    try {
-      setSaving(true);
-      setProblem(null);
-      const answer = await projectChanges.move({
-        id: item.id,
-        from: "later",
-        to,
-        ...(tasks ? { tasks } : {}),
-      });
+      const answer = await send(target, action);
       setSaving(false);
       if (answer.ok) {
         setAsking(null);
-        setRetry(null);
-        onAnswered({
-          text: to === "active" ? `${item.words} is active.` : `${item.words} is in Trash.`,
-          id: item.id,
-          kind: "project",
-        });
-        if (to === "active") await maybeAsk(item.id, false);
+        onNotice({ text: savedWords(target, action), id: target.id, kind: target.kind });
+        const asked =
+          action.act === "task"
+            ? await maybeAsk(target.projectId, target.projectStuck)
+            : action.act === "project" && action.to === "active"
+              ? await maybeAsk(target.id, false)
+              : true;
+        if (!asked) {
+          onNotice({
+            text: `${savedWords(target, action)} Couldn't check whether its project still has a next step.`,
+            id: target.id,
+            kind: target.kind,
+          });
+        }
+        return;
+      }
+
+      // A lost answer may have been saved, so only a refusal makes the item unanswered again.
+      if (!mayHaveSaved(answer)) answeredKey.current = null;
+      if (answer.code === "ran_out" || answer.code === "ended") {
+        reload();
         return;
       }
       if (answer.code === "choose" && answer.counts) {
-        setAsking({ counts: answer.counts, chosen: null });
+        setAsking({ target, counts: answer.counts });
         return;
       }
-      if (answer.code === "changed" || answer.code === "not_found") {
+      if (answer.code === "place_not_found") {
+        void places.refetch();
+        setAskPlace({ target, problem: "That place is no longer there. Choose another." });
+        return;
+      }
+      if (
+        answer.code === "changed" ||
+        answer.code === "not_found" ||
+        answer.code === "wrong_state"
+      ) {
+        setAsking(null);
+        answeredKey.current = keyOf(target);
         elsewhere();
         return;
       }
-      setRetry({ action: "delete" });
-      setProblem("Not saved. Nothing has changed.");
+      setFailure({ target, action });
     } finally {
+      busy.current = false;
+      setSaving(false);
       setChecking(false);
     }
   }
 
-  function retryLast() {
-    if (!retry) return;
-    if (retry.action === "still") void stillWaiting();
-    else if (retry.action === "keep") void keep();
-    else if (retry.action === "done") void moveTask("done");
-    else if (retry.action === "back") {
-      if (retry.placeId) void moveTask("ready", retry.placeId);
-      else setAskPlace({ action: "back" });
-    } else if (retry.action === "ready") {
-      if (retry.placeId) void moveTask("ready", retry.placeId);
-      else setAskPlace({ action: "ready" });
-    } else if (retry.action === "delete") {
-      if (item?.kind === "project") void moveProject("trashed", retry.chosen);
-      else void moveTask("trashed");
-    }
+  function makeReady(target: ResetItem) {
+    if (target.kind === "project") void act(target, { act: "project", to: "active" });
+    else if (target.placeId) {
+      void act(target, { act: "task", to: "ready", placeId: target.placeId });
+    } else choosePlace(target);
+  }
+
+  function choosePlace(target: ResetItem) {
+    setFailure(null);
+    setAskPlace({ target, problem: null });
+  }
+
+  function remove(target: ResetItem) {
+    void act(target, { act: target.kind, to: "trashed" });
+  }
+
+  function retry() {
+    if (failed) void act(failed.target, failed.action);
   }
 
   return (
     <div className="reset-step-body">
-      {problem ? (
+      {failed && question === null ? (
         <div className="reset-problem" role="alert">
-          <p>{problem}</p>
-          <Button type="button" onClick={retryLast} disabled={saving}>
+          <p>Not saved. Nothing has changed.</p>
+          <Button type="button" onClick={retry} disabled={saving}>
             Try again
           </Button>
         </div>
@@ -299,7 +297,7 @@ export function ResetStepFour({
         <ProjectQuestion
           accountId={accountId}
           project={askingProject}
-          onAnswered={onAnswered}
+          onNotice={onNotice}
           onDone={() => {
             setAskingProject(null);
             reload();
@@ -308,8 +306,8 @@ export function ResetStepFour({
       ) : null}
 
       {!askingProject && item ? (
-        <article className="reset-item" aria-labelledby="reset-item-title">
-          <h3 id="reset-item-title" ref={itemHeading} tabIndex={-1}>
+        <article className="reset-item" aria-label={item.words}>
+          <h3 ref={itemHeading} tabIndex={-1}>
             {item.words}
           </h3>
           <p className="reset-hint">{reset.left === 1 ? "1 left" : `${reset.left} left`}</p>
@@ -324,100 +322,68 @@ export function ResetStepFour({
             <p className="reset-hint">Due {shortDay(item.dueOn, today)}</p>
           ) : null}
 
-          {last ? (
-            <div className="reset-step-actions">
-              <Button type="button" disabled={saving} onClick={() => void keep()}>
-                Keep
-              </Button>
+          <div className="reset-step-actions">
+            {(last
+              ? ([
+                  ["Keep", () => void act(item, { act: "answer" })],
+                  ["Make ready", () => makeReady(item)],
+                  ["Delete", () => remove(item)],
+                ] as const)
+              : ([
+                  ["Still waiting", () => void act(item, { act: "answer" })],
+                  ["Done", () => void act(item, { act: "task", to: "done" })],
+                  ["Take it back", () => choosePlace(item)],
+                ] as const)
+            ).map(([label, press], index) => (
               <Button
+                key={label}
                 type="button"
-                variant="quiet"
-                disabled={saving}
-                onClick={() => {
-                  if (item.kind === "project") void moveProject("active");
-                  else if (item.placeId) void moveTask("ready", item.placeId);
-                  else setAskPlace({ action: "ready" });
-                }}
+                variant={index === 0 ? "primary" : "quiet"}
+                aria-label={`${label}, ${item.words}`}
+                disabled={saving || checking}
+                onClick={press}
               >
-                Make ready
+                {label}
               </Button>
-              <Button
-                type="button"
-                variant="quiet"
-                disabled={saving}
-                onClick={() => {
-                  if (item.kind === "project") void moveProject("trashed");
-                  else void moveTask("trashed");
-                }}
-              >
-                Delete
-              </Button>
-            </div>
-          ) : (
-            <div className="reset-step-actions">
-              <Button type="button" disabled={saving} onClick={() => void stillWaiting()}>
-                Still waiting
-              </Button>
-              <Button
-                type="button"
-                variant="quiet"
-                disabled={saving}
-                onClick={() => void moveTask("done")}
-              >
-                Done
-              </Button>
-              <Button
-                type="button"
-                variant="quiet"
-                disabled={saving}
-                onClick={() => setAskPlace({ action: "back" })}
-              >
-                Take it back
-              </Button>
-            </div>
-          )}
+            ))}
+          </div>
         </article>
       ) : !askingProject ? (
         <p className="reset-hint">Nothing left here.</p>
       ) : null}
 
       <PlacePicker
-        open={askPlace !== null}
+        open={placeFor !== null}
         places={places.data ?? []}
+        problem={placeFor?.problem ?? null}
         onChoose={(placeId) => {
-          const asking = askPlace;
+          if (!placeFor) return;
           setAskPlace(null);
-          if (!asking) return;
-          if (asking.action === "ready") {
-            setRetry({ action: "ready", placeId });
-            void moveTask("ready", placeId);
-          } else {
-            setRetry({ action: "back", placeId });
-            void moveTask("ready", placeId);
-          }
+          void act(placeFor.target, { act: "task", to: "ready", placeId });
         }}
         onCancel={() => setAskPlace(null)}
       />
 
       <ChoiceDialog
-        open={asking !== null}
+        open={question !== null}
         title="Delete this project?"
-        question={asking ? deleteQuestion(asking.counts.tasks, asking.counts.done) : ""}
+        question={question ? deleteQuestion(question.counts.tasks, question.counts.done) : ""}
         answers={[
           { value: "delete", label: "Delete them too" },
           { value: "keep", label: "Keep them without a project" },
         ]}
         busy={saving}
-        problem={null}
+        problem={question !== null && failed ? "Not saved. Nothing has changed." : null}
         onChoose={(value) => {
-          const chosen = value as "delete" | "keep";
-          setAsking((now) => (now ? { ...now, chosen } : now));
-          void moveProject("trashed", chosen);
+          if (!question) return;
+          const tasks = value === "keep" ? "keep" : "delete";
+          void act(question.target, { act: "project", to: "trashed", tasks });
         }}
-        onRetry={() => {
-          if (asking?.chosen) void moveProject("trashed", asking.chosen);
+        onRetry={retry}
+        onCancel={() => {
+          setAsking(null);
+          setFailure(null);
         }}
-        onCancel={() => setAsking(null)}
       />
 
       {clearProblem ? (

@@ -98,6 +98,19 @@
 }
 
 @media (min-width: 720px) {
+  /* The step needs room beside the list, and its card puts the buttons under the fields. */
+  .app-reset .app-main {
+    width: min(100% - 2rem, 60rem);
+  }
+
+  .app-reset .sort-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-reset .sort-actions {
+    grid-column: 1;
+  }
+
   .reset-columns {
     grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
     align-items: start;

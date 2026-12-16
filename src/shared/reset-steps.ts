@@ -77,7 +77,12 @@ export function groupTwoWeeks(tasks: readonly Omit<WeekTask, "day">[], today: st
   const ahead: WeekTask[] = [];
   const done: WeekTask[] = [];
 
-  for (const task of tasks) {
+  for (const given of tasks) {
+    // A day it already came back on is spent, so no row shows it (D-076).
+    const spent =
+      given.state === "done" ||
+      (given.bringBackOn !== null && compareDays(given.bringBackOn, today) < 0);
+    const task = spent ? { ...given, bringBackOn: null } : given;
     if (task.state === "done") {
       if (
         task.doneOn !== null &&
@@ -93,7 +98,7 @@ export function groupTwoWeeks(tasks: readonly Omit<WeekTask, "day">[], today: st
       continue;
     }
     const day = aheadDay(task);
-    if (day !== null && compareDays(day, today) >= 0 && compareDays(day, lastAhead) <= 0) {
+    if (day !== null && compareDays(day, lastAhead) <= 0) {
       ahead.push({ ...task, day });
     }
   }

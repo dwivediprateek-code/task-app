@@ -281,3 +281,15 @@
   border: 1px dashed #d8dde3;
   border-radius: 6px;
 }
+
+.sort-skip-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: center;
+}
+
+.sort-skip-step p {
+  margin: 0;
+  font-size: 0.9rem;
+}

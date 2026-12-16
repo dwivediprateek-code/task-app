@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { useConnection } from "../../data/connection.ts";
 import { resetChanges } from "../../data/reset-changes.ts";
@@ -13,7 +14,18 @@ export function ResetLine({ accountId }: { accountId: string }) {
   const summary = useResetSummary(accountId);
   const online = useConnection().online;
   const line = summary.data?.line ?? null;
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   if (line === null) return null;
+
+  async function dismiss() {
+    if (saving) return;
+    setSaving(true);
+    setFailed(false);
+    const answer = await resetChanges.dismiss();
+    setSaving(false);
+    if (!answer.ok) setFailed(true);
+  }
 
   return (
     <div className="ready-reset">
@@ -23,11 +35,25 @@ export function ResetLine({ accountId }: { accountId: string }) {
       <Button
         type="button"
         variant="quiet"
+        disabled={saving}
         needsConnection={!online}
-        onClick={() => void resetChanges.dismiss()}
+        onClick={() => void dismiss()}
       >
         Not this week
       </Button>
+      {failed ? (
+        <div className="ready-reset-problem" role="alert">
+          <p>Not saved. The line is still here.</p>
+          <Button
+            type="button"
+            disabled={saving}
+            needsConnection={!online}
+            onClick={() => void dismiss()}
+          >
+            Try again
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

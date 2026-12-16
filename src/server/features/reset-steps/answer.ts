@@ -1,6 +1,8 @@
 import type { Database } from "../../db/open-database.ts";
 import { takeTurn } from "../../db/take-turn.ts";
+import { lookAtLaterProject } from "../projects/index.ts";
 import { answerItem, itemsOf, resetById } from "../resets/index.ts";
+import { lookAtLaterTask } from "../tasks/index.ts";
 import { settle } from "./settle.ts";
 import { type ResetView, viewIn } from "./view.ts";
 
@@ -43,19 +45,8 @@ export async function answerResetItem(
 
     await answerItem(product, reset.id, step, itemId, now);
     if (step === 5) {
-      if (item.taskId) {
-        await product
-          .updateTable("tasks")
-          .set({ last_looked_at: now })
-          .where("id", "=", item.taskId)
-          .execute();
-      } else if (item.projectId) {
-        await product
-          .updateTable("projects")
-          .set({ last_looked_at: now })
-          .where("id", "=", item.projectId)
-          .execute();
-      }
+      if (item.taskId) await lookAtLaterTask(product, item.taskId, now);
+      else if (item.projectId) await lookAtLaterProject(product, item.projectId, now);
     }
     await settle(product, accountId, reset, { today, timeZone, now });
     return { ok: true, view: await viewIn(product, today, timeZone, now) };

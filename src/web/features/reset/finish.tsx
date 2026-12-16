@@ -31,8 +31,8 @@ export function ResetFinish({
   const week = ending.weekStartsOn;
 
   return (
-    <section className="reset-finish" aria-labelledby="reset-finish-title">
-      <h2 id="reset-finish-title" ref={heading} tabIndex={-1}>
+    <section className="reset-finish" aria-label={week === null ? "Reset ended" : "You're reset"}>
+      <h2 ref={heading} tabIndex={-1}>
         {week === null ? "Reset ended" : "You're reset"}
       </h2>
 

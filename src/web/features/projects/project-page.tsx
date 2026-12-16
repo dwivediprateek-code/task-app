@@ -86,6 +86,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
   const from = `/projects/${id}`;
   // AC-006.12: opened from a reset, so Back and finishing return there.
   const cameFrom = (at.state as { from?: string } | null)?.from ?? "/projects";
+  const fromReset = cameFrom.startsWith("/reset");
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [doneWhen, setDoneWhen] = useState("");
@@ -271,8 +272,8 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
       <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}
       </p>
-      <Link className="project-back" to={cameFrom}>
-        {cameFrom.startsWith("/reset") ? "Back" : "Projects"}
+      <Link className={`project-back${fromReset ? " project-back-reset" : ""}`} to={cameFrom}>
+        {fromReset ? "Back" : "Projects"}
       </Link>
 
       {project.isPending && !project.data ? <p role="status">Loading this project…</p> : null}

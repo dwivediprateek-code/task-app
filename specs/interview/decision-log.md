@@ -1167,3 +1167,22 @@ After the spec is frozen, change notes go here too.
 - **Decided by:** Owner ("add and approve")
 - **Date:** 2026-12-17
 - **Affects:** feature 011, R-011, every later feature with a screen
+
+## D-126 · UX · Cheap
+
+- **Question:** What do "Stop" and "Carry on" do on a desktop, where the step was already beside the list and both did nothing?
+- **Answer:** The same as on a phone. "Stop" closes the step and leaves the list. "Carry on" opens the step again, beside the list. While a step is open, the list has no "Carry on". Opening Weekly reset shows the list first on both. The step also gets more room beside the list, because the sort card was squashed.
+- **Decided by:** Default
+- **Why:** AC-006.1 says opening it offers "Carry on", on any device. One rule for both devices is easier to learn than a button that only moves focus. The cost is one more press on a desktop.
+- **Date:** 2026-12-15
+- **Affects:** feature 006, AC-006.1, R-010
+
+## D-127 · Scope · Cheap
+
+- **Question:** Which points from the later review of feature 006 by Gemini 4 Neon and Carbon are fixed, and which are left?
+- **Answer:** Nine bugs are fixed, each with a test: a retry that could delete a project or another item, due tasks hidden by a bring back day already past, failures that said nothing, no "Skip this step" while sorting a card, no word when another device moved the reset, dead desktop buttons, no way back from a project on a desktop, and a start that told one account that another's reset ID was taken. Neon and GLM then reviewed the fixes. Their findings, and those of a re-check, are fixed too; the serious ones were a "Try again" that added a step instead of moving the project, one that could skip the next step, and a step 1 that couldn't clear after a failed skip. Left as they are: the layout changes by window width but the step list by kind of pointer, two resets can be made by two presses at once when there's nothing to do, and a finished project's page has no "Reopen".
+- **Decided by:** Default
+- **Why:** The ones left lose nothing and mislead nobody. Two empty resets in a week still count once.
+- **Later:** Merged after features 007 to 010 on 2026-12-17. Since 010 (AC-010.6), a lost connection or a server error makes the whole reset wait for a connection, so "Not saved" with "Try again" now covers saves the server refuses. The finish screen's next reset day follows the reset day setting from 009 again, instead of a week after the one counted.
+- **Date:** 2026-12-15
+- **Affects:** feature 006, AC-006.1 to AC-006.4, AC-006.6 to AC-006.9, AC-006.11 to AC-006.13, AC-006.15

@@ -104,7 +104,7 @@ export type SortSnapshot = {
   undoProblem: "not-saved" | null;
   notice: SortNotice | null;
   /** AC-006.12: the last card filed, so the reset can say what happened after the step moves. */
-  lastFiled: { id: string; words: string } | null;
+  lastFiled: { id: string; words: string; how: "filed" | QuickAction } | null;
   filedWith: boolean;
   filedIn: string | null;
   /** AC-005.2: the day it will come back, for the notice after filing. */
@@ -172,6 +172,7 @@ type CardInternal = SortCard & {
 
 type LastFiled = {
   task: ThoughtItem;
+  how: "filed" | QuickAction;
   words: string;
   mode: "me" | "someone";
   placeId: string | null;
@@ -299,7 +300,9 @@ export function createSortSession({
       problem,
       undoProblem,
       notice,
-      lastFiled: lastFiled ? { id: lastFiled.task.id, words: lastFiled.words } : null,
+      lastFiled: lastFiled
+        ? { id: lastFiled.task.id, words: lastFiled.words, how: lastFiled.how }
+        : null,
       filedIn,
       filedWith,
       filedBackOn,
@@ -346,7 +349,9 @@ export function createSortSession({
       problem,
       undoProblem,
       notice,
-      lastFiled: lastFiled ? { id: lastFiled.task.id, words: lastFiled.words } : null,
+      lastFiled: lastFiled
+        ? { id: lastFiled.task.id, words: lastFiled.words, how: lastFiled.how }
+        : null,
       filedIn,
       filedWith,
       filedBackOn,
@@ -642,6 +647,7 @@ export function createSortSession({
         if (task) {
           lastFiled = {
             task,
+            how: "filed",
             words,
             mode: current.mode,
             placeId: current.placeId,
@@ -791,6 +797,7 @@ export function createSortSession({
         if (task) {
           lastFiled = {
             task,
+            how: action,
             words: oneLine(current.words),
             mode: current.mode,
             placeId: current.placeId,

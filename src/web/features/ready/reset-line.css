@@ -16,3 +16,15 @@
   font-weight: 700;
   color: var(--ink);
 }
+
+.ready-reset-problem {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: center;
+}
+
+.ready-reset-problem p {
+  margin: 0;
+}

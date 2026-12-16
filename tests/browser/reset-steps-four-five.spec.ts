@@ -49,7 +49,7 @@ test("AC-006.6 each answer in step 4, with a place asked when taking one back", 
   // Still waiting changes nothing, so it comes up again in the next reset.
   await use(page.locator("button").filter({ hasText: "Still waiting" }));
   await expect(page.getByText("2 left")).toBeVisible();
-  await expect(page.getByText("Still with Sam.")).toBeVisible();
+  await expect(page.getByText("Handed one is still with Sam.")).toBeVisible();
   await expect(page.locator("h3").filter({ hasText: "Handed two" })).toBeFocused();
 
   // Open and back, as AC-006.12 asks.
