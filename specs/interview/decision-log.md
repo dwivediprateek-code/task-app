@@ -1101,3 +1101,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** Without offline app files the Home Screen icon can't open with no connection. A fixed address and a carried-forward store are what keep later updates from stranding a worker or losing thoughts. No database change and no new package.
 - **Date:** 2026-12-16
 - **Affects:** feature 010, architecture, every later release
+
+## D-119 · Scope · Cheap
+
+- **Question:** What did the independent code review of feature 010 find, and what was done?
+- **Answer:** Gemini 4 Neon and GLM 5.3 Flash reviewed the branch. Fixed, each with a test first: a task page dropped a place or project cleared on another device; "Start sorting" on Ready counted thoughts the server didn't have; sign-in, sign-up and the new-password form didn't go offline in place; a send that failed while a wake-up arrived waited up to a minute; a saved copy too big for a full disk made the device stop keeping thoughts; signing out in one tab let another tab write the old account's copies back, and a tab left on another account could clear the new account's copies; a switch of account was saved a second late; a slow start could show a saved account after the server had said signed out; signing out deleted another account's waiting thoughts; the offline line used the device's time zone until Settings was opened; typed changes outside the box and sorting's Undo didn't stop an update; a clean tab could reload under someone reading it; a tab with unsaved work wasn't told after another tab switched, and couldn't reach its old files. To keep the sign-in form usable, sending pauses once the server says the browser is signed out (a send could only be refused), and a sign-in form that turns offline checks the session once more at once. Left, as minor: a non-quota storage error keeps the page on memory until reload; future database versions need `blocking` handling (noted for the first version 2); on a phone, tapping an offline Settings list may still open its picker (checked on real phones).
+- **Decided by:** Agent default
+- **Why:** Each fix follows the frozen criteria. Two readings were chosen: sign-out removes the thoughts of the account the person was asked about, not another tab's account, whose thoughts wait for it as AC-010.5 says; and a new version found while a clean tab is in use waits until the tab next loads or comes to the front, as AC-010.10 says.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, AC-010.2 to AC-010.8, AC-010.10
