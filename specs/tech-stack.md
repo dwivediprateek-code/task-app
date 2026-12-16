@@ -19,7 +19,7 @@ Checked 2026-12-13 by installing these exact versions together on this computer.
 | uuidv7 | 1.2.1 | IDs made on the device (ADR 0004) | Numbers from the server: can't work offline |
 | temporal-polyfill | 1.0.9 | Correct days and time zones | Built-in dates: a known source of midnight bugs. Node 22 has no newer built-in |
 | idb | 8.0.4 | Saves unsent thoughts on the device (feature 010) | Simpler browser storage: smaller, and can't save safely from two tabs |
-| Overpass font, `@fontsource/overpass` | 5.3.0 | Served by the app, so nothing goes to a font company | Google Fonts: an outside request |
+| Plus Jakarta Sans font, `@fontsource/plus-jakarta-sans` (from feature 011, replacing Overpass) | 5.3.1 | Served by the app, so nothing goes to a font company | Google Fonts: an outside request |
 
 Passwords use scrypt, which is built into Node, so no extra package. One check takes about a quarter of a second here, which is slow on purpose.
 

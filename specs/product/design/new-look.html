@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Six task app looks</title>
+<meta name="claude:search" content="A side-by-side gallery of six visual directions for a personal to-do app. Each direction shows the Ready screen on a computer, the Ready screen on a phone and the card for sorting one thought, so the looks can be compared and one chosen. Styles range from bold colour posters and file folders to soft cards, an editorial layout and a dark desk.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#1b2938,#eceef1);--mut:light-dark(#5b6673,#9aa1aa);--line:light-dark(#e4e6ea,#26292e);--chip:light-dark(#f2f3f5,#1c1e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.sec{padding-block:clamp(28px,4vw,56px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.intro h1{font:800 clamp(34px,5vw,52px)/1.05 Overpass,sans-serif;margin:0 0 12px}
+.intro p{margin:0;max-width:62ch;color:var(--mut)}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.jump a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--chip);color:var(--ink);text-decoration:none;font-weight:700}
+.jump a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.jump a i{width:12px;height:12px;border-radius:50%}
+.opt{border-top:1px solid var(--line)}
+.opt>.wrap>header{display:grid;gap:6px;margin-bottom:24px;max-width:70ch}
+.opt>.wrap>header h2{font:800 clamp(28px,4vw,40px)/1.05 Overpass,sans-serif;margin:0}
+.opt>.wrap>header p{margin:0}
+.k{display:inline-grid;place-items:center;min-width:1.15em;padding:0 .2em;height:1.15em;border-radius:12px;margin-right:12px;font-size:.8em;color:#1b2938;vertical-align:.05em}
+#night .k,#chosen-dark .k{color:#fff}
+.opt dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0 0}
+.opt dt{font-weight:700}.opt dd{margin:0;color:var(--mut)}
+.frames{display:grid;gap:24px}
+.phones{display:flex;flex-wrap:wrap;gap:24px}
+.cap{font-size:14px;font-weight:700;color:var(--mut);margin:0 0 8px}
+.desk{width:100%;overflow:hidden;border-radius:14px;box-shadow:0 0 0 1px var(--line),0 18px 40px -20px rgba(0,0,0,.35)}
+.desk>.m{width:1120px;transform-origin:0 0}
+.ph{width:320px;height:660px;border-radius:44px;padding:10px;background:#0d0e10;box-shadow:0 18px 40px -18px rgba(0,0,0,.45)}
+.ph>.m{height:100%;border-radius:34px;overflow:hidden;position:relative}
+.end p{max-width:62ch}
+.end h2{font:800 clamp(28px,4vw,40px)/1.05 Overpass,sans-serif;margin:0 0 12px}
+.note{font-size:14px;color:var(--mut)}
+
+/* ---------- Mockup base (shared structure) ---------- */
+.m{font-family:var(--f);color:var(--ink2);background:var(--bg2);font-size:15px;line-height:1.4;--mu:color-mix(in srgb,var(--ink2) 58%,var(--bg2))}
+.m *{box-sizing:border-box}
+.m h1,.m h2,.m h3,.m p,.m ul{margin:0;padding:0}
+.m ul{list-style:none}
+.m kbd{font:600 11px/1 var(--f);padding:3px 6px;border-radius:5px;border:1px solid color-mix(in srgb,var(--ink2) 25%,transparent);color:var(--mu)}
+.app{min-height:640px;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:20px;padding:14px 28px}
+.catch{flex:1;max-width:560px;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;color:var(--mu)}
+.top nav{display:flex;gap:4px;margin-left:auto}
+.top nav a,.tabs a{display:flex;align-items:center;gap:7px;color:inherit;text-decoration:none;font-weight:600}
+.top nav a{padding:10px 14px}
+.m svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.top nav svg{display:none}
+.m nav b{font-size:12px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;display:inline-grid;place-items:center;background:var(--ink2);color:var(--bg2)}
+main{flex:1;padding:8px 28px 28px}
+.hd{display:flex;align-items:baseline;gap:16px;margin-bottom:20px}
+.hd h1{font:700 30px/1.1 var(--fh)}
+.hd p{color:var(--mu)}
+.cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-items:start}
+.col h2,.band h2{display:flex;align-items:center;gap:10px;font:700 17px/1.2 var(--fh)}
+.col h2 b,.band h2 b{margin-left:auto;font-weight:600;color:var(--mu)}
+.col h2 i,.band h2 i,.tile i{width:12px;height:12px;border-radius:50%;background:var(--c);flex:none}
+.m li{display:flex;gap:11px;align-items:flex-start;padding:10px 0}
+.box{width:22px;height:22px;flex:none;border:2px solid var(--ink2);border-radius:6px;display:grid;place-items:center;margin-top:-1px}
+.box svg{width:14px;height:14px;stroke-width:3}
+.m li p{font-weight:500}
+.m li small{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--mu);margin-top:3px}
+.m li small em{font-style:normal;font-weight:700;padding:1px 7px;border-radius:5px;background:color-mix(in srgb,#f08f78 35%,transparent);color:var(--ink2)}
+.m li.done p{text-decoration:line-through;opacity:.5}
+.m li.done .box{background:var(--ink2);color:var(--bg2)}
+/* phone */
+.scr{height:100%;display:flex;flex-direction:column}
+.ptop{padding:46px 14px 10px}
+.ptop .catch{max-width:none}
+.pbody{flex:1;overflow:hidden;padding:4px 14px}
+.pbody>h1{font:700 26px/1.1 var(--fh);margin:6px 2px 12px}
+.band{padding:0}
+.band h2{min-height:48px;padding:0 4px}
+.band ul{padding:0 4px 6px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);padding:8px 8px 24px}
+.tabs a{flex-direction:column;gap:3px;font-size:11px;padding:6px 0;position:relative}
+.tabs b{position:absolute;top:0;left:calc(50% + 6px)}
+.tabs a:not(.on){color:var(--mu)}
+/* sort */
+.shead{display:flex;align-items:center;gap:14px;padding:40px 18px 6px}
+.shead .x{font-weight:700;font-size:14px}
+.prog{flex:1;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mu);font-weight:600}
+.prog i{flex:1;height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink2) 12%,transparent);overflow:hidden}
+.prog u{display:block;height:100%;background:var(--ink2)}
+.sbody{flex:1;padding:4px 18px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.sbody .lab,.sbody label{font-size:12.5px;font-weight:700;color:var(--mu);margin-top:6px}
+.sbody h3{font:700 21px/1.2 var(--fh)}
+.inp{min-height:46px;display:flex;align-items:center;padding:0 13px;border:2px solid var(--ink2);border-radius:10px;font-weight:500;font-size:14.5px}
+.caret{width:2px;height:20px;background:var(--ink2);margin-left:1px}
+.seg{display:grid;grid-template-columns:1fr 1fr;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--ink2) 8%,transparent)}
+.seg span{min-height:40px;display:grid;place-items:center;font-weight:600;border-radius:9px;font-size:14px}
+.seg .on{background:var(--bg2);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.tile{min-height:44px;display:flex;align-items:center;gap:9px;padding:0 12px;border-radius:10px;font-weight:600;font-size:14px;position:relative}
+.tile kbd{margin-left:auto}
+.row2{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+.chip{min-height:40px;display:inline-flex;align-items:center;padding:0 13px;border-radius:999px;font-size:13.5px;font-weight:600;border:1.5px solid color-mix(in srgb,var(--ink2) 22%,transparent)}
+.sbar{display:flex;gap:8px;padding:10px 14px 24px}
+.sbar span{min-height:50px;display:grid;place-items:center;padding:0 18px;border-radius:12px;font-weight:700}
+.sbar .b1{flex:1;background:var(--ink2);color:var(--bg2)}
+.sbar .b2{border:1.5px solid color-mix(in srgb,var(--ink2) 25%,transparent)}
+
+/* ---------- A · Poster ---------- */
+.t-poster{--f:Overpass,sans-serif;--fh:Overpass,sans-serif;--bg2:#fff;--ink2:#1b2938}
+.t-poster .top{border-bottom:2px solid #1b2938}
+.t-poster .catch{border:2px solid #1b2938;border-radius:10px;color:#1b2938}
+.t-poster .top nav a{font-weight:800;border-bottom:4px solid transparent;border-radius:0;padding:10px 6px;margin:0 6px}
+.t-poster .top nav a.on{border-color:#1b2938}
+.t-poster main{padding:0}
+.t-poster .hd{display:none}
+.t-poster .cols{gap:0;align-items:stretch}
+.t-poster .col{background:var(--c);padding:26px 22px;min-height:574px}
+.t-poster .col h2{font-size:32px;font-weight:800;letter-spacing:-.01em;margin-bottom:12px}
+.t-poster .col h2 i,.t-poster .band h2 i{display:none}
+.t-poster .col h2 b,.t-poster .band h2 b{color:#1b2938;font-weight:800;font-size:22px}
+.t-poster .m li small,.t-poster li small{color:#1b2938;opacity:.8}
+.t-poster li small em{background:#1b2938;color:#fff}
+.t-poster .band{background:var(--c);margin:0 -14px;padding:0 14px}
+.t-poster .band h2{font-size:24px;font-weight:800;min-height:60px}
+.t-poster .band.open{padding-bottom:10px}
+.t-poster .pbody{padding:0 14px}
+.t-poster .pbody>h1{display:none}
+.t-poster .ptop{border-bottom:2px solid #1b2938}
+.t-poster .tabs{border-top:2px solid #1b2938}
+.t-poster .tabs a.on{color:#1b2938;font-weight:800}
+.t-poster .tile{background:var(--c);border:2px solid transparent}
+.t-poster .tile.on{border-color:#1b2938;box-shadow:inset 0 0 0 2px #1b2938}
+.t-poster .tile i{display:none}
+.t-poster .sbody h3{font-size:23px;font-weight:800}
+.t-poster .sbar .b1{border-radius:10px}
+
+/* ---------- B · Studio ---------- */
+.t-studio{--f:"Plus Jakarta Sans",sans-serif;--fh:"Plus Jakarta Sans",sans-serif;--bg2:#fff;--ink2:#1d2330}
+.t-studio .app{display:grid;grid-template-columns:220px minmax(0,1fr);grid-template-rows:auto 1fr}
+.t-studio .top{display:contents}
+.t-studio .top .catch{grid-column:2;margin:22px 32px 0;max-width:none;background:#f4f5f7;border-radius:14px;height:52px}
+.t-studio .top nav{grid-column:1;grid-row:1/3;flex-direction:column;margin:0;padding:22px 14px;background:#f7f7f8;gap:2px;border-right:1px solid #eceef1}
+.t-studio .top nav::before{content:"";display:block;width:30px;height:30px;border-radius:9px;margin:0 0 22px 10px;background:conic-gradient(#9abbe0 0 20%,#93c6a5 0 40%,#f6d06f 0 60%,#f08f78 0 80%,#c2afda 0)}
+.t-studio .top nav svg{display:block}
+.t-studio .top nav a{border-radius:10px;padding:10px 12px;color:#5b6170}
+.t-studio .top nav a.on{background:#fff;color:#1d2330;box-shadow:0 1px 3px rgba(20,25,40,.08)}
+.t-studio nav b{margin-left:auto;background:#e8eaee;color:#1d2330}
+.t-studio main{grid-column:2;padding:26px 32px}
+.t-studio .hd h1{font-size:30px;font-weight:800;letter-spacing:-.02em}
+.t-studio .cols{gap:14px}
+.t-studio .col{background:color-mix(in srgb,var(--c) 20%,#fff);border-radius:18px;padding:16px 14px 8px}
+.t-studio .col h2{font-size:15px;margin-bottom:4px}
+.t-studio .col h2 b,.t-studio .band h2 b{font-size:12px;background:#fff;border-radius:8px;padding:2px 8px;color:#1d2330}
+.t-studio .box{border-radius:50%;border-color:color-mix(in srgb,var(--c) 55%,#1d2330);border-width:2px}
+.t-studio li.done .box{background:color-mix(in srgb,var(--c) 60%,#1d2330);border-color:transparent;color:#fff}
+.t-studio .m li,.t-studio li{border-top:1px solid color-mix(in srgb,var(--c) 30%,#fff)}
+.t-studio li small em{background:#1d2330;color:#fff;border-radius:6px}
+.t-studio .ptop .catch{background:#f4f5f7;border-radius:14px}
+.t-studio .band{background:color-mix(in srgb,var(--c) 20%,#fff);border-radius:16px;margin-bottom:8px;padding:0 10px}
+.t-studio .band h2{font-size:15px}
+.t-studio .pbody>h1{font-weight:800;letter-spacing:-.02em}
+.t-studio .tabs{border-top:1px solid #eceef1;background:#fbfbfc}
+.t-studio .tabs a.on{color:#1d2330}
+.t-studio .tile{background:#f4f5f7}
+.t-studio .tile.on{background:color-mix(in srgb,var(--c) 35%,#fff);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--c) 70%,#1d2330)}
+.t-studio .inp{border-color:#1d2330;border-radius:12px}
+.t-studio .sbar span{border-radius:14px}
+
+/* ---------- C · Bento ---------- */
+.t-bento{--f:"DM Sans",sans-serif;--fh:"DM Sans",sans-serif;--bg2:#ecebe7;--ink2:#191a1c}
+.t-bento .catch{background:#fff;border-radius:999px;height:52px;padding:0 22px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.t-bento .top{padding:18px 28px}
+.t-bento .top nav{background:#fff;border-radius:999px;padding:4px}
+.t-bento .top nav a{border-radius:999px;padding:9px 16px}
+.t-bento .top nav a.on{background:#191a1c;color:#fff}
+.t-bento .top nav a.on b{background:#fff;color:#191a1c}
+.t-bento .hd h1{font-size:34px;letter-spacing:-.02em}
+.t-bento .cols{grid-template-columns:1.3fr 1fr 1fr;grid-template-rows:auto auto;gap:12px}
+.t-bento .col{background:color-mix(in srgb,var(--c) 60%,#fff);border-radius:26px;padding:18px 16px 12px;position:relative;min-height:200px}
+.t-bento .col:first-child{grid-row:span 2}
+.t-bento .col h2{font-size:15px;margin-bottom:8px;padding-right:60px}
+.t-bento .col h2 i,.t-bento .band h2 i{display:none}
+.t-bento .col h2 b{position:absolute;right:18px;top:8px;font-size:48px;font-weight:700;letter-spacing:-.04em;color:color-mix(in srgb,var(--c) 30%,#191a1c);opacity:.55}
+.t-bento .col ul{display:grid;gap:6px}
+.t-bento .col li{background:#fff;border-radius:14px;padding:11px 12px}
+.t-bento .box{border-radius:7px;border-color:#191a1c}
+.t-bento li small em{background:#191a1c;color:#fff;border-radius:999px;padding:1px 8px}
+.t-bento .ptop .catch{background:#fff;border-radius:999px}
+.t-bento .band{background:color-mix(in srgb,var(--c) 60%,#fff);border-radius:20px;margin-bottom:8px;padding:0 10px}
+.t-bento .band.open{padding-bottom:10px}
+.t-bento .band ul{display:grid;gap:6px;padding:0}
+.t-bento .band li{background:#fff;border-radius:12px;padding:10px}
+.t-bento .band h2 b{font-size:20px;color:#191a1c;opacity:.5;font-weight:700}
+.t-bento .tabs{margin:0 14px 22px;padding:6px;background:#191a1c;border-radius:999px;color:#fff}
+.t-bento .tabs a{color:#9b9ca0}.t-bento .tabs a.on{color:#fff}
+.t-bento .tabs b{background:#f6d06f;color:#191a1c}
+.t-bento .seg{background:#fff}.t-bento .seg .on{background:#191a1c;color:#fff}
+.t-bento .tile{background:#fff;border-radius:999px}
+.t-bento .tile.on{background:var(--c);box-shadow:inset 0 0 0 2px #191a1c}
+.t-bento .inp{border:0;background:#fff;border-radius:14px}
+.t-bento .chip{background:#fff;border:0}
+.t-bento .sbar span{border-radius:999px}.t-bento .sbar .b2{background:#fff;border:0}
+
+/* ---------- D · Editorial ---------- */
+.t-edit{--f:Inter,sans-serif;--fh:Fraunces,serif;--bg2:#fff;--ink2:#111}
+.t-edit .top{border-bottom:1px solid #111;padding:16px 36px}
+.t-edit .catch{border-bottom:1.5px solid #111;border-radius:0;padding:0 2px;font-family:Fraunces,serif;font-style:italic;font-size:17px}
+.t-edit .top nav a{font-weight:500;color:#555}
+.t-edit .top nav a.on{color:#111;font-weight:700;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+.t-edit nav b{background:none;color:inherit;font-size:13px;padding:0}
+.t-edit main{padding:26px 36px 36px}
+.t-edit .hd{flex-direction:column;gap:4px;border-bottom:1px solid #111;padding-bottom:18px;margin-bottom:0}
+.t-edit .hd h1{font:600 64px/1 Fraunces,serif;letter-spacing:-.03em}
+.t-edit .hd p{font-family:Fraunces,serif;font-style:italic;font-size:18px;color:#444}
+.t-edit .cols{gap:0}
+.t-edit .col{padding:18px 18px 0;border-left:1px solid #d6d6d6;min-height:380px}
+.t-edit .col:first-child{border-left:0;padding-left:0}
+.t-edit .col h2,.t-edit .band h2{font:600 24px/1.1 Fraunces,serif;letter-spacing:-.01em}
+.t-edit .col h2 i,.t-edit .band h2 i{display:none}
+.t-edit .col h2 span,.t-edit .band h2 span{background:linear-gradient(transparent 58%,var(--c) 58%);padding:0 3px;margin-left:-3px}
+.t-edit .col h2 b,.t-edit .band h2 b{font:500 15px Inter,sans-serif;color:#777}
+.t-edit .col h2{margin-bottom:10px}
+.t-edit li{border-top:1px solid #ececec}
+.t-edit .box{border-width:1.5px;border-radius:2px;width:18px;height:18px;margin-top:2px}
+.t-edit li small em{background:none;color:#b3261e;padding:0;font-weight:600}
+.t-edit .ptop{border-bottom:1px solid #111}
+.t-edit .ptop .catch{border-bottom:1.5px solid #111;border-radius:0;font-family:Fraunces,serif;font-style:italic}
+.t-edit .pbody>h1{font:600 44px/1 Fraunces,serif;letter-spacing:-.03em;margin:14px 0 6px}
+.t-edit .band{border-top:1px solid #111}
+.t-edit .band h2{font-size:21px;min-height:54px}
+.t-edit .tabs{border-top:1px solid #111}
+.t-edit .tabs a{font-family:Inter,sans-serif}
+.t-edit .tabs a.on{color:#111}
+.t-edit .sbody h3{font:600 23px/1.15 Fraunces,serif}
+.t-edit .inp{border:0;border-bottom:1.5px solid #111;border-radius:0;padding:0 2px}
+.t-edit .seg{background:none;border:1px solid #111;border-radius:0;padding:0}
+.t-edit .seg span{border-radius:0}.t-edit .seg .on{background:#111;color:#fff;box-shadow:none}
+.t-edit .tile{border:1px solid #d6d6d6;border-radius:0}
+.t-edit .tile i{border-radius:0;width:14px;height:14px}
+.t-edit .tile.on{border-color:#111;background:color-mix(in srgb,var(--c) 45%,#fff);box-shadow:inset 0 0 0 1px #111}
+.t-edit .chip{border-radius:0;border-color:#111}
+.t-edit .sbar span{border-radius:0}.t-edit .sbar .b2{border-color:#111}
+
+/* ---------- E · Folders ---------- */
+.t-fold{--f:Outfit,sans-serif;--fh:Outfit,sans-serif;--bg2:#f3f4f2;--ink2:#1b2938}
+.t-fold .catch{background:#fff;border-radius:12px;height:50px;box-shadow:0 1px 0 #dfe1dd,0 6px 16px -10px rgba(0,0,0,.25)}
+.t-fold .top nav a{border-radius:10px}
+.t-fold .top nav a.on{background:#fff;box-shadow:0 1px 0 #dfe1dd}
+.t-fold main{padding-top:20px}
+.t-fold .hd h1{font-size:32px;font-weight:700}
+.t-fold .cols{gap:14px;padding-top:30px}
+.t-fold .col{background:var(--c);border-radius:0 14px 14px 14px;padding:10px 10px 12px;position:relative;box-shadow:0 10px 24px -16px rgba(0,0,0,.4)}
+.t-fold .col h2{position:absolute;top:-34px;left:0;height:34px;background:var(--c);border-radius:12px 12px 0 0;padding:0 14px 0 14px;font-size:15px;font-weight:700}
+.t-fold .col h2::after{content:"";position:absolute;right:-16px;bottom:0;width:16px;height:16px;background:radial-gradient(circle at 100% 0,transparent 15.5px,var(--c) 16px)}
+.t-fold .col h2 i,.t-fold .band h2 i{display:none}
+.t-fold .col h2 b{margin-left:8px;color:#1b2938;opacity:.6}
+.t-fold .col ul{background:#fff;border-radius:8px;padding:4px 12px;box-shadow:0 1px 2px rgba(0,0,0,.08);transform:rotate(-.4deg)}
+.t-fold .col:nth-child(even) ul{transform:rotate(.5deg)}
+.t-fold li+li{border-top:1px dashed #d9dcd7}
+.t-fold .box{border-radius:5px}
+.t-fold li small em{background:var(--c,#f08f78);border-radius:5px}
+.t-fold .ptop .catch{background:#fff;border-radius:12px}
+.t-fold .pbody{padding:0 10px}
+.t-fold .pbody>h1{margin-left:6px}
+.t-fold .band{background:var(--c);border-radius:16px 16px 0 0;margin-top:-14px;padding:0 10px 18px;box-shadow:0 -6px 14px -10px rgba(0,0,0,.35)}
+.t-fold .band:first-of-type{margin-top:0}
+.t-fold .band h2{width:max-content;min-height:46px;font-size:16px;gap:8px}
+.t-fold .band h2 b{margin-left:4px;opacity:.6;color:#1b2938}
+.t-fold .band ul{background:#fff;border-radius:10px;padding:2px 12px;margin:0 0 6px}
+.t-fold .tabs{background:#fff;border-top:1px solid #e2e4e0}
+.t-fold .tabs a.on{color:#1b2938}
+.t-fold .tile{background:var(--c);border-radius:4px 12px 12px 12px;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.t-fold .tile i{display:none}
+.t-fold .tile.on{box-shadow:inset 0 0 0 2.5px #1b2938;transform:translateY(-2px)}
+.t-fold .inp{background:#fff;border:0;box-shadow:0 1px 0 #dfe1dd}
+.t-fold .seg{background:#e4e6e2}
+.t-fold .chip{background:#fff;border:0;box-shadow:0 1px 0 #dfe1dd}
+.t-fold .sbar .b2{background:#fff;border:0}
+
+/* ---------- F · Night desk ---------- */
+.t-night{--f:Inter,sans-serif;--fh:Inter,sans-serif;--bg2:#111316;--ink2:#e8eaed}
+.t-night .app,.t-night .scr{background:radial-gradient(900px 380px at 15% -10%,rgba(154,187,224,.13),transparent 70%),radial-gradient(700px 360px at 95% 0,rgba(194,175,218,.10),transparent 70%),#111316}
+.t-night .catch{background:#1a1d21;border:1px solid #272b31;border-radius:12px}
+.t-night .top nav a{border-radius:9px;color:#9aa0a8}
+.t-night .top nav a.on{background:#22262b;color:#fff}
+.t-night nav b{background:#f6d06f;color:#111}
+.t-night .hd h1{font-weight:700;letter-spacing:-.02em}
+.t-night .col{background:rgba(26,29,33,.85);border:1px solid #24282d;border-radius:16px;padding:14px 14px 6px}
+.t-night .col h2{font-size:14.5px;margin-bottom:4px}
+.t-night .col h2 i,.t-night .band h2 i,.t-night .tile i{box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 18%,transparent),0 0 14px var(--c)}
+.t-night li+li{border-top:1px solid #23272c}
+.t-night .box{border-color:var(--c);border-radius:7px}
+.t-night li.done .box{background:var(--c);color:#111}
+.t-night li small{color:#8b9199}
+.t-night li small em{background:rgba(240,143,120,.18);color:#f5a896}
+.t-night .band{background:rgba(26,29,33,.85);border:1px solid #24282d;border-radius:14px;margin-bottom:8px;padding:0 10px}
+.t-night .band h2{font-size:15px}
+.t-night .tabs{background:rgba(17,19,22,.9);border-top:1px solid #23272c}
+.t-night .tabs a:not(.on){color:#7d838b}
+.t-night .inp{border-color:#3a3f46;background:#1a1d21}
+.t-night .caret{background:#9abbe0}
+.t-night .seg{background:#1a1d21}.t-night .seg .on{background:#2a2e34}
+.t-night .tile{background:#1a1d21;border:1px solid #24282d}
+.t-night .tile.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,#1a1d21)}
+.t-night .chip{border-color:#2f343a}
+.t-night .prog u{background:#9abbe0}
+.t-night .sbar .b1{background:#e8eaed;color:#111}
+.t-night .sbar .b2{border-color:#2f343a}
+
+/* ---------- Chosen · Studio with Poster colours ---------- */
+.t-ba{--ink2:#1b2938}
+.t-ba .col{background:var(--c)}
+.t-ba .col h2{font-size:16px;font-weight:800}
+.t-ba .col h2 i,.t-ba .band h2 i{display:none}
+.t-ba .m li,.t-ba li{border-top:1px solid rgba(27,41,56,.14)}
+.t-ba .box{border-color:#1b2938}
+.t-ba li.done .box{background:#1b2938;border-color:#1b2938;color:#fff}
+.t-ba li small{color:#1b2938;opacity:.85}
+.t-ba .band{background:var(--c)}
+.t-ba .band h2{font-weight:800}
+.t-ba .tile{background:var(--c)}
+.t-ba .tile i{display:none}
+.t-ba .tile.on{background:var(--c);box-shadow:inset 0 0 0 2.5px #1b2938}
+.t-ba .tile.on::after{content:"";margin-left:auto;width:18px;height:18px;border-radius:50%;background:#1b2938 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
+
+/* ---------- Chosen, dark ---------- */
+.t-dk{--bg2:#121417;--ink2:#e8eaed}
+.t-dk .app,.t-dk .scr{background:#121417}
+.t-dk .top nav{background:#181b1f;border-right-color:#24282d}
+.t-dk .top nav a{color:#9aa0a8}
+.t-dk .top nav a.on{background:#262a30;color:#fff;box-shadow:none}
+.t-dk nav b{background:#2c3036;color:#e8eaed}
+.t-dk .top .catch,.t-dk .ptop .catch{background:#1c1f24;color:#9aa0a8}
+.t-dk .col,.t-dk .band{background:color-mix(in srgb,var(--c) 15%,#1a1d21);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 32%,#1a1d21)}
+.t-dk .col h2 span,.t-dk .band h2 span{color:var(--c)}
+.t-dk .col h2 b,.t-dk .band h2 b{background:var(--c);color:#1b2938}
+.t-dk .m li,.t-dk li{border-top-color:color-mix(in srgb,var(--c,#888) 20%,transparent)}
+.t-dk .box{border-color:var(--c)}
+.t-dk li.done .box{background:var(--c);border-color:var(--c);color:#121417}
+.t-dk li small{color:#c3c7cd;opacity:1}
+.t-dk li small em{background:#f08f78;color:#1b2938}
+.t-dk .tabs{background:#16181c;border-top-color:#24282d}
+.t-dk .tabs a.on{color:#fff}
+.t-dk .tile{background:color-mix(in srgb,var(--c) 18%,#1a1d21);color:#e8eaed;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 40%,#1a1d21)}
+.t-dk .tile.on{background:var(--c);color:#1b2938;box-shadow:inset 0 0 0 2.5px #fff}
+.t-dk .inp{border-color:#e8eaed;background:#1a1d21}
+.t-dk .caret,.t-dk .prog u{background:#e8eaed}
+.t-dk .seg{background:#1c1f24}.t-dk .seg .on{background:#2f343b;box-shadow:none}
+.t-dk .chip{border-color:#363a41}
+.t-dk .sbar .b1{background:#e8eaed;color:#121417}
+.t-dk .sbar .b2{border-color:#363a41}
+/* settings mock */
+.set{flex:1;padding:4px 14px;display:flex;flex-direction:column;gap:12px}
+.set h1{font:800 26px/1.1 var(--fh);margin:6px 2px 4px;letter-spacing:-.02em}
+.card{background:#f4f5f7;border-radius:16px;padding:14px;display:grid;gap:10px}
+.t-dk .card{background:#1a1d21}
+.card h2{font:700 15px/1.2 var(--fh)}
+.card .hint{font-size:12.5px;color:var(--mu)}
+.seg.three{grid-template-columns:repeat(3,1fr)}
+.seg.three span{font-size:13px}
+.prow{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid color-mix(in srgb,var(--ink2) 10%,transparent);font-weight:600;font-size:14px}
+.prow i{width:14px;height:14px;border-radius:50%;background:var(--c)}
+.prow small{color:var(--mu);font-weight:500}
+
+/* ---------- Toggle samples ---------- */
+.ptop.has-tg{display:flex;gap:8px;align-items:center}
+.ptop.has-tg .catch{flex:1}
+.tg{font:inherit;color:var(--ink2);cursor:pointer;border:0;padding:0;background:none;flex:none}
+.tg:focus-visible{outline:3px solid var(--ink2);outline-offset:2px}
+.tg svg{width:18px;height:18px}
+.tg.sw{width:72px;height:40px;border-radius:999px;background:#e9ebef;position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 11px;color:#5b6170;transition:background .25s}
+.tg.sw .th{position:absolute;top:4px;left:4px;width:32px;height:32px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);display:grid;place-items:center;color:#c98a00;transition:transform .25s}
+.t-dk .tg.sw{background:#2a2e35;color:#8b9199}
+.t-dk .tg.sw .th{transform:translateX(32px);background:#3a3f47;color:#c2afda}
+.tg.ic{width:44px;height:44px;border-radius:12px;background:#f4f5f7;display:grid;place-items:center}
+.t-dk .tg.ic{background:#1c1f24;color:#f6d06f}
+.tg.three{display:flex;gap:2px;padding:3px;border-radius:999px;background:#eef0f3}
+.tg.three button{font:inherit;border:0;background:none;color:#6b7280;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.tg.three button[aria-pressed=true]{background:#fff;color:#1b2938;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.t-dk .tg.three{background:#1c1f24}
+.t-dk .tg.three button{color:#8b9199}
+.t-dk .tg.three button[aria-pressed=true]{background:#2f343b;color:#fff;box-shadow:none}
+.tgrid{display:flex;flex-wrap:wrap;gap:24px}
+.tgrid .cap b{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.tg.sw,.tg.sw .th{transition:none}}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="sec intro"><div class="wrap">
+  <h1>Looks for the task app</h1>
+  <p>Three ways to switch between light and dark come first. Then your pick, Studio with Poster's colours, and its dark mode. The six options it came from follow. Each look shows Ready on a computer, Ready on a phone, and sorting one thought. All six keep your place colours, 44px touch targets and readable contrast. Pick one, or mix two (for example, Studio with Poster's colour columns).</p>
+  <nav class="jump" id="jump" aria-label="Looks"></nav>
+</div></section>
+<div id="opts"></div>
+<section class="sec end opt"><div class="wrap">
+  <h2>How to choose</h2>
+  <p>Reply with a letter, or a mix. Fonts would ship inside the app, as Overpass does now, so nothing loads from another company.</p>
+  <p class="note">All tasks shown are sample tasks.</p>
+</div></section>
+<script>
+{
+const P=[
+ {n:'Computer',c:'#9abbe0',t:[["Draft the agenda for Thursday's review",'Q1 planning','Due today'],['Compare three travel insurance quotes','Japan trip'],['Reply to Sam about the invoice','','',1]]},
+ {n:'Calls',c:'#93c6a5',t:[['Ring the plumber about the kitchen leak','Kitchen repair'],['Ask Meera for the venue quote','Anniversary dinner']]},
+ {n:'Errands',c:'#f6d06f',t:[['Drop the passport forms at the post office','Japan trip','Due Fri']]},
+ {n:'Home',c:'#f08f78',t:[['Measure the study wall for shelves','Study refit'],['Water the plants','','',1]]},
+ {n:'Anywhere',c:'#c2afda',t:[['Read the design article',''],['Plan the weekend walk','']]}
+];
+const O=[
+ {id:'chosen',cls:'studio t-ba',k:'B+A',name:'Studio with Poster colours',sw:'#9abbe0',pitch:'Your pick. Studio\'s layout (side menu on the computer, round tick boxes, tab bar on the phone) with each place in its full Poster colour.',feel:'Calm structure, cheerful colour. Place is clear at a glance.',trade:'Strong colour on every card, so the rest of the screen stays white and quiet to balance it.'},
+ {id:'chosen-dark',cls:'studio t-ba t-dk',k:'B+A',name:'Dark mode',sw:'#1b2938',extra:1,pitch:'The same look at night. Cards turn dark with a wash of their place colour, place names and tick boxes take the colour, and the chosen place while sorting lights up in full.',feel:'Calm and easy on the eyes, still clearly colour-coded by place.',trade:'Place colour is a tint, not a full block, so it doesn\'t glare in the dark.'},
+ {id:'poster',k:'A',name:'Poster',sw:'#f6d06f',pitch:'The look you already chose, finished properly. Each place is a full block of its colour, with big bold headings.',feel:'Bold, cheerful and unmistakable. Like a well-made wall planner.',trade:'Loud on big screens. With eight places the colours compete.'},
+ {id:'studio',k:'B',name:'Studio',sw:'#9abbe0',pitch:'Calm and modern. A side menu on the computer, softly tinted place cards and round tick boxes.',feel:'Quiet and polished. In the family of the best paid to-do apps.',trade:'Less personality than Poster. Colour is softer, so place is read more from the name.'},
+ {id:'bento',k:'C',name:'Bento',sw:'#93c6a5',pitch:'Rounded tiles of different sizes, white task pills and big counts. Your busiest place gets the biggest tile.',feel:'Playful and tactile, like phone widgets.',trade:'Tiles of unequal size can shift as counts change.'},
+ {id:'edit',k:'D',name:'Editorial',sw:'#c2afda',pitch:'Set like a good magazine page: a serif headline, ruled columns, and place names marked with a highlighter in their colour.',feel:'Grown-up, literary and very uncluttered.',trade:'The serif is less sturdy at small sizes. Colour is used sparingly.'},
+ {id:'fold',k:'E',name:'Folders',sw:'#f08f78',pitch:'Each place is a coloured file folder with a tab, holding a slightly tilted sheet of tasks. On the phone they stack like a drawer.',feel:'Warm, crafted and memorable. The metaphor matches "sort into places".',trade:'The most decoration. It needs care so it never feels busy.'},
+ {id:'night',k:'F',name:'Night desk',sw:'#1b2938',pitch:'Dark graphite with place colours that glow softly. Could also be the dark mode for any other look.',feel:'Focused and premium, easy on the eyes at night.',trade:'Dark-only would be harsh in daylight, so it is best as a second theme.'}
+];
+const ck='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+const ic={r:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16 9.8"/></svg>',u:'<svg viewBox="0 0 24 24"><path d="M4 13l2.5-7h11L20 13v5H4z"/><path d="M4 13h4.5l1 2h5l1-2H20"/></svg>',p:'<svg viewBox="0 0 24 24"><path d="M3.5 7.5V18h17V9h-8.5l-2-2.5h-6z"/></svg>',m:'<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg>'};
+const tabs=()=>[['Ready',ic.r],['Unsorted',ic.u,5],['Projects',ic.p],['More',ic.m]].map(([n,s,c],i)=>`<a class="${i?'':'on'}">${s}<span>${n}</span>${c?`<b>${c}</b>`:''}</a>`).join('');
+const task=([w,pr,due,d])=>`<li class="${d?'done':''}"><span class="box">${d?ck:''}</span><div><p>${w}</p>${pr||due?`<small>${pr?`<span>${pr}</span>`:''}${due?`<em>${due}</em>`:''}</small>`:''}</div></li>`;
+const col=p=>`<section class="col" style="--c:${p.c}"><h2><i></i><span>${p.n}</span><b>${p.t.length}</b></h2><ul>${p.t.map(task).join('')}</ul></section>`;
+const catchBox=k=>`<div class="catch"><span>What's on your mind?</span>${k?'<kbd>N</kbd>':''}</div>`;
+const desk=t=>`<div class="m t-${t}"><div class="app"><header class="top">${catchBox(1)}<nav>${tabs()}</nav></header><main><div class="hd"><h1>Ready</h1><p>Wednesday 16 December · 10 ready</p></div><div class="cols">${P.map(col).join('')}</div></main></div></div>`;
+const band=(p,i)=>`<section class="band ${i<1?'open':''}" style="--c:${p.c}"><h2><i></i><span>${p.n}</span><b>${p.t.length}</b></h2>${i<1?`<ul>${p.t.map(task).join('')}</ul>`:''}</section>`;
+const phoneReady=t=>`<div class="m t-${t}"><div class="scr"><div class="ptop">${catchBox()}</div><div class="pbody"><h1>Ready</h1>${P.map(band).join('')}</div><nav class="tabs">${tabs()}</nav></div></div>`;
+const phoneSort=t=>`<div class="m t-${t}"><div class="scr"><div class="shead"><span class="x">Stop</span><span class="prog"><i><u style="width:20%"></u></i><span>1 of 5</span></span></div><div class="sbody"><p class="lab">Thought</p><h3>Sort out travel insurance before Japan</h3><label>First step</label><div class="inp">Compare three travel insurance quotes<span class="caret"></span></div><label>Who</label><div class="seg"><span class="on">Me</span><span>Someone else</span></div><label>Place</label><div class="tiles">${P.map((p,i)=>`<span class="tile ${i?'':'on'}" style="--c:${p.c}"><i></i>${p.n}</span>`).join('')}</div><div class="row2"><span class="chip">Project: Japan trip</span><span class="chip">Add a date</span></div></div><div class="sbar"><span class="b2">Skip</span><span class="b2">More</span><span class="b1">File it</span></div></div></div>`;
+const phoneSettings=t=>`<div class="m t-${t}"><div class="scr"><div class="ptop">${catchBox()}</div><div class="set"><h1>Settings</h1><section class="card"><h2>Appearance</h2><div class="seg three"><span>Match device</span><span>Light</span><span class="on">Dark</span></div><p class="hint">Saved on this device.</p></section><section class="card"><h2>Places</h2>${P.slice(0,4).map(p=>`<div class="prow" style="--c:${p.c}"><i></i>${p.n}</div>`).join('')}</section></div><nav class="tabs">${tabs()}</nav></div></div>`;
+const sun='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>';
+const moon='<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+const auto='<svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg>';
+const TG={
+ sw:`<button class="tg sw" data-tg="sw" aria-label="Dark mode" aria-pressed="false">${sun}${moon}<span class="th">${sun}</span></button>`,
+ ic:`<button class="tg ic" data-tg="ic" aria-label="Switch to dark mode">${moon}</button>`,
+ three:`<div class="tg three" role="group" aria-label="Appearance"><button data-tg="three" data-v="light" aria-pressed="false" aria-label="Light">${sun}</button><button data-tg="three" data-v="auto" aria-pressed="true" aria-label="Match device">${auto}</button><button data-tg="three" data-v="dark" aria-pressed="false" aria-label="Dark">${moon}</button></div>`};
+const phoneTg=k=>phoneReady('studio t-ba').replace('<div class="ptop">',`<div class="ptop has-tg">`).replace('</div></div><div class="pbody">',`</div>${TG[k]}</div><div class="pbody">`);
+const TGS=[['sw','A sliding switch','Sun and moon in a pill; the knob slides across. Two states.'],['ic','One icon button','Shows a moon in light mode and a sun in dark. Tap to swap. Smallest.'],['three','Three icons','Sun, screen and moon. Keeps "Match device" as the middle choice.']];
+document.getElementById('jump').innerHTML=O.map(o=>`<a href="#${o.id}"><i style="background:${o.sw}"></i>${o.k} · ${o.name}</a>`).join('');
+document.getElementById('opts').innerHTML=O.map(o=>`<section class="sec opt" id="${o.id}"><div class="wrap"><header><h2><span class="k" style="background:${o.sw}">${o.k}</span>${o.name}</h2><p>${o.pitch}</p><dl><dt>Feels</dt><dd>${o.feel}</dd><dt>Trade-off</dt><dd>${o.trade}</dd></dl></header><div class="frames"><div><p class="cap">Ready on a computer</p><div class="desk">${desk(o.cls||o.id)}</div></div><div class="phones"><div><p class="cap">Ready on a phone</p><div class="ph">${phoneReady(o.cls||o.id)}</div></div><div><p class="cap">Sorting a thought</p><div class="ph">${phoneSort(o.cls||o.id)}</div></div>${o.extra?`<div><p class="cap">Choosing the mode in Settings</p><div class="ph">${phoneSettings(o.cls||o.id)}</div></div>`:''}</div></div></div></section>`).join('');
+document.getElementById('opts').insertAdjacentHTML('afterbegin',`<section class="sec opt" id="toggle"><div class="wrap"><header><h2><span class="k" style="background:#f6d06f">?</span>Light and dark toggle</h2><p>Tap each toggle to try it. It sits beside the catch box on a phone, and at the foot of the side menu on a computer, so it is one tap from every screen.</p></header><div class="tgrid">${TGS.map(([k,n,d])=>`<div><p class="cap"><b>${n}</b><br>${d}</p><div class="ph">${phoneTg(k)}</div></div>`).join('')}</div></div></section>`);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tg]');if(!b)return;const m=b.closest('.m');const k=b.dataset.tg;let dark;
+ if(k==='three'){for(const x of b.parentElement.children)x.setAttribute('aria-pressed',String(x===b));dark=b.dataset.v==='dark'||(b.dataset.v==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches)}
+ else dark=!m.classList.contains('t-dk');
+ m.classList.toggle('t-dk',dark);
+ if(k==='sw'){b.setAttribute('aria-pressed',String(dark));b.querySelector('.th').innerHTML=dark?moon:sun}
+ if(k==='ic'){b.innerHTML=dark?sun:moon;b.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')}});
+const fit=()=>{for(const d of document.querySelectorAll('.desk')){const m=d.firstElementChild;const s=d.clientWidth/1120;m.style.transform=`scale(${s})`;d.style.height=(m.offsetHeight*s)+'px'}};
+const deskObs=new ResizeObserver(fit);deskObs.observe(document.body);
+document.fonts?.ready.then(fit);fit();
+}
+</script>
+</body>
+</html>

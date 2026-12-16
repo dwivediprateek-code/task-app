@@ -1110,3 +1110,60 @@ After the spec is frozen, change notes go here too.
 - **Why:** Each fix follows the frozen criteria. Two readings were chosen: sign-out removes the thoughts of the account the person was asked about, not another tab's account, whose thoughts wait for it as AC-010.5 says; and a new version found while a clean tab is in use waits until the tab next loads or comes to the front, as AC-010.10 says.
 - **Date:** 2026-12-16
 - **Affects:** feature 010, AC-010.2 to AC-010.8, AC-010.10
+
+## D-120 · Design · Costly
+
+**Supersedes D-026.**
+
+- **Question:** Which look should the app have now that version 1 works?
+- **Answer:** "Studio with Poster colours": Studio's layout (a menu column on the left on a desktop, a bar at the bottom on a phone, round tick boxes, rounded cards) with each place in its full colour from D-026. Chosen from six mock-ups in [design/new-look.html](../product/design/new-look.html). It changes how screens look and where the menu sits, not what they do.
+- **Decided by:** Owner ("B with A's colours", then "go")
+- **Why:** The owner found the built app basic. The build had drifted from D-026's picture: colour shrank to small squares, almost everything was underlined, and the header took a quarter of a phone screen.
+- **Date:** 2026-12-17
+- **Affects:** screens, R-011, feature 011
+
+## D-121 · Tech · Cheap
+
+- **Question:** Which font?
+- **Answer:** Plus Jakarta Sans 400, 600, 700 and 800, from `@fontsource/plus-jakarta-sans` 5.3.1, served by the app, replacing Overpass. Latin only, WOFF2 only, at most 120 KB. The offline worker keeps it with the other files.
+- **Decided by:** Owner ("go" to the look and the font)
+- **Why:** The Studio look depends on it. Same publisher as the Overpass package, OFL 1.1, released December 2026. Serving it ourselves keeps "no outside fonts".
+- **Date:** 2026-12-17
+- **Affects:** tech stack, feature 011
+
+## D-122 · Design · Cheap
+
+- **Question:** What details did the spec for feature 011 choose without asking?
+- **Answer:** The menu column starts at the existing 720 pixel switch, with no third layout in between. On a desktop Tab reaches the menu before the catch box, because the menu now comes first on screen. Menu icons are small inline drawings, with no icon package. On a desktop the sorting card becomes one column with its buttons underneath. Text on a place colour is ink, never grey, to keep 4.5 to 1. The picture's extra words (a date line on Ready, "1 of 5") are not built.
+- **Decided by:** Agent default
+- **Why:** Each keeps the change to looks only, keeps N-002, and adds no package beyond the font.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, screens
+
+## D-123 · Design · Cheap
+
+- **Question:** Should the new look have a dark mode, and how does a person choose it?
+- **Answer:** Yes. Settings gets Appearance: Match device (the starting choice), Light or Dark. The choice is kept on each device, like the shortcut switch, and isn't sent to the server. Dark uses near-black `#121417` with a wash of each place colour on its card, and full place colour for names, counts, tick boxes and the chosen tile when sorting. No flash of the other mode while loading, and the phone's browser bar matches.
+- **Decided by:** Owner asked for dark mode with a choice; the details are an agent default
+- **Why:** Kept per device so there's no database or server change, and because the right mode depends on the screen in front of you. Full-colour blocks glare in the dark, so dark uses tints.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, screens, R-011
+
+## D-124 · Design · Cheap
+
+**Changes D-123: no Appearance section in Settings.**
+
+- **Question:** How does a person switch between light and dark?
+- **Answer:** A sliding switch with a sun and a moon, beside the catch box on a phone and at the foot of the menu column on a desktop. Until it is first used on a device, the app follows that device's setting. After that it keeps the chosen mode on that device, with no way back to following the device. Sign-in screens have no switch and use the saved mode.
+- **Decided by:** Owner ("1", from three samples on the looks page, after asking for a toggle like the Huddle app's instead of a setting)
+- **Why:** One tap from every screen. Two states are clearer than three. Huddle's own toggle couldn't be checked, so samples were shown instead of copying it from memory.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, screens, R-011
+
+## D-125 · Scope · Cheap
+
+- **Question:** Why did the built app drift from the chosen look, and is the spec for feature 011 approved?
+- **Answer:** The look lived only in a picture that the spec said gave way to the text; every criterion was about behaviour, so no test guarded it; ten features each styled their own screens with no shared sizes; "44 by 44 touch targets" was read as 44 pixel tick boxes; and validation never put the app beside the picture. Feature 011 adds AC-011.12 so screenshot tests, a token check and a contrast test guard the look from now on. Side-by-side pictures at three milestones, shared building blocks and a second reviewer go in the plan. Approved with D-120 to D-124 and AC-011.12.
+- **Decided by:** Owner ("add and approve")
+- **Date:** 2026-12-17
+- **Affects:** feature 011, R-011, every later feature with a screen

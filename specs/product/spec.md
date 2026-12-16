@@ -188,10 +188,11 @@ The product never names or hints at the method that inspired it (D-024).
 ### R-011 Phone and desktop
 
 - **Requirement:** every action in R-001 to R-010 works on both, by touch and by keyboard and mouse.
-- **Why:** D-010, D-026
+- **Why:** D-010, D-026, D-120, D-123, D-124 (the look and menu are in [screens](screens.md))
 - **Rules and limits:**
   - It can be added to the Home Screen and opens without browser bars. Settings explains how.
   - Layout changes at 720 CSS pixels wide.
+  - Light or dark follows the device until the person uses the sun and moon switch beside the catch box. The choice is kept on each device, like the shortcut switch (D-123, D-124).
   - Shortcuts: N catch, S sort, G followed by R, U, P or L to go to Ready, Unsorted, Projects or Later, W weekly reset, ? for help. They do nothing while typing in a box or while a card has unsaved changes. The ? key opens a list of the shortcuts, which is also in Settings and can switch them off on that device (N-002 needs this, D-051).
   - Offline, lists show the last loaded version as read-only, with "As of 10:42". Only catching works offline. That saved copy is removed on sign-out, when the session ends, when another account signs in, and after 30 days (D-109). An update switches the whole app at once, never mid-typing (D-108, ADR 0010).
   - If two devices change the same task, only the fields that were changed are sent, and the last save to arrive wins for each. A change of state, with the fields that go with it, counts as one.
