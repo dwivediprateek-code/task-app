@@ -104,46 +104,52 @@ async function checkUnavailable(
   expect(requests()).toBe(before);
 }
 
-test("AC-010.6 the offline line shows the account's time zone and day when not today, then the time alone today, and reconnect keeps typed words", async ({
-  page,
-  context,
-}) => {
-  await signUpByHand(page);
-  const accountId = await accountIdOn(page);
-  await page.goto("/ready");
-  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
-  await waitForCopy(page, ["tasks", "ready", accountId]);
+test.describe("on a device whose clock is in UTC", () => {
+  // The account's zone must decide the line, whatever zone the computer running the test is in.
+  test.use({ timezoneId: "UTC" });
 
-  await context.route("**/api/**", (route) => route.abort());
-  await page.goto("/ready");
-  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
-  await seedTimes(page, {
-    loadedAt: Date.UTC(2026, 11, 14, 10, 42),
-    today: "2026-12-16",
-    timeZone: "Asia/Kolkata",
-    key: ["tasks", "ready", accountId],
-  });
-  await page.reload();
-  await expect(page.locator("#offline-line")).toHaveText(
-    "Offline. As of Mon 14 Dec, 16:12. You can still catch thoughts.",
-  );
-  await seedTimes(page, {
-    loadedAt: Date.UTC(2026, 11, 14, 10, 42),
-    today: "2026-12-14",
-    timeZone: "Asia/Kolkata",
-  });
-  await page.reload();
-  await expect(page.locator("#offline-line")).toHaveText(
-    "Offline. As of 16:12. You can still catch thoughts.",
-  );
+  test("AC-010.6 the offline line shows the account's time zone and day when not today, then the time alone today, and reconnect keeps typed words", async ({
+    page,
+    context,
+  }) => {
+    await signUpByHand(page);
+    await changeTimeZone(page, "Asia/Kolkata");
+    const accountId = await accountIdOn(page);
+    await page.goto("/ready");
+    await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+    await waitForCopy(page, ["tasks", "ready", accountId]);
 
-  const box = page.getByLabel("Catch a thought");
-  await box.fill("Typed while offline");
-  await context.unroute("**/api/**");
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(page.locator("#offline-line")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
-  await expect(box).toHaveValue("Typed while offline");
+    await context.route("**/api/**", (route) => route.abort());
+    await page.goto("/ready");
+    await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+    await seedTimes(page, {
+      loadedAt: Date.UTC(2026, 11, 14, 10, 42),
+      today: "2026-12-16",
+      timeZone: "Asia/Kolkata",
+      key: ["tasks", "ready", accountId],
+    });
+    await page.reload();
+    await expect(page.locator("#offline-line")).toHaveText(
+      "Offline. As of Mon 14 Dec, 16:12. You can still catch thoughts.",
+    );
+    await seedTimes(page, {
+      loadedAt: Date.UTC(2026, 11, 14, 10, 42),
+      today: "2026-12-14",
+      timeZone: "Asia/Kolkata",
+    });
+    await page.reload();
+    await expect(page.locator("#offline-line")).toHaveText(
+      "Offline. As of 16:12. You can still catch thoughts.",
+    );
+
+    const box = page.getByLabel("Catch a thought");
+    await box.fill("Typed while offline");
+    await context.unroute("**/api/**");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page.locator("#offline-line")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+    await expect(box).toHaveValue("Typed while offline");
+  });
 });
 
 test("AC-010.6 the offline line uses the account's time zone without Settings ever being opened", async ({
