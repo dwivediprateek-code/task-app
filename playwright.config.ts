@@ -17,9 +17,27 @@ export default defineConfig({
   },
   projects: [
     { name: "phone", use: { ...devices["iPhone 15"] } },
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone-android", use: { ...devices["Pixel 7"] } },
-    { name: "desktop-firefox", use: { ...devices["Desktop Firefox"] } },
+    {
+      name: "desktop",
+      use: {
+        ...devices["Desktop Chrome"],
+        // Chromium refuses a worker from the throwaway test certificate without this flag.
+        launchOptions: { args: ["--ignore-certificate-errors"] },
+      },
+    },
+    {
+      name: "phone-android",
+      use: {
+        ...devices["Pixel 7"],
+        launchOptions: { args: ["--ignore-certificate-errors"] },
+      },
+    },
+    {
+      name: "desktop-firefox",
+      use: { ...devices["Desktop Firefox"] },
+      // Playwright's Firefox doesn't serve a service worker's page offline (checked 2026-12-16).
+      testIgnore: /-worker\.spec\.ts$/,
+    },
   ],
   webServer: {
     command: "vite build --logLevel warn && node --import tsx tests/browser/server.ts",

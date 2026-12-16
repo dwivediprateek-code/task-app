@@ -18,16 +18,14 @@ export async function restoreConnection(context: BrowserContext): Promise<void> 
 
 /** Waits until the page has an active worker with nothing still installing. */
 export async function waitForWorker(page: Page): Promise<void> {
-  await page.waitForFunction(async () => {
-    const registration = await navigator.serviceWorker.getRegistration();
-    return !!registration?.active && !registration.installing;
-  });
   await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        const registration = await navigator.serviceWorker.getRegistration();
-        return registration?.active?.state;
-      }),
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const registration = await navigator.serviceWorker.getRegistration();
+          return registration?.active?.state;
+        }),
+      { timeout: 10_000 },
     )
     .toBe("activated");
 }

@@ -16,7 +16,7 @@
     "build": "vite build",
     "format": "biome check --write .",
     "lint": "biome ci .",
-    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.web.json",
+    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.web.json && tsc -p tsconfig.sw.json",
     "boundaries": "depcruise src tests --config .dependency-cruiser.cjs",
     "secrets": "secretlint --maskSecrets \"**/*\"",
     "words": "tsx scripts/check-words.ts",

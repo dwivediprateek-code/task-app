@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import "../ui/tokens.css";
+import { registerServiceWorker } from "../data/app-version.ts";
 import { deviceStore } from "../data/device-store.ts";
 import { takeLinkSecret } from "../data/password.ts";
 import { queryClient } from "../data/query-client.ts";
@@ -38,3 +39,6 @@ createRoot(root).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+// AC-010.10: register the offline files after the first screen has shown.
+if (import.meta.env.PROD) setTimeout(() => void registerServiceWorker(), 0);
