@@ -12,6 +12,8 @@ export default defineConfig({
     baseURL: "https://127.0.0.1:4330",
     ignoreHTTPSErrors: true,
     trace: "retain-on-failure",
+    // Earlier tests don't see the worker; the offline tests allow it through tests/browser/offline.ts.
+    serviceWorkers: "block",
   },
   projects: [
     { name: "phone", use: { ...devices["iPhone 15"] } },
