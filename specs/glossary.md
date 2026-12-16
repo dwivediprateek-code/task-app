@@ -40,7 +40,8 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Reset link | `PasswordLink` | `password_links` | reset (that's the weekly reset), token |
 | Failed try | `FailedTry` | `failed_tries` | attempt, lockout |
 | Pause | `paused` | never stored | lock, ban |
-| Unsent thought | `UnsavedThoughts` | never stored | queue, outbox |
+| Unsent thought | `UnsavedThoughts` | kept in the browser's own storage, for one account, until sent or discarded (feature 010) | queue, outbox |
+| Saved copy | `savedCopy` | the browser's own database, labelled with one account (feature 010) | cache, snapshot |
 | Own address | `isOwnAddress` | | origin, allowlist |
 | Live copy | `live` | never stored | production, prod, real app |
 | Preview copy | `preview` | never stored | dev, demo |

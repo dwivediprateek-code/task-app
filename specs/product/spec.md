@@ -72,7 +72,7 @@ The product never names or hints at the method that inspired it (D-024).
   - The box clears and keeps focus, so several thoughts can be added in a row.
   - Offline: it's saved on the device, counted, and marked "Waiting to send". It's sent when the app is next open and connected. iPhones can't send it while the app is closed.
   - Each thought gets its ID on the device, so sending it twice never creates two.
-- **Edge cases:** signing out with unsent thoughts asks first: "Stay signed in" or "Sign out and discard". They aren't kept, because the device may be shared. If the session has expired, thoughts wait on the device until the same account signs in. A different account never sees or sends them.
+- **Edge cases:** signing out with unsent thoughts asks first: "Stay signed in" or "Sign out and discard". They aren't kept, because the device may be shared. If the session has expired, thoughts wait on the device until the same account signs in. A different account never sees or sends them. Sign-in, sign-up and new-password pages say how many are waiting, and that another account discards them (D-106, D-115). Signing out needs a connection (D-107).
 
 ### R-004 Places
 
@@ -193,7 +193,7 @@ The product never names or hints at the method that inspired it (D-024).
   - It can be added to the Home Screen and opens without browser bars. Settings explains how.
   - Layout changes at 720 CSS pixels wide.
   - Shortcuts: N catch, S sort, G followed by R, U, P or L to go to Ready, Unsorted, Projects or Later, W weekly reset, ? for help. They do nothing while typing in a box or while a card has unsaved changes. The ? key opens a list of the shortcuts, which is also in Settings and can switch them off on that device (N-002 needs this, D-051).
-  - Offline, lists show the last loaded version as read-only, with "As of 10:42". Only catching works offline.
+  - Offline, lists show the last loaded version as read-only, with "As of 10:42". Only catching works offline. That saved copy is removed on sign-out, when the session ends, when another account signs in, and after 30 days (D-109). An update switches the whole app at once, never mid-typing (D-108).
   - If two devices change the same task, only the fields that were changed are sent, and the last save to arrive wins for each. A change of state, with the fields that go with it, counts as one.
   - A device picks up changes from others when it's opened or returned to, and at least every 60 seconds while visible.
 
@@ -204,6 +204,8 @@ The product never names or hints at the method that inspired it (D-024).
 | Email, password hash, time zone, reset day | To sign in and work out days | Until the account is removed |
 | Tasks, projects, places, notes | The product | Until deleted, plus 30 days in Trash |
 | Reset starts, steps and finishes | Resuming, and the success measure | Until the account is removed |
+| Unsent thoughts, on the device | Catching offline (R-003) | Until sent, removed, or discarded by signing out or by another account signing in (D-106, D-113) |
+| Saved copies of screens, on the device | Reading offline (R-011) | Until sign-out, the session ends, another account signs in, or 30 days (D-109) |
 | Sign-in sessions | Security | 30 days from last use |
 | Failed attempts, without a readable email, and reset links | Security | Deleted within a day (D-087) |
 

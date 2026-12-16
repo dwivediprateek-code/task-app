@@ -967,3 +967,128 @@ After the spec is frozen, change notes go here too.
 - **Why:** The owner's choice for this feature. The rule that the reviewer is a different family from the builder still holds.
 - **Date:** 2026-12-15
 - **Affects:** feature 009, build and validation
+
+## D-104 · Edge states · Cheap
+
+- **Question:** How does the app know it's offline?
+- **Answer:** A request that fails to arrive, or gets no answer in 10 seconds. The browser's "online" flag only prompts an earlier try.
+- **Decided by:** Agent default
+- **Why:** Phones often say they're online on a captive or dead Wi-Fi. The 10 seconds matches AC-001.7.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-003, R-011
+
+## D-105 · Data · Cheap
+
+- **Question:** When does a thought caught offline count as caught?
+- **Answer:** When the server gets it, as today. The thoughts still arrive in the order they were added.
+- **Decided by:** Agent default
+- **Why:** Device clocks can be wrong, and nothing in version 1 depends on the exact moment. Sending the device's time later is a small change if it matters.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-003
+
+## D-106 · Privacy · Costly
+
+- **Question:** Thoughts wait for an account whose session ended, and someone signs in to a different account on that browser. What happens?
+- **Answer:** The sign-in page says how many are waiting, and that signing in to another account discards them. If that happens they're removed from the device before the other account sees anything.
+- **Decided by:** Agent default. Adds detail to the frozen R-003, and matches AC-001.11 and AC-001.12
+- **Why:** R-003 says a different account never sees or sends them. Sign-up and new-password links follow the same rule (D-115). Keeping them hidden for the first account would leave one person's words on a shared device indefinitely. The warning means nobody loses them by surprise.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-003
+
+## D-107 · Edge states · Cheap
+
+- **Question:** Can someone sign out with no connection?
+- **Answer:** No. As in AC-001.2, it says they're still signed in and offers "Try again". Nothing is removed from the device until the server confirms. Changed after the spec review, which found the first answer ("Sign out is off") contradicted AC-001.2.
+- **Decided by:** Agent default
+- **Why:** Only the server can end the session. Clearing the device first would destroy waiting thoughts while leaving a session that still works.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-001, R-003
+
+## D-108 · Architecture · Costly
+
+- **Question:** How does an update reach a device that has the app saved for offline use?
+- **Answer:** The device keeps one whole version of the app's files and switches to a newer one only as a whole: when a tab loads from scratch, or comes back to the front with nothing unsaved in any tab (typing, a changed card or form, an open question, an Undo, or thoughts held only in memory). Otherwise a quiet line offers "Reload". The old version's files stay until no tab uses them. The server keeps accepting thoughts sent by older versions, and a newer version reads thoughts stored by an older one without loss.
+- **Decided by:** Agent default. Adds detail to the frozen R-011
+- **Why:** A phone can sit offline for days with an old version and waiting thoughts. Switching silently at safe moments keeps the screen uncluttered; never switching mid-typing keeps typed words safe.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-011, architecture
+
+## D-109 · Privacy · Costly
+
+- **Question:** What is kept on the device for offline reading, and for how long?
+- **Answer:** The last loaded version of each screen this device opened, for the signed-in account only (what counts as a screen is D-114). It's removed on confirmed sign-out, when the server says the session ended, when another account signs in or signs up, and when the newest copy is over 30 days old. Waiting thoughts have no age limit: they go when sent, removed or discarded.
+- **Decided by:** Agent default. Adds detail to the frozen R-011
+- **Why:** R-011 asks for the last loaded version. 30 days is the session length in R-001, so a copy older than that belongs to a session that has surely ended.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-011, privacy
+
+## D-110 · Design · Cheap
+
+- **Question:** How does someone add the app to the Home Screen?
+- **Answer:** Steps in Settings for the device in use, and the browser's own way of adding it. No install button of our own. The icon is the current app icon, named "Task app".
+- **Decided by:** Agent default
+- **Why:** iPhones don't let a page offer an install button, so steps are needed anyway, and one way on every phone is less clutter. The name stays the working name until the naming advice in Phase 3 (D-029).
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-011
+
+## D-111 · Scope · Cheap
+
+- **Question:** Does the spec for feature 010 need an independent review?
+- **Answer:** Yes, by both reviewers.
+- **Decided by:** Agent default
+- **Why:** It keeps task words on the device and changes what signing out and a lapsed session do, which is personal data and sign-in (`docs/sdd/models.md`).
+- **Date:** 2026-12-16
+- **Affects:** feature 010
+
+## D-112 · Edge states · Cheap
+
+- **Question:** Which failures leave a thought "Waiting to send", and which "Not saved"?
+- **Answer:** Any connection problem, a page that isn't from this app, or a server error means waiting, sent again by itself. Only the app refusing the thought itself means "Not saved", with "Try again" and a new "Remove" that works offline. Later thoughts still send past a refused one. Beside the box, one line counts waiting thoughts; Unsorted lists them. This replaces AC-001.7's "Not saved" for connection problems, its warning before closing the page (kept only when the device can't store thoughts), and AC-001.8's "may be out of date" notice when offline.
+- **Decided by:** Agent default, after the spec review
+- **Why:** Both reviewers found a server restart or a Wi-Fi sign-in page would otherwise leave thoughts stuck as "Not saved". Once thoughts are kept on the device, a refused one would stay forever without "Remove". Holding later thoughts behind a refused one would stop all sending for days.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, AC-001.7, AC-001.8, R-003
+
+## D-113 · Architecture · Costly
+
+- **Question:** How are waiting thoughts kept and sent across tabs and versions?
+- **Answer:** Every thought is written to the device as it's added, before sending. One set per browser, labelled with its account and shared by all tabs. One tab sends at a time, oldest first. A newer version reads what an older one stored without loss. No age limit.
+- **Decided by:** Agent default, after the spec review
+- **Why:** Writing only after a failure loses a thought if the phone locks during a hung request. Two tabs sending at once could reverse the order. An update is exactly when old offline thoughts are being sent, so it can't be the moment they're lost.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, AC-001.12, R-003
+
+## D-114 · Architecture · Costly
+
+- **Question:** What exactly is a saved copy, and how does the app open with one?
+- **Answer:** The data, not the drawn page, kept in the browser's own database and labelled with the account. Saved: each main screen (Ready, Unsorted, the lists, Projects, More, Settings), the signed-in account with its time zone and the server's "today", and the last 50 task or project pages opened, with any notes opened. Sorting and the weekly reset aren't saved. The app opens from the saved copy at once and checks the server behind it. "As of" is per screen. If storage fills, saved copies go first. The app's offline files hold no account data.
+- **Decided by:** Agent default, after the spec review
+- **Why:** Waiting up to 10 seconds to discover dead Wi-Fi would break the 1-second open in N-001. Keeping data rather than pages lets one copy feed counts and menus. A limit of 50 pages keeps storage small on a phone. Sorting and the reset change things at every step, so a read-only copy is no use there.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-011, N-001, privacy
+
+## D-115 · Privacy · Costly
+
+- **Question:** Do sign-up and new-password links follow the same rule as sign-in for waiting thoughts?
+- **Answer:** Yes. They show the same warning. A new password for the same account sends them. Signing up, or another account's new password, removes them first. Offline, these pages can't be sent and recover by themselves when the connection returns.
+- **Decided by:** Agent default, after the spec review
+- **Why:** Otherwise a shared browser could send one person's thoughts into another person's new account.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-001, R-002, R-003
+
+## D-116 · Scope · Cheap
+
+- **Question:** What did the independent review of feature 010's spec find?
+- **Answer:** Gemini 4 Neon found 20 points and GLM 5.3 Flash 24, overlapping heavily. All were settled in the spec as D-107, D-108, D-109, D-112 to D-115, or one-line clarifications (Home Screen opens on Ready in standalone mode, device-local Settings work offline, the account is never named on sign-in, controls that are off stay reachable by keyboard). None were dropped. The exact Android and iPhone menu names are left to validation on real phones rather than written from memory.
+- **Decided by:** Agent default
+- **Why:** None needed the owner's taste; each had one choice that keeps thoughts safe and private.
+- **Date:** 2026-12-16
+- **Affects:** feature 010
+
+## D-117 · Scope · Cheap
+
+- **Question:** Is the spec for feature 010 approved?
+- **Answer:** Yes, with D-104 to D-116, including the detail they add to the frozen R-001, R-003 and R-011, and the changes to AC-001.7, AC-001.8 and AC-001.12. No second review round.
+- **Decided by:** Owner ("approve")
+- **Date:** 2026-12-16
+- **Affects:** feature 010, R-001, R-003, R-011, feature 001
