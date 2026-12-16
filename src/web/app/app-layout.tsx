@@ -42,16 +42,17 @@ export function AppLayout({
     if (list.data) unsaved.dropSaved(list.data.map((thought) => thought.id));
   }, [list.data]);
 
-  // AC-001.7: closing or reloading with something unsaved asks first, where the browser allows it.
+  // AC-010.3 and AC-010.8: closing asks only when a thought is held just in memory, or for the
+  // half-typed box. Thoughts kept on the device survive a reload.
   useEffect(() => {
     function askFirst(event: BeforeUnloadEvent) {
-      if (queue.waiting === 0 && queue.draft === "") return;
+      if (!(queue.heldInMemory && queue.waiting > 0) && queue.draft === "") return;
       event.preventDefault();
       event.returnValue = "";
     }
     window.addEventListener("beforeunload", askFirst);
     return () => window.removeEventListener("beforeunload", askFirst);
-  }, [queue.waiting, queue.draft]);
+  }, [queue.heldInMemory, queue.waiting, queue.draft]);
 
   const queued = new Set(queue.queue.map((thought) => thought.id));
   const saved = (list.data ?? []).filter((thought) => !queued.has(thought.id)).length;

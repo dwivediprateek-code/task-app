@@ -59,7 +59,7 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
     .slice()
     .reverse();
   const saved = (list.data ?? []).filter((thought) => !queued.has(thought.id));
-  const nothing = waiting.length === 0 && saved.length === 0;
+  const nothing = queue.length === 0 && saved.length === 0;
 
   return (
     <section className="unsorted">

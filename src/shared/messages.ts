@@ -11,6 +11,12 @@ export const messages = {
   wrongDetails: "That email and password don't match.",
   saving: "Saving",
   notSaved: "Not saved",
+  thoughtsWaiting: (count: number) =>
+    count === 1 ? "1 thought waiting to send" : `${count} thoughts waiting to send`,
+  thoughtsNotSaved: (count: number) =>
+    count === 1 ? "1 thought not saved" : `${count} thoughts not saved`,
+  browserCannotKeep:
+    "This browser can't keep unsent thoughts. Keep the app open until they're sent.",
   tryAgain: "Try again",
   unreachable: "Couldn't reach the server. Your details are still here.",
   stillSignedIn: "You're still signed in. Couldn't reach the server.",

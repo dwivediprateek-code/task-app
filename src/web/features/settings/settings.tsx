@@ -35,6 +35,7 @@ export function Settings({
   const [shortcutsOn, setShortcutsOn] = useState(() => shortcutsEnabled());
   const summary = useResetSummary(account.id);
   const finished = finishedWords(summary.data?.finished ?? null);
+  const waitingOnly = queue.waiting - queue.refused;
 
   async function signOut() {
     if (signingOut) return;
@@ -55,6 +56,21 @@ export function Settings({
   return (
     <section className="settings">
       <h1>Settings</h1>
+
+      {queue.waiting > 0 ? (
+        <section className="settings-unsent" aria-label="Unsent thoughts">
+          {waitingOnly > 0 ? (
+            <p className="settings-status" role="status">
+              {messages.thoughtsWaiting(waitingOnly)}
+            </p>
+          ) : null}
+          {queue.refused > 0 ? (
+            <p className="settings-status" role="status">
+              {messages.thoughtsNotSaved(queue.refused)}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <h2>Places</h2>
       <PlacesSettings accountId={account.id} />
