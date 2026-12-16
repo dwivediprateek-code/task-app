@@ -89,6 +89,7 @@ test("AC-003.7 a task whose place is gone goes to Anywhere and says so", async (
     route.fulfill({
       status: 200,
       contentType: "application/json",
+      headers: { "taskapp-version": "test" },
       body: JSON.stringify({
         ok: true,
         placeReplaced: true,
@@ -128,6 +129,7 @@ test("AC-003.7 restoring after 30 days says it is gone", async ({ page, use }) =
     route.fulfill({
       status: 404,
       contentType: "application/json",
+      headers: { "taskapp-version": "test" },
       body: JSON.stringify({ code: "not_found" }),
     }),
   );

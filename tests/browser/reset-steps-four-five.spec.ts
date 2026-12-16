@@ -147,7 +147,11 @@ test("AC-006.13 an item answered on another screen says so", async ({ page, use 
   // The server's answer when another device has already moved it: nothing changes, and the screen
   // says so rather than pretending it saved.
   await page.route("**/api/tasks/*/move", (route) =>
-    route.fulfill({ status: 409, json: { code: "wrong_state" } }),
+    route.fulfill({
+      status: 409,
+      headers: { "taskapp-version": "test" },
+      json: { code: "wrong_state" },
+    }),
   );
   await use(page.locator("button").filter({ hasText: "Make ready" }));
   await expect(page.getByText("It was answered somewhere else.")).toBeVisible();

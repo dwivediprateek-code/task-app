@@ -38,14 +38,14 @@ type Hub = {
 
 /** A fake BroadcastChannel: a post reaches every other tab, never the sender. */
 function createHub(): Hub {
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(kind: "changed" | "saved") => void>();
   const hub: Hub = {
     posts: 0,
     connect() {
       return {
-        post() {
+        post(kind) {
           hub.posts += 1;
-          for (const listener of listeners) listener();
+          for (const listener of listeners) listener(kind);
         },
         listen(listener) {
           listeners.add(listener);
@@ -337,7 +337,7 @@ describe("AC-010.2 one thought at a time, oldest first", () => {
       addedAt: 1,
       order: 1,
     } satisfies StoredThought);
-    hub.connect().post();
+    hub.connect().post("changed");
     await flush();
     expect(tab.getSnapshot().queue.map((entry) => entry.id)).toEqual(["one"]);
     expect(hub.posts).toBe(1);

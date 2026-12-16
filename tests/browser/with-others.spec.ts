@@ -85,6 +85,7 @@ test("AC-003.4 an action another device got to first says so and reloads", async
     route.fulfill({
       status: 409,
       contentType: "application/json",
+      headers: { "taskapp-version": "test" },
       body: JSON.stringify({ code: "wrong_state" }),
     }),
   );

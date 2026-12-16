@@ -19,6 +19,9 @@ async function signInByHand(
 async function switchTabToNewAccount(page: import("@playwright/test").Page): Promise<string> {
   await page.goto("/settings");
   await page.getByRole("button", { name: "Sign out" }).click();
+  const discard = page.getByRole("button", { name: "Sign out and discard" });
+  await page.getByRole("heading", { name: "Sign in" }).or(discard).waitFor();
+  if (await discard.isVisible()) await discard.click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   return signUpByHand(page, aFreshEmail(), "another horse");
 }
@@ -41,7 +44,7 @@ test("AC-001.12 a second tab signing in to another account hides this one and di
   await expect(
     page.getByRole("heading", { name: "This browser is signed in to another account" }),
   ).toBeVisible();
-  await expect(page.getByText("1 unsaved thought will be discarded.")).toBeVisible();
+  await expect(page.getByText(/unsaved thought will be discarded/)).toHaveCount(0);
   await expect(page.getByText("Saved by the first account")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Continue" }).click();
@@ -66,7 +69,7 @@ test("AC-001.12 signing out also finds the other account", async ({ page }) => {
   await second.close();
 });
 
-test("AC-001.12, AC-010.5 if the browser is back on the first account, this page carries on without the other account's sign-up keeping its thought", async ({
+test("AC-001.12 if the browser is back on the first account, this page carries on", async ({
   page,
 }) => {
   const email = await signUpByHand(page);
@@ -78,6 +81,27 @@ test("AC-001.12, AC-010.5 if the browser is back on the first account, this page
   await box.fill("Still mine");
   await box.press("Enter");
   await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
+  // Wait until the thought is written to the shared device before another tab signs out.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<number>((resolve, reject) => {
+            const request = indexedDB.open("taskapp");
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const database = request.result;
+              const count = database.transaction("thoughts").objectStore("thoughts").count();
+              count.onsuccess = () => {
+                resolve(count.result);
+                database.close();
+              };
+              count.onerror = () => reject(count.error);
+            };
+          }),
+      ),
+    )
+    .toBe(1);
 
   // The second tab goes to another account, then comes back to this one.
   const second = await page.context().newPage();
@@ -88,16 +112,11 @@ test("AC-001.12, AC-010.5 if the browser is back on the first account, this page
   await signInByHand(second, email);
   await second.close();
 
-  // This page was never hidden. Another account signing up discarded its waiting thought;
-  // the page carries on and catches a new one for this account.
+  // This page was never hidden, and its thought saves now.
   await page.unroute("**/api/tasks");
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(page.getByText("Still mine")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Unsorted (0)" })).toBeVisible();
-  await box.fill("Back again");
-  await box.press("Enter");
   await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
-  await expect(page.getByText("Back again")).toHaveCount(1);
+  await expect(page.getByText("Still mine")).toHaveCount(1);
   await expect(
     page.getByRole("heading", { name: "This browser is signed in to another account" }),
   ).toHaveCount(0);

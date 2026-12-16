@@ -95,7 +95,7 @@ test("AC-001.11 a session that ended opens sign-in in place and saves waiting th
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(
     page.getByText(
-      "1 thought is waiting. Signing in to the same account saves it. Signing in to another account discards it.",
+      "1 thought is waiting. Sign in to the same account to send it. Signing in to another account discards it.",
     ),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/unsorted$/);

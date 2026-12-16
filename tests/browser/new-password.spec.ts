@@ -184,6 +184,7 @@ test("AC-007.5 a late signed-out answer about the old session does not replace t
       await route.fulfill({
         status: 200,
         contentType: "application/json",
+        headers: { "taskapp-version": "test" },
         body: JSON.stringify({ account: null }),
       });
       late.sent();

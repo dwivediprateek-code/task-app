@@ -37,7 +37,7 @@ test("AC-007.1 changing the password signs out another browser and keeps its wai
   });
   await otherPage.getByLabel("Catch a thought").fill("Waiting through the change");
   await otherPage.getByLabel("Catch a thought").press("Enter");
-  await expect(otherPage.getByText("Not saved", { exact: true })).toBeVisible();
+  await expect(otherPage.getByText("Waiting to send", { exact: true })).toBeVisible();
   await otherPage.unroute("**/api/tasks");
 
   await openSettings(page);
@@ -58,11 +58,11 @@ test("AC-007.1 changing the password signs out another browser and keeps its wai
   await expectAccessible();
 
   // The other browser finds its session ended at its next request, and its thought waits for sign-in.
-  await otherPage.getByRole("button", { name: "Try again" }).click();
+  await otherPage.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(otherPage.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(
     otherPage.getByText(
-      "1 thought is waiting. Signing in to the same account saves it. Signing in to another account discards it.",
+      "1 thought is waiting. Sign in to the same account to send it. Signing in to another account discards it.",
     ),
   ).toBeVisible();
   await otherPage.getByLabel("Email").fill(email);
@@ -120,9 +120,10 @@ test("AC-007.2 each problem is said beside its box and keeps what was typed", as
 
   await page.route("**/api/password", (route) =>
     route.fulfill({
-      status: 500,
+      status: 400,
       contentType: "application/json",
-      body: JSON.stringify({ code: "server_error" }),
+      headers: { "taskapp-version": "test" },
+      body: JSON.stringify({ code: "bad_request" }),
     }),
   );
   await current.fill("correct horse");
@@ -270,6 +271,7 @@ test("AC-007.5 if Settings loses to a reset link, it says the current password n
     route.fulfill({
       status: 401,
       contentType: "application/json",
+      headers: { "taskapp-version": "test" },
       body: JSON.stringify({ code: "signed_out" }),
     }),
   );

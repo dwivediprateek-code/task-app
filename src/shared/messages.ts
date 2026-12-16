@@ -17,6 +17,11 @@ export const messages = {
     count === 1 ? "1 thought not saved" : `${count} thoughts not saved`,
   browserCannotKeep:
     "This browser can't keep unsent thoughts. Keep the app open until they're sent.",
+  thoughtsWaitingNotice: (count: number) =>
+    count === 1
+      ? "1 thought is waiting. Sign in to the same account to send it. Signing in to another account discards it."
+      : `${count} thoughts are waiting. Sign in to the same account to send them. Signing in to another account discards them.`,
+  offlineSignIn: "You're offline. Connect to sign in.",
   tryAgain: "Try again",
   unreachable: "Couldn't reach the server. Your details are still here.",
   stillSignedIn: "You're still signed in. Couldn't reach the server.",

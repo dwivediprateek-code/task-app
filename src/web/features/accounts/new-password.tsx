@@ -10,6 +10,7 @@ import {
   takeLinkSecret,
 } from "../../data/password.ts";
 import type { Account } from "../../data/session.ts";
+import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { Button } from "../../ui/button.tsx";
 import { PasswordField } from "../../ui/password-field.tsx";
 import "./accounts.css";
@@ -26,7 +27,14 @@ type Stage =
  * The secret stays in this tab until the password is set, the server says the link ended, or
  * app.tsx shows another path.
  */
-export function NewPassword({ onDone }: { onDone: (account: Account) => void }) {
+export function NewPassword({
+  unsaved,
+  onDone,
+}: {
+  unsaved: UnsavedThoughts;
+  onDone: (account: Account) => void;
+}) {
+  const queue = useUnsavedThoughts(unsaved);
   const [stage, setStage] = useState<Stage>({ kind: "checking" });
   const [attempt, setAttempt] = useState(0);
   const [newPassword, setNewPassword] = useState("");
@@ -86,6 +94,17 @@ export function NewPassword({ onDone }: { onDone: (account: Account) => void }) 
       cancelled = true;
     };
   }, [attempt]);
+
+  useEffect(() => {
+    if (stage.kind !== "unreachable") return;
+    const retry = () => setAttempt((value) => value + 1);
+    const timer = setInterval(retry, 60_000);
+    window.addEventListener("online", retry);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [stage.kind]);
 
   async function save() {
     // AC-007.6: two presses in one moment send once. Try again sends the same again.
@@ -156,7 +175,13 @@ export function NewPassword({ onDone }: { onDone: (account: Account) => void }) 
     return (
       <main className="waiting">
         <div className="waiting-body">
+          {queue.waiting > 0 ? (
+            <p className="account-waiting">{messages.thoughtsWaitingNotice(queue.waiting)}</p>
+          ) : null}
           <p role="status">Not connected</p>
+          <p id="offline-line" role="status" tabIndex={-1}>
+            {messages.offlineSignIn}
+          </p>
           <Button type="button" onClick={() => setAttempt((value) => value + 1)}>
             {messages.tryAgain}
           </Button>
@@ -201,6 +226,9 @@ export function NewPassword({ onDone }: { onDone: (account: Account) => void }) 
     <main className="auth">
       <form id="new-password-form" className="account-form" onSubmit={submit} noValidate>
         <h1>Choose a new password</h1>
+        {queue.waiting > 0 ? (
+          <p className="account-waiting">{messages.thoughtsWaitingNotice(queue.waiting)}</p>
+        ) : null}
         <p>For {stage.email}</p>
         {/* Password managers know which account this is for. */}
         <input type="text" autoComplete="username" value={stage.email} readOnly hidden />

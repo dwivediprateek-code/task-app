@@ -25,15 +25,18 @@ const sendLock: SendLock = async (run) => {
 const broadcast =
   typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("taskapp-thoughts");
 const channel: ChangesChannel = {
-  post: () => broadcast?.postMessage("changed"),
+  post: (kind) => broadcast?.postMessage(kind),
   listen: (listener) => {
     if (!broadcast) return () => undefined;
-    const onMessage = () => {
-      listener();
-      // AC-010.2: when any tab sends, the other tabs' Unsorted list follows the change.
-      const accountId = pageAccountNow()?.id;
-      if (accountId) {
-        void queryClient.invalidateQueries({ queryKey: ["tasks", "unsorted", accountId] });
+    const onMessage = (event: MessageEvent) => {
+      const kind = event.data === "saved" ? "saved" : "changed";
+      listener(kind);
+      // AC-010.2: when any tab sends a thought, the other tabs' Unsorted list follows the change.
+      if (kind === "saved") {
+        const accountId = pageAccountNow()?.id;
+        if (accountId) {
+          void queryClient.invalidateQueries({ queryKey: ["tasks", "unsorted", accountId] });
+        }
       }
     };
     broadcast.addEventListener("message", onMessage);

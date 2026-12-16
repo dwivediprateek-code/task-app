@@ -12,7 +12,13 @@ import "./accounts.css";
  * AC-001.2 and AC-001.11: the same answer for a wrong email and a wrong password, and thoughts
  * waiting from an ended session are saved when the same account signs in.
  */
-export function SignIn({ unsaved }: { unsaved: UnsavedThoughts }) {
+export function SignIn({
+  unsaved,
+  offline = false,
+}: {
+  unsaved: UnsavedThoughts;
+  offline?: boolean;
+}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -22,7 +28,7 @@ export function SignIn({ unsaved }: { unsaved: UnsavedThoughts }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (sending) return;
+    if (sending || offline) return;
     setSending(true);
     setProblem(null);
     const answer = await signInHere(email, password);
@@ -48,10 +54,11 @@ export function SignIn({ unsaved }: { unsaved: UnsavedThoughts }) {
     <form className="account-form" onSubmit={submit} noValidate>
       <h1>Sign in</h1>
       {queue.waiting > 0 ? (
-        <p className="account-waiting">
-          {queue.waiting === 1
-            ? "1 thought is waiting. Signing in to the same account saves it. Signing in to another account discards it."
-            : `${queue.waiting} thoughts are waiting. Signing in to the same account saves them. Signing in to another account discards them.`}
+        <p className="account-waiting">{messages.thoughtsWaitingNotice(queue.waiting)}</p>
+      ) : null}
+      {offline ? (
+        <p id="offline-line" className="account-offline" role="status" tabIndex={-1}>
+          {messages.offlineSignIn}
         </p>
       ) : null}
       <TextField
@@ -74,7 +81,7 @@ export function SignIn({ unsaved }: { unsaved: UnsavedThoughts }) {
           {problem}
         </p>
       ) : null}
-      <Button type="submit" disabled={sending}>
+      <Button type="submit" disabled={sending} needsConnection={offline}>
         {sending ? "Signing in…" : "Sign in"}
       </Button>
       <p className="account-help">{messages.passwordHelp}</p>

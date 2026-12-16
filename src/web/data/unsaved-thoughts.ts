@@ -36,10 +36,12 @@ export type Snapshot = {
 /** One tab at a time sends: `navigator.locks.request("taskapp-send")` in the browser. */
 export type SendLock = <T>(run: () => Promise<T>) => Promise<T>;
 
+export type ChangeKind = "changed" | "saved";
+
 /** Other tabs hear every change, so marks drop everywhere (AC-010.2). */
 export type ChangesChannel = {
-  post: () => void;
-  listen: (listener: () => void) => () => void;
+  post: (kind: ChangeKind) => void;
+  listen: (listener: (kind: ChangeKind) => void) => () => void;
 };
 
 export type UnsavedThoughts = {
@@ -146,8 +148,8 @@ export function createUnsavedThoughts({
     for (const listener of listeners) listener();
   }
 
-  function announce(): void {
-    channel.post();
+  function announce(kind: ChangeKind = "changed"): void {
+    channel.post(kind);
   }
 
   async function reloadFromStore(): Promise<void> {
@@ -201,7 +203,7 @@ export function createUnsavedThoughts({
             }
             records = records.filter((entry) => entry.id !== next.id);
             pendingWrites.delete(next.id);
-            if (keepNotice) announce();
+            if (keepNotice) announce("saved");
           });
           if (keepNotice) onSaved?.({ id: next.id, words: next.words, note: next.note });
           notify();
@@ -416,6 +418,7 @@ export function createUnsavedThoughts({
         } catch {
           // The device may already be gone.
         }
+        announce();
         await reloadFromStore();
       })
         .then(() => {
