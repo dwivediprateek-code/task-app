@@ -8,6 +8,7 @@ import { projectChanges } from "../data/project-changes.ts";
 import { forgetAccountLists, queryClient } from "../data/query-client.ts";
 import { refreshAfterChange } from "../data/refresh.ts";
 import { resetChanges } from "../data/reset-changes.ts";
+import { clearSavedCopies } from "../data/saved-copies.ts";
 import { forgetPageAccount, pageAccountNow, useSession, useSignedIn } from "../data/session.ts";
 import { sorting } from "../data/sorting.ts";
 import { stepDrafts } from "../data/step-drafts.ts";
@@ -165,6 +166,7 @@ export function App() {
     unsaved.discard();
     forgetScreenState();
     forgetPageAccount();
+    void clearSavedCopies();
     // Set the session first, so the screen changes at once; then the old account's lists go.
     queryClient.setQueryData(["session"], null);
     forgetAccountLists();

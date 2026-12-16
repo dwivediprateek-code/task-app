@@ -6,6 +6,7 @@ import "../ui/tokens.css";
 import { deviceStore } from "../data/device-store.ts";
 import { takeLinkSecret } from "../data/password.ts";
 import { queryClient } from "../data/query-client.ts";
+import { loadSavedCopies, startSavedCopies } from "../data/saved-copies.ts";
 import { App } from "./app.tsx";
 
 const root = document.getElementById("root");
@@ -23,6 +24,12 @@ takeLinkSecret();
 
 // AC-002.4: a router makes it possible to ask before Back and menu links leave a changed card.
 const router = createBrowserRouter([{ path: "*", element: <App /> }]);
+
+// AC-010.6 (N-001): screens open from their saved copies before the first render, giving up
+// after 300 ms so dead Wi-Fi can never hold the screen.
+const timeout = new Promise<void>((resolve) => setTimeout(resolve, 300));
+await Promise.race([loadSavedCopies().then(() => undefined), timeout]);
+startSavedCopies();
 
 createRoot(root).render(
   <StrictMode>
