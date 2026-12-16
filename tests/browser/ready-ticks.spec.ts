@@ -94,6 +94,7 @@ test("AC-002.9 leaving Ready ends the chance to undo, and the last task keeps it
   if (!home) throw new Error("the default places are missing");
   await fileByRequest(page, { original: "Only in Home", placeId: home.id });
   await page.goto("/ready");
+  await expect(page.getByRole("checkbox", { name: "Tick Only in Home" })).toBeVisible();
   await page.clock.install();
   await use(page.getByRole("checkbox", { name: "Tick Only in Home" }));
 

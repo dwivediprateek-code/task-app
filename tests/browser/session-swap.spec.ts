@@ -46,7 +46,7 @@ test("AC-007.5 a reset link in one tab moves a tab on another account to AC-001.
     await expect(
       first.getByRole("heading", { name: "This browser is signed in to another account" }),
     ).toBeVisible();
-    await expect(first.getByText("1 unsaved thought will be discarded.")).toBeVisible();
+    await expect(first.getByText(/unsaved thought will be discarded/)).toHaveCount(0);
   } finally {
     await context.close();
   }

@@ -96,7 +96,14 @@ test("AC-002.6 a failed save keeps the card and Try again files it once", async 
   await page.goto("/sort");
   await page.getByLabel("First step").fill("Changed words");
   await page.getByRole("radio", { name: "Calls" }).check({ force: true });
-  await page.route("**/api/tasks/*/sort", (route) => route.abort());
+  await page.route("**/api/tasks/*/sort", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      headers: { "taskapp-version": "test" },
+      body: JSON.stringify({ code: "bad_request" }),
+    }),
+  );
   await use(page.getByRole("button", { name: "File it" }));
   await expect(page.getByText("Not saved. Your card is still filled in.")).toBeVisible();
   await expect(page.getByLabel("First step")).toHaveValue("Changed words");
@@ -129,7 +136,10 @@ test("AC-002.6 a first try that was in fact saved files it once when tried again
   });
 
   await use(page.getByRole("button", { name: "File it" }));
-  await expect(page.getByText("Not saved. Your card is still filled in.")).toBeVisible();
+  await expect(page.getByText("Sorting needs a connection.")).toBeVisible();
+  await page.unroute("**/api/tasks/*/sort");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Sorting needs a connection.")).toHaveCount(0);
   await use(page.getByRole("button", { name: "Try again" }));
   await expect(page.getByText("All sorted")).toBeVisible();
   await page.goto("/ready");
@@ -156,6 +166,10 @@ test("AC-002.6 an Undo that saved but lost its answer reopens the card on retry"
     await route.continue();
   });
   await use(page.getByRole("button", { name: "Undo" }));
+  await expect(page.getByText("Sorting needs a connection.")).toBeVisible();
+  await page.unroute("**/api/tasks/*/undo-card");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Sorting needs a connection.")).toHaveCount(0);
   await expect(page.getByText("The undo didn't save.")).toBeVisible();
   await use(page.getByRole("button", { name: "Try again" }));
   await expect(page.getByLabel("First step")).toHaveValue("Undo me once");

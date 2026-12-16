@@ -4,6 +4,8 @@
 
 It opens only on the owner's devices signed in to Tailscale, and is never public. It works while the preview is running: press **Dev** in T3 Code, or run `bash scripts/dev.sh`.
 
+- **Try offline and the Home Screen locally:** run `bash scripts/dev.sh --built`. It serves the built screens with the service worker, manifest and version header, and updates them as files change.
+
 Everything typed here is pretend. The live app is separate, at its own address and with its own data; see [LIVE.md](LIVE.md).
 
 | Part | Address on this computer |

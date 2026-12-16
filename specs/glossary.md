@@ -41,12 +41,14 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Failed try | `FailedTry` | `failed_tries` | attempt, lockout |
 | Pause | `paused` | never stored | lock, ban |
 | Unsent thought | `UnsavedThoughts` | kept in the browser's own storage, for one account, until sent or discarded (feature 010) | queue, outbox |
-| Saved copy | `savedCopy` | the browser's own database, labelled with one account (feature 010) | cache, snapshot |
+| Saved copy | `savedCopies`, `keptKeys` | the browser's own database, labelled with one account (feature 010) | cache, snapshot |
+| Offline line | `OfflineLine` | never stored | banner, stale notice |
+| App version | `appVersion`, `taskapp-version` header | the app's files on the device, one whole version at a time | build, release (that's the live copy) |
 | Own address | `isOwnAddress` | | origin, allowlist |
 | Live copy | `live` | never stored | production, prod, real app |
 | Preview copy | `preview` | never stored | dev, demo |
 | Live link | `live-link.sh` | never stored | production link |
-| Release | `releases/<sha>` | never stored | build, deploy, version |
+| Release | `releases/<sha>` | never stored | build, deploy |
 | Database copy | `.dump` | never stored | snapshot |
 
 `Task` covers every state, so "loose end" never becomes its own type or table.

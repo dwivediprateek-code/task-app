@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
+import { messages } from "../../../shared/messages.ts";
+import { useConnection } from "../../data/connection.ts";
 import type { ComingBackItem, ListItem, ListState } from "../../data/tasks.ts";
 import { useComingBack } from "../../data/use-coming-back.ts";
 import { usePlaces } from "../../data/use-places.ts";
@@ -85,6 +87,7 @@ export function ListScreen({
   const comingBack = useComingBack(accountId, state === "coming_back");
   const listData = state === "coming_back" ? comingBack : list;
   const places = usePlaces(accountId);
+  const online = useConnection().online;
   const at = useLocation();
   const focusTask = (at.state as { focusTask?: string } | null)?.focusTask;
   const [busy, setBusy] = useState<string | null>(null);
@@ -183,18 +186,27 @@ export function ListScreen({
         </p>
       ) : null}
       {listData.isPending && !listData.data ? <p role="status">Loading this list…</p> : null}
-      {listData.isError && listData.data ? (
+      {online && listData.isError && listData.data ? (
         <p className="list-stale" role="status">
           This list may be out of date.
         </p>
       ) : null}
       {listData.isError && !listData.data ? (
-        <div className="list-problem" role="alert">
-          <p>Couldn't load this list.</p>
-          <Button type="button" onClick={() => void listData.refetch()}>
-            Try again
-          </Button>
-        </div>
+        !online ? (
+          <div className="list-problem">
+            <p role="status">{messages.notSavedOnDevice}</p>
+            <Button type="button" onClick={() => void listData.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <div className="list-problem" role="alert">
+            <p>Couldn't load this list.</p>
+            <Button type="button" onClick={() => void listData.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )
       ) : null}
 
       {listData.data && listData.data.length === 0 ? (
@@ -232,6 +244,7 @@ export function ListScreen({
                     type="button"
                     variant="quiet"
                     disabled={busy === task.id}
+                    needsConnection={!online}
                     onClick={() => start(task, action)}
                   >
                     {busy === task.id ? "Saving" : action.label}
@@ -267,6 +280,7 @@ export function ListScreen({
 
       <PlacePicker
         open={asking !== null}
+        needsConnection={!online}
         places={places.data ?? []}
         onChoose={(placeId) => {
           const found = asking;
@@ -283,6 +297,7 @@ export function ListScreen({
         answers={choosing?.action.ask?.answers ?? []}
         busy={choosing ? busy === choosing.task.id : false}
         problem={choiceProblem}
+        needsConnection={!online}
         onChoose={(value) => {
           if (!choosing) return;
           setChosen(value);

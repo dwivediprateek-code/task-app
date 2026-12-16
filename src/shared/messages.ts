@@ -11,6 +11,30 @@ export const messages = {
   wrongDetails: "That email and password don't match.",
   saving: "Saving",
   notSaved: "Not saved",
+  thoughtsWaiting: (count: number) =>
+    count === 1 ? "1 thought waiting to send" : `${count} thoughts waiting to send`,
+  thoughtsNotSaved: (count: number) =>
+    count === 1 ? "1 thought not saved" : `${count} thoughts not saved`,
+  browserCannotKeep:
+    "This browser can't keep unsent thoughts. Keep the app open until they're sent.",
+  thoughtsWaitingNotice: (count: number) =>
+    count === 1
+      ? "1 thought is waiting. Sign in to the same account to send it. Signing in to another account discards it."
+      : `${count} thoughts are waiting. Sign in to the same account to send them. Signing in to another account discards them.`,
+  offlineSignIn: "You're offline. Connect to sign in.",
+  updateReady: "A new version is ready",
+  homeScreenTitle: "Add to Home Screen",
+  homeScreenIphone: "Tap Share, then Add to Home Screen",
+  homeScreenAndroid: "Tap ⋮, then Add to Home screen, then Install",
+  homeScreenComputer: "Chrome and Edge on a computer can install it from the address bar",
+  homeScreenUsing: "You're using the Home Screen app",
+  offlineAsOf: (when: string | null) =>
+    when
+      ? `Offline. As of ${when}. You can still catch thoughts.`
+      : "Offline. You can still catch thoughts.",
+  notSavedOnDevice: "Not saved on this device yet. Connect to open it.",
+  sortingNeedsConnection: "Sorting needs a connection.",
+  weeklyResetNeedsConnection: "The weekly reset needs a connection.",
   tryAgain: "Try again",
   unreachable: "Couldn't reach the server. Your details are still here.",
   stillSignedIn: "You're still signed in. Couldn't reach the server.",

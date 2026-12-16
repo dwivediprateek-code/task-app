@@ -178,11 +178,18 @@ test("AC-007.3 after 10 failed tries sign-in pauses, and what was typed stays", 
   await expectAccessible();
 });
 
-test("a lost connection is said in words, with a way to try again", async ({ page }) => {
+test("AC-010.5 with no connection and no saved account, the sign-in form says it is offline and can't send", async ({
+  page,
+}) => {
   await page.route("**/api/session", (route) => route.abort());
   await page.goto("/");
-  await expect(page.getByRole("status")).toHaveText("Not connected", { timeout: 15_000 });
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.getByText("You're offline. Connect to sign in.")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  const signIn = page.getByRole("button", { name: "Sign in" });
+  await expect(signIn).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByLabel("Catch a thought")).toHaveCount(0);
 });
 
 test("AC-001.3 someone is still signed in after the browser is closed", async ({

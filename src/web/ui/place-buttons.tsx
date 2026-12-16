@@ -13,6 +13,7 @@ export function PlaceButtons({
   error,
   errorId = "place-error",
   firstInputRef,
+  needsConnection = false,
 }: {
   places: readonly PlaceOption[];
   value: string | null;
@@ -22,6 +23,7 @@ export function PlaceButtons({
   error?: string | undefined;
   errorId?: string;
   firstInputRef?: RefObject<HTMLInputElement | null>;
+  needsConnection?: boolean;
 }) {
   return (
     <fieldset className="place-field" aria-describedby={error ? errorId : undefined}>
@@ -42,8 +44,18 @@ export function PlaceButtons({
               name={name}
               value={place.id}
               checked={value === place.id}
-              onChange={() => onChange(place.id)}
               aria-invalid={error ? true : undefined}
+              aria-disabled={needsConnection || undefined}
+              aria-describedby={needsConnection ? "offline-line" : undefined}
+              onClick={(event) => {
+                if (needsConnection) {
+                  event.preventDefault();
+                  document.getElementById("offline-line")?.focus();
+                }
+              }}
+              onChange={() => {
+                if (!needsConnection) onChange(place.id);
+              }}
             />
             <span className="place-name">{place.name}</span>
             {value === place.id ? (

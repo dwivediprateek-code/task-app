@@ -1,12 +1,14 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { isAcceptablePassword } from "../../../shared/account-details.ts";
 import { messages } from "../../../shared/messages.ts";
+import { useConnection } from "../../data/connection.ts";
 import { changePasswordHere } from "../../data/password.ts";
 import { Button } from "../../ui/button.tsx";
 import { PasswordField } from "../../ui/password-field.tsx";
 
 /** AC-007.1 and AC-007.2: change the password from Settings, keeping this browser signed in. */
 export function ChangePassword({ email }: { email: string }) {
+  const online = useConnection().online;
   const [open, setOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -108,6 +110,7 @@ export function ChangePassword({ email }: { email: string }) {
         type="button"
         variant="quiet"
         disabled={sending}
+        needsConnection={!online}
         aria-expanded={open}
         {...(open ? { "aria-controls": "change-password-form" } : {})}
         onClick={() => (open ? closeForm() : openForm())}
@@ -132,6 +135,7 @@ export function ChangePassword({ email }: { email: string }) {
             autoComplete="current-password"
             value={currentPassword}
             onChange={setCurrentPassword}
+            readOnly={!online}
             {...(currentError ? { error: currentError } : {})}
           />
           <PasswordField
@@ -140,6 +144,7 @@ export function ChangePassword({ email }: { email: string }) {
             autoComplete="new-password"
             value={newPassword}
             onChange={setNewPassword}
+            readOnly={!online}
             {...(newError ? { error: newError } : {})}
           />
           {problem ? (
@@ -148,7 +153,7 @@ export function ChangePassword({ email }: { email: string }) {
             </div>
           ) : null}
           <div className="settings-row">
-            <Button type="submit" disabled={sending}>
+            <Button type="submit" disabled={sending} needsConnection={!online && problem === null}>
               Save password
             </Button>
             <Button type="button" variant="quiet" disabled={sending} onClick={closeForm}>

@@ -56,7 +56,7 @@ One IndexedDB database per copy of the app (the address includes the port, so pr
 - **Rounds start** when connection turns online, the page comes to the front, the browser says online, a thought is added, or "Try again" is used.
 - **Other tabs** hear every change on `BroadcastChannel("taskapp-thoughts")` and re-read the store, so marks drop everywhere.
 - **Remove** (refused only) asks, then deletes. Works offline.
-- **Discard** deletes every thought on the device. **For another account** deletes thoughts whose `account` isn't the new one, before anything of the new account shows.
+- **Discard** deletes the signing-out account's thoughts from the device. Another account's, kept by another tab, stay and wait for that account (D-119). **For another account** deletes thoughts whose `account` isn't the new one, before anything of the new account shows.
 - `waiting` in the snapshot counts waiting and refused; `refused` is a new count. "Start sorting" uses the server's list only.
 - `beforeunload` asks only when thoughts are held in memory, or the box has text.
 
@@ -75,7 +75,7 @@ The builder checks the real keys in `src/web/data/use-*.ts` and lists them in on
 - **Writing:** subscribe to the query cache; on a successful answer for a kept key and this page's account, write `{ data, loadedAt: dataUpdatedAt }`, at most once a second per key. Also write `meta.account`, `meta.today`, `meta.newestCopy`.
 - **Reading:** `main.tsx` awaits `loadSavedCopies()` before the first render, giving up after 300 ms. It puts each copy into the query client with `setQueryData(key, data, { updatedAt: loadedAt })`, sets the page account from `meta.account`, and sets today. Queries then refresh as they do now, and an error keeps the saved data on screen, which is how TanStack Query already behaves.
 - **Clearing (AC-010.7):** delete every copy and `meta.account` when sign-out is confirmed, the session check answers "signed out", another account signs in or up, or `newestCopy` is over 30 days old at start.
-- **"As of":** the oldest `dataUpdatedAt` among the active queries of the screen, not counting `["session"]`, formatted with `meta.account.timeZone` and `meta.today`.
+- **"As of":** the oldest `dataUpdatedAt` among the active queries of the screen, not counting `["session"]`, formatted with `meta.account.timeZone` and `meta.today`. Every signed-in screen keeps the account's settings loaded, so the zone is the account's even if Settings was never opened.
 
 ## Offline screens
 
@@ -89,11 +89,11 @@ The builder checks the real keys in `src/web/data/use-*.ts` and lists them in on
 ## Service worker and versions
 
 - **Build:** `vite.config.ts` adds `src/web/service-worker/sw.ts` as a second input, named `sw.js` at the top of `dist/web`. A small plugin of our own, in `generateBundle`, replaces `self.__APP_FILES__` in it with the list of every emitted file plus `/`, `/index.html`, the manifest and the icons, and writes `version.json`. The version is `TASKAPP_VERSION` if set, else the short commit and the build time, and is also `define`d into the page as `__APP_VERSION__`.
-- **In the worker:** `install` caches every file into `taskapp-app-<version>`. `activate` deletes app caches except this one and the one before, then claims open tabs. `fetch`: `/api/*` and non-GET go straight to the network; a page navigation gets the cached `index.html`; other files come from the cache, then the network.
+- **In the worker:** `install` caches every file into `taskapp-app-<version>`. `activate` deletes app caches except this one and the newest other one, then claims open tabs. `fetch`: `/api/*` and non-GET go straight to the network; a page navigation gets the cached `index.html`; other files come from this version's cache, then the kept older one (for a tab still on it), then the network.
 - **Off switch:** if a release ever needs it, `sw.js` can be replaced by a worker that deletes its caches and unregisters itself. The address `/sw.js` and its scope `/` never change (ADR 0010).
 - **Registration:** only in a built app (`import.meta.env.PROD`), after the first screen shows, with `updateViaCache: "none"`.
 - **Noticing a new version:** every answer carries `taskapp-version`. When it differs from `__APP_VERSION__`, call `registration.update()`. A worker that finishes installing waits.
-- **Switching (AC-010.10):** on start, and when the page comes to the front, if a worker is waiting: ask the other tabs on `BroadcastChannel("taskapp-tabs")` whether they hold anything unsaved, and wait 300 ms for answers. A tab is unsaved if the box has text, the queue is in memory, `sorting`, `ticking`, `taskChanges`, `projectChanges`, `placeChanges`, `stepDrafts` or `resetChanges` report changes, or a dialog is open. If none, tell the worker to take over, and every tab that is itself clean reloads on `controllerchange`. Otherwise show "A new version is ready" with "Reload".
+- **Switching (AC-010.10):** on start, and when the page comes to the front, if a worker is waiting (a worker that finishes installing while someone is using a clean tab waits for one of those, so no screen reloads under a reader, D-119): ask the other tabs on `BroadcastChannel("taskapp-tabs")` whether they hold anything unsaved, and wait 300 ms for answers. A tab is unsaved if the box has text, the queue is in memory, any field the person touched now differs from its value when they reached it, sorting shows Undo, `sorting`, `ticking`, `taskChanges`, `projectChanges`, `placeChanges`, `stepDrafts` or `resetChanges` report changes, or a dialog is open. If none, tell the worker to take over, and every tab that is itself clean reloads on `controllerchange`. Otherwise show "A new version is ready" with "Reload", including in a tab with unsaved work when another tab switches.
 - **Server:** reads `dist/web/version.json` at start (`"dev"` if missing) and sends `taskapp-version` on every answer, including errors, files and 404s. `sw.js`, `version.json` and the manifest are sent with `cache-control: no-cache`. The CSP's `default-src 'self'` already allows the worker and the manifest; a test proves it.
 
 ## Home Screen

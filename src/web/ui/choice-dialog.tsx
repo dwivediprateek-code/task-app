@@ -18,6 +18,7 @@ export function ChoiceDialog({
   onChoose,
   onRetry,
   onCancel,
+  needsConnection = false,
 }: {
   open: boolean;
   title: string;
@@ -28,6 +29,7 @@ export function ChoiceDialog({
   onChoose: (value: string) => void;
   onRetry: () => void;
   onCancel: () => void;
+  needsConnection?: boolean;
 }) {
   const box = useRef<HTMLDialogElement>(null);
 
@@ -57,6 +59,7 @@ export function ChoiceDialog({
             type="button"
             variant={index === 0 ? "primary" : "quiet"}
             disabled={busy}
+            needsConnection={needsConnection}
             onClick={() => onChoose(answer.value)}
           >
             {answer.label}

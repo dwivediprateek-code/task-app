@@ -10,6 +10,7 @@ import {
   placeColours,
   validatePlaceName,
 } from "../../../shared/places.ts";
+import { useConnection } from "../../data/connection.ts";
 import { type PlaceItem, placeChanges } from "../../data/places.ts";
 import { usePlaces } from "../../data/use-places.ts";
 import { AskDialog } from "../../ui/ask-dialog.tsx";
@@ -40,6 +41,7 @@ function placeErrorText(
 }
 
 export function PlacesSettings({ accountId }: { accountId: string }) {
+  const online = useConnection().online;
   const placesQuery = usePlaces(accountId);
   const places = placesQuery.data ?? [];
 
@@ -154,6 +156,10 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
   }
 
   async function submitAdd() {
+    if (!online && !addFailed) {
+      document.getElementById("offline-line")?.focus();
+      return;
+    }
     if (savingAdd) return;
     const check = validatePlaceName(addName);
     if (!check.ok) {
@@ -190,6 +196,10 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
   }
 
   async function submitRename(place: PlaceItem) {
+    if (!online && !editFailed) {
+      document.getElementById("offline-line")?.focus();
+      return;
+    }
     if (savingEdit) return;
     const check = validatePlaceName(editName);
     if (!check.ok) {
@@ -345,10 +355,11 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
 
   const usedColours = new Set(places.map((p) => p.colour));
   const atLimit = places.length >= maxPlaces;
+  if (!online && !placesQuery.data && placesQuery.isError) return null;
 
   return (
     <div className="places-settings">
-      {placesQuery.isPending ? (
+      {placesQuery.isPending && !placesQuery.data ? (
         <p className="places-loading">Loading places…</p>
       ) : (
         <ul ref={listRef} className={`places-list${drag ? " places-list-dragging" : ""}`}>
@@ -377,7 +388,14 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                     tabIndex={-1}
                     className="place-drag-handle"
                     aria-label={`Drag to reorder ${place.name}`}
+                    aria-disabled={!online || undefined}
+                    aria-describedby={!online ? "offline-line" : undefined}
                     onPointerDown={(event) => {
+                      if (!online) {
+                        event.preventDefault();
+                        document.getElementById("offline-line")?.focus();
+                        return;
+                      }
                       // Close an open row first, so the drag measures the rows as they will be.
                       if (openId !== null) flushSync(closeRow);
                       startDrag(index, event);
@@ -394,6 +412,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                     className="place-edit-toggle"
                     aria-expanded={isOpen}
                     aria-label={isOpen ? `Done editing ${place.name}` : `Edit ${place.name}`}
+                    needsConnection={!online && !isOpen}
                     onClick={() => (isOpen ? closeRow() : openRow(place))}
                   >
                     {isOpen ? "Done" : "Edit"}
@@ -422,6 +441,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                             className="field-input"
                             type="text"
                             value={editName}
+                            readOnly={!online}
                             onChange={(event) => {
                               setEditName(event.target.value);
                               setEditError(null);
@@ -450,7 +470,11 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                           ) : null}
                         </div>
                         <div className="place-form-actions">
-                          <Button type="submit" disabled={savingEdit}>
+                          <Button
+                            type="submit"
+                            disabled={savingEdit}
+                            needsConnection={!online && !editFailed}
+                          >
                             {editFailed ? messages.tryAgain : "Save"}
                           </Button>
                           <Button
@@ -481,8 +505,14 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                               data-colour={colour}
                               data-chosen={chosen ? "true" : undefined}
                               aria-pressed={chosen}
+                              aria-disabled={!online || undefined}
+                              aria-describedby={!online ? "offline-line" : undefined}
                               disabled={savingColour}
                               onClick={() => {
+                                if (!online) {
+                                  document.getElementById("offline-line")?.focus();
+                                  return;
+                                }
                                 if (!chosen) void pickColour(place.id, colour);
                               }}
                             >
@@ -517,6 +547,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                             type="button"
                             variant="quiet"
                             aria-disabled={moving || undefined}
+                            needsConnection={!online}
                             onClick={() => void moveRow(place, index - 1, "up")}
                           >
                             Move up
@@ -528,6 +559,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                             type="button"
                             variant="quiet"
                             aria-disabled={moving || undefined}
+                            needsConnection={!online}
                             onClick={() => void moveRow(place, index + 1, "down")}
                           >
                             Move down
@@ -539,6 +571,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                             type="button"
                             variant="quiet"
                             disabled={deleting}
+                            needsConnection={!online}
                             onClick={() => void askDelete(place)}
                           >
                             Delete
@@ -619,6 +652,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
               className="field-input"
               type="text"
               value={addName}
+              readOnly={!online}
               onChange={(event) => {
                 setAddName(event.target.value);
                 setAddError(null);
@@ -656,7 +690,13 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
                     data-chosen={chosen ? "true" : undefined}
                     disabled={taken}
                     aria-pressed={chosen}
+                    aria-disabled={!online || undefined}
+                    aria-describedby={!online ? "offline-line" : undefined}
                     onClick={() => {
+                      if (!online) {
+                        document.getElementById("offline-line")?.focus();
+                        return;
+                      }
                       setAddColour(colour);
                       setAddError(null);
                     }}
@@ -671,7 +711,7 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
           </fieldset>
 
           <div className="place-form-actions">
-            <Button type="submit" disabled={savingAdd}>
+            <Button type="submit" disabled={savingAdd} needsConnection={!online && !addFailed}>
               {addFailed ? messages.tryAgain : "Save"}
             </Button>
             <Button type="button" variant="quiet" onClick={cancelAdding}>
@@ -682,13 +722,14 @@ export function PlacesSettings({ accountId }: { accountId: string }) {
       ) : atLimit ? (
         <p className="places-limit">8 places is the most.</p>
       ) : (
-        <Button type="button" variant="quiet" onClick={startAdding}>
+        <Button type="button" variant="quiet" needsConnection={!online} onClick={startAdding}>
           Add a place
         </Button>
       )}
 
       <AskDialog
         open={deletePrompt !== null}
+        needsConnection={!online}
         title={deletePrompt ? `Delete ${deletePrompt.place.name}?` : ""}
         keepLabel="Keep it"
         discardLabel={deleteError ? messages.tryAgain : "Delete"}

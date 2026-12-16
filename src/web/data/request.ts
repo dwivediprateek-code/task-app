@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { connection } from "./connection.ts";
 import { queryClient } from "./query-client.ts";
+import { noteServerVersion } from "./server-version.ts";
 import { setToday } from "./today.ts";
 
 const errorAnswer = z.object({
@@ -64,8 +66,20 @@ export async function request<T>(
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   } catch {
+    // AC-010.6: a caller canceling is not a connection problem; a missing answer or timeout is.
+    if (!signal?.aborted) connection.reportUnreachable();
     return { ok: false, status: 0, code: "unreachable" };
   }
+
+  // AC-010.6: the version header proves the answer came from this app, not a Wi-Fi sign-in page.
+  const version = response.headers.get("taskapp-version");
+  if (!version || (response.status >= 500 && response.status <= 599)) {
+    connection.reportAnswer(response.status, version);
+    return { ok: false, status: 0, code: "unreachable" };
+  }
+  connection.reportAnswer(response.status, version);
+  // AC-010.10: a newer answer tells this page to check for a new whole version.
+  noteServerVersion(version);
 
   // AC-005.11: every answer says the account's day, so a phone set elsewhere still agrees.
   const today = response.headers.get("taskapp-today");

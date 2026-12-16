@@ -231,6 +231,7 @@ export function createSortSession({
   let loaded = false;
   let skippedIds = new Set<string>();
   let scored = new Set<string>();
+  let previousEligible = 0;
   let ending: SortSnapshot["ending"] = null;
   let card: CardInternal | null = null;
   let lastFiled: LastFiled | null = null;
@@ -405,7 +406,13 @@ export function createSortSession({
         notify();
         return;
       }
-      if (!card && !ending) openNext();
+      if (!card) {
+        if (!ending) openNext();
+        else if (ending === "all-sorted" && previousEligible === 0 && eligible().length > 0) {
+          openNext();
+        }
+      }
+      previousEligible = eligible().length;
       notify();
     },
     setMode(mode) {

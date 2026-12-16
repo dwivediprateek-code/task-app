@@ -123,6 +123,30 @@ describe("AC-001.5 catching a thought", () => {
     expect((await listHere(browser)).json()).toEqual(before);
   });
 
+  test("AC-010.10 a thought body sent by an earlier version is still accepted once", async () => {
+    const browser = await newAccount("old-body@example.com");
+    const id = uuidv7();
+    const body = { id, words: "From an older version", note: "old note" };
+    const first = await server.inject({
+      method: "POST",
+      url: "/api/tasks",
+      headers: headersOf(browser),
+      payload: body,
+    });
+    expect(first.statusCode).toBe(201);
+    expect(first.json()).toEqual({ id, words: "From an older version", hasNote: true });
+    const again = await server.inject({
+      method: "POST",
+      url: "/api/tasks",
+      headers: headersOf(browser),
+      payload: body,
+    });
+    expect(again.statusCode).toBe(200);
+    expect(again.json().id).toBe(id);
+    const list = await listHere(browser);
+    expect(list.json().filter((task: { id: string }) => task.id === id)).toHaveLength(1);
+  });
+
   test("the note loads only when the thought is opened", async () => {
     const browser = await newAccount("note@example.com");
     const id = uuidv7();

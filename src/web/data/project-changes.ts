@@ -31,6 +31,7 @@ export type ProjectChanges = {
   move: (input: MoveInput) => Promise<Answer<MovedProject>>;
   restore: (input: RestoreInput) => Promise<Answer<RestoreProjectResult>>;
   addStep: (input: StepInput) => Promise<Answer<TaskDetail>>;
+  hasChanges: () => boolean;
   forget: () => void;
 };
 
@@ -113,6 +114,9 @@ export function createProjectChanges({
       return run(`step:${input.projectId}:${input.id}`, (changeId) =>
         addStep({ ...input, changeId }),
       );
+    },
+    hasChanges() {
+      return changeIds.size > 0 || running.size > 0;
     },
     forget() {
       changeIds.clear();

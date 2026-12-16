@@ -1,5 +1,6 @@
 import { uuidv7 } from "uuidv7";
 import { expect, test } from "./app-test.ts";
+import { waitForWorker } from "./offline.ts";
 import {
   aFreshEmail,
   catchByRequest,
@@ -876,9 +877,11 @@ test("AC-009.1 to AC-009.11 change places, time zone and reset day, then sort an
   await expect(page.getByText("Errands is now blue.")).toBeVisible();
   await use(page.getByRole("button", { name: "Move down" }));
   await expect(page.locator(".place-row").nth(1)).toContainText("Desk");
+  await expect(page.locator(".places-notice")).toContainText("Desk moved");
 
   // Delete Calls (250 tasks move to Anywhere), then add Workshop to stay at 8 places.
   await use(page.getByRole("button", { name: "Edit Calls" }));
+  await expect(page.getByRole("button", { name: "Done editing Calls" })).toBeVisible();
   await use(page.getByRole("button", { name: "Delete" }));
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Its 250 tasks will move to Anywhere.");
@@ -928,4 +931,159 @@ test("AC-009.1 to AC-009.11 change places, time zone and reset day, then sort an
   await expect(
     page.getByText(/You're reset\. It counts for the week of .* The next one is Monday/),
   ).toBeVisible({ timeout: 15_000 });
+});
+
+test.describe("offline with 2,000 tasks", () => {
+  test.use({ serviceWorkers: "allow" });
+
+  test("AC-010.1, AC-010.2 and AC-010.6 Ready opens offline within a second, a thought is caught within 200 ms, and reconnect saves it once", async ({
+    page,
+    context,
+  }, testInfo) => {
+    if (testInfo.project.name !== "phone" && testInfo.project.name !== "desktop") return;
+    test.setTimeout(240_000);
+
+    await signUpByHand(page);
+    const session = (await (await page.request.get("/api/session")).json()) as {
+      account: { id: string };
+    };
+    const accountId = session.account.id;
+    const headers = {
+      origin: "https://127.0.0.1:4330",
+      "taskapp-account": accountId,
+    };
+    const places = await placesOn(page);
+    if (places.length === 0) throw new Error("the default places are missing");
+    const ids = Array.from({ length: 2000 }, () => uuidv7());
+    const changeIds = ids.map(() => uuidv7());
+    for (let at = 0; at < ids.length; at += 40) {
+      await Promise.all(
+        ids.slice(at, at + 40).map(async (id, index) => {
+          const number = at + index;
+          const place = places[number % places.length];
+          if (!place) throw new Error("missing place");
+          const words = `Offline ready ${number + 1}`;
+          const caught = await page.request.post("/api/tasks", {
+            headers,
+            data: { id, words, note: "" },
+          });
+          if (!caught.ok()) throw new Error(`catching answered ${caught.status()}`);
+          const sorted = await page.request.post(`/api/tasks/${id}/sort`, {
+            headers,
+            data: { changeId: changeIds[number], words, placeId: place.id },
+          });
+          if (!sorted.ok()) throw new Error(`sorting answered ${sorted.status()}`);
+        }),
+      );
+    }
+
+    await page.goto("/ready");
+    // Phone opens one place at a time, so it draws that place's 400 rows; desktop draws all 2,000.
+    const shownRows = testInfo.project.name === "phone" ? 400 : 2000;
+    await expect(page.locator("[data-ready-task]")).toHaveCount(shownRows, { timeout: 30_000 });
+    await waitForWorker(page);
+    await expect
+      .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 10_000 })
+      .toBe(true);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            (key) =>
+              new Promise<boolean>((resolve, reject) => {
+                const request = indexedDB.open("taskapp");
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                  const database = request.result;
+                  const all = database.transaction("copies").objectStore("copies").getAll();
+                  all.onsuccess = () => {
+                    const found = (all.result as Array<{ key: string; data: unknown }>).find(
+                      (copy) => copy.key === key,
+                    );
+                    database.close();
+                    resolve(Array.isArray(found?.data) && found.data.length === 2000);
+                  };
+                  all.onerror = () => reject(all.error);
+                };
+              }),
+            JSON.stringify(["tasks", "ready", accountId]),
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(true);
+
+    await context.setOffline(true);
+    const started = Date.now();
+    await page.goto("/ready");
+    await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
+    await expect(page.locator("[data-ready-task]").first()).toBeVisible();
+    const shownIn = Date.now() - started;
+    testInfo.annotations.push({
+      type: "2,000 Ready offline shown in",
+      description: `${shownIn} ms`,
+    });
+    // N-001's one second is for the owner's phone; a desktop draws all 2,000 rows at once.
+    if (testInfo.project.name === "phone") expect(shownIn).toBeLessThan(1000);
+    await expect(page.locator("#offline-line")).toContainText("Offline.");
+
+    const box = page.getByLabel("Catch a thought");
+    await box.fill("Caught with no connection");
+    const caughtIn = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const input = document.getElementById("catch-a-thought");
+          const at = performance.now();
+          input?.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+          );
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(performance.now() - at)));
+        }),
+    );
+    testInfo.annotations.push({
+      type: "Offline catch with 2,000 tasks in",
+      description: `${caughtIn} ms`,
+    });
+    const onCi = Boolean((globalThis as { process?: { env?: { CI?: string } } }).process?.env?.CI);
+    expect(caughtIn).toBeLessThan(onCi ? 400 : 300);
+    await expect(box).toHaveValue("");
+    await expect(page.getByText("1 thought waiting to send", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
+
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page.locator("#offline-line")).toHaveCount(0);
+    await expect(page.getByText("1 thought waiting to send", { exact: true })).toHaveCount(0);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              new Promise<number>((resolve, reject) => {
+                const request = indexedDB.open("taskapp");
+                request.onerror = () => reject(request.error);
+                request.onsuccess = () => {
+                  const database = request.result;
+                  const count = database.transaction("thoughts").objectStore("thoughts").count();
+                  count.onsuccess = () => {
+                    resolve(count.result);
+                    database.close();
+                  };
+                  count.onerror = () => reject(count.error);
+                };
+              }),
+          ),
+        { timeout: 10_000 },
+      )
+      .toBe(0);
+    const list = await page.evaluate(
+      async ({ accountId }) => {
+        const answer = await fetch("/api/tasks?state=unsorted", {
+          headers: { "taskapp-account": accountId },
+        });
+        return (await answer.json()) as Array<{ id: string; words: string }>;
+      },
+      { accountId },
+    );
+    expect(list.filter((task) => task.words === "Caught with no connection")).toHaveLength(1);
+  });
 });

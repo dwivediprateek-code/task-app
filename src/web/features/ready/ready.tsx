@@ -1,8 +1,10 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { dueMark } from "../../../shared/dates.ts";
+import { messages } from "../../../shared/messages.ts";
 import { hiddenInLater, leftProject, orderProjects } from "../../../shared/projects.ts";
 import { compareReady, groupByPlace } from "../../../shared/ready.ts";
+import { useConnection } from "../../data/connection.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
 import type { TickNotice } from "../../data/tick-list.ts";
 import { ticking, useTicked } from "../../data/ticking.ts";
@@ -70,6 +72,7 @@ function Tasks({
   announce: (text: string) => void;
 }) {
   const today = useToday();
+  const online = useConnection().online;
   const ticked = useTicked();
   const tickMap = new Map(ticked.tasks.map((entry) => [entry.task.id, entry]));
   const done = new Map(
@@ -115,6 +118,7 @@ function Tasks({
               });
             }}
             onHold={(held, kind) => ticking.hold(task.id, kind, held)}
+            needsConnection={!online}
           />
         );
       })}
@@ -128,6 +132,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   const unsorted = useUnsorted(accountId);
   const projects = useProjects(accountId);
   const queue = useUnsavedThoughts(unsaved);
+  const online = useConnection().online;
   const ticked = useTicked();
   const wide = useMedia("(min-width: 720px)");
   const today = useToday();
@@ -206,8 +211,8 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
   }
 
   const queued = new Set(queue.queue.map((thought) => thought.id));
-  const savedLoose = (unsorted.data ?? []).filter((thought) => !queued.has(thought.id)).length;
-  const loose = savedLoose + queue.waiting;
+  // AC-010.3: "Start sorting" counts only thoughts the server has.
+  const loose = (unsorted.data ?? []).filter((thought) => !queued.has(thought.id)).length;
   const loading = ready.isPending || places.isPending;
   const nothing = groups.length === 0;
   const active = projects.data ?? [];
@@ -224,19 +229,28 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
 
       {loading && !ready.data ? <p role="status">Loading what's ready…</p> : null}
 
-      {ready.isError && ready.data ? (
+      {online && ready.isError && ready.data ? (
         <p className="ready-stale" role="status">
           This list may be out of date.
         </p>
       ) : null}
 
       {ready.isError && !ready.data ? (
-        <div className="ready-problem" role="alert">
-          <p>Couldn't load what's ready.</p>
-          <Button type="button" onClick={() => void ready.refetch()}>
-            Try again
-          </Button>
-        </div>
+        !online ? (
+          <div className="ready-problem">
+            <p role="status">{messages.notSavedOnDevice}</p>
+            <Button type="button" onClick={() => void ready.refetch()}>
+              Try again
+            </Button>
+          </div>
+        ) : (
+          <div className="ready-problem" role="alert">
+            <p>Couldn't load what's ready.</p>
+            <Button type="button" onClick={() => void ready.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )
       ) : null}
 
       {ready.data && places.data && nothing ? (

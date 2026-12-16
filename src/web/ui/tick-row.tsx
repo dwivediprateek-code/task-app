@@ -27,6 +27,7 @@ export function TickRow({
   onFocus,
   onHold,
   dataName = "ready-task",
+  needsConnection = false,
 }: {
   task: TickRowTask;
   done: boolean;
@@ -42,6 +43,8 @@ export function TickRow({
   onFocus?: () => void;
   onHold?: (held: boolean, kind: "focus" | "pointer") => void;
   dataName?: string;
+  /** AC-010.6: offline, ticking stays focusable, says unavailable and points at the line. */
+  needsConnection?: boolean;
 }) {
   return (
     <li
@@ -53,7 +56,17 @@ export function TickRow({
           className="ready-tick"
           type="checkbox"
           checked={done}
+          readOnly={needsConnection}
+          aria-disabled={needsConnection || undefined}
+          aria-describedby={needsConnection ? "offline-line" : undefined}
+          onClick={(event) => {
+            if (needsConnection) {
+              event.preventDefault();
+              document.getElementById("offline-line")?.focus();
+            }
+          }}
           onChange={() => {
+            if (needsConnection) return;
             if (done) onUndo();
             else if (entry) onRetry();
             else onTick();
@@ -84,6 +97,7 @@ export function TickRow({
               type="button"
               variant="quiet"
               className="ready-undo"
+              needsConnection={needsConnection}
               onFocus={() => onHold?.(true, "focus")}
               onBlur={() => onHold?.(false, "focus")}
               onPointerEnter={() => onHold?.(true, "pointer")}

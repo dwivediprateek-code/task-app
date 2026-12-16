@@ -46,14 +46,12 @@ export function requiresSignIn({ database, config, now }: GuardDeps) {
     const token = sessionTokenOf(request, config);
     const session = token ? await readSession(database.accounts, { token, now: now() }) : null;
     if (!token || !session) {
-      reply.code(401).send({ code: "signed_out" });
-      return;
+      return reply.code(401).send({ code: "signed_out" });
     }
 
     const forAccount = request.headers["taskapp-account"];
     if (typeof forAccount !== "string" || forAccount !== session.accountId) {
-      reply.code(409).send({ code: "other_account" });
-      return;
+      return reply.code(409).send({ code: "other_account" });
     }
 
     if (session.renewed) setSessionCookie(reply, config, token);

@@ -84,7 +84,14 @@ test("AC-003.2 a failed quick action keeps the card and offers Try again", async
   await signUpByHand(page);
   await catchByRequest(page, "Try the quick one");
   await page.goto("/sort");
-  await page.route("**/api/tasks/*/move", (route) => route.abort());
+  await page.route("**/api/tasks/*/move", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      headers: { "taskapp-version": "test" },
+      body: JSON.stringify({ code: "bad_request" }),
+    }),
+  );
   await use(page.getByRole("button", { name: "More actions" }));
   await use(page.getByRole("button", { name: "Already done" }));
   await expect(page.getByText("Not saved. Your card is still filled in.")).toBeVisible();

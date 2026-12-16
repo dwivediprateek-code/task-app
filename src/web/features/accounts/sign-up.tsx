@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { isAcceptablePassword, isWellFormedEmail } from "../../../shared/account-details.ts";
 import { messages } from "../../../shared/messages.ts";
 import { signUpHere, useSignedIn } from "../../data/session.ts";
-import type { UnsavedThoughts } from "../../data/unsaved-thoughts.ts";
+import { type UnsavedThoughts, useUnsavedThoughts } from "../../data/unsaved-thoughts.ts";
 import { Button } from "../../ui/button.tsx";
 import { TextField } from "../../ui/field.tsx";
 import { PasswordField } from "../../ui/password-field.tsx";
@@ -20,7 +20,14 @@ function timeZoneHere(): string {
 }
 
 /** AC-001.1: a new account, its five places and the first sign-in, all said in one go. */
-export function SignUp({ unsaved }: { unsaved: UnsavedThoughts }) {
+export function SignUp({
+  unsaved,
+  offline = false,
+}: {
+  unsaved: UnsavedThoughts;
+  offline?: boolean;
+}) {
+  const queue = useUnsavedThoughts(unsaved);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [problems, setProblems] = useState<Problems>({});
@@ -29,7 +36,7 @@ export function SignUp({ unsaved }: { unsaved: UnsavedThoughts }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (sending) return;
+    if (sending || offline) return;
 
     const found: Problems = {};
     if (!isWellFormedEmail(email)) found.email = messages.emailInvalid;
@@ -69,6 +76,14 @@ export function SignUp({ unsaved }: { unsaved: UnsavedThoughts }) {
   return (
     <form className="account-form" onSubmit={submit} noValidate>
       <h1>Create an account</h1>
+      {queue.waiting > 0 ? (
+        <p className="account-waiting">{messages.thoughtsWaitingNotice(queue.waiting)}</p>
+      ) : null}
+      {offline ? (
+        <p id="offline-line" className="account-offline" role="status" tabIndex={-1}>
+          {messages.offlineSignIn}
+        </p>
+      ) : null}
       <p className="account-notice">{messages.signUpNotice}</p>
       <p>Your thoughts are private to you, on every device you sign in to.</p>
       <TextField
@@ -94,7 +109,7 @@ export function SignUp({ unsaved }: { unsaved: UnsavedThoughts }) {
           {problems.form}
         </p>
       ) : null}
-      <Button type="submit" disabled={sending}>
+      <Button type="submit" disabled={sending} needsConnection={offline}>
         {sending ? "Creating…" : "Create account"}
       </Button>
       <p className="account-switch">

@@ -1,6 +1,6 @@
 # 010 Offline and Home Screen
 
-Status: Approved
+Status: Done
 Implements: R-001 (signing in and out with thoughts waiting), R-002, R-003 (offline), R-011 (offline reading, Home Screen), N-001, N-002, N-006
 Devices: phone, desktop
 

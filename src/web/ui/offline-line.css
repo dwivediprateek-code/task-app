@@ -1,0 +1,15 @@
+.offline-line {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.offline-line:focus {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}

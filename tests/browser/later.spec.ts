@@ -57,11 +57,17 @@ test("AC-003.5 Make ready without a place asks, and Delete moves it to Trash", a
 
 test("AC-003.5 an empty Later and a failed load say so", async ({ page }) => {
   await signUpByHand(page);
-  await page.goto("/later");
-  await expect(page.getByText("Nothing is kept for later.")).toBeVisible();
-  await page.route("**/api/tasks?state=later", (route) => route.abort());
+  await page.route("**/api/tasks?state=later", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      headers: { "taskapp-version": "test" },
+      body: JSON.stringify({ code: "bad_request" }),
+    }),
+  );
   await page.goto("/later");
   await expect(page.getByText("Couldn't load this list.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.unroute("**/api/tasks?state=later");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Nothing is kept for later.")).toBeVisible();

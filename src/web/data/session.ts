@@ -22,6 +22,11 @@ export function forgetPageAccount(): void {
   pageAccount = null;
 }
 
+/** AC-010.6: the page account is put back from the saved copy before a screen opens offline. */
+export function restorePageAccount(account: Account): void {
+  pageAccount = account;
+}
+
 export type SessionState =
   | { kind: "checking" }
   | { kind: "unreachable" }

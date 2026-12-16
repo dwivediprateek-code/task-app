@@ -83,7 +83,7 @@ test("AC-001.6 a note that is too long stays in the box and says how much to rem
   await expect(page.getByRole("link", { name: "Unsorted (0)" })).toBeVisible();
 });
 
-test("AC-001.7 a thought that doesn't save stays beside the box, then saves once", async ({
+test("AC-010.1 a thought caught offline waits on the device, then saves once", async ({
   page,
   expectAccessible,
 }) => {
@@ -97,16 +97,17 @@ test("AC-001.7 a thought that doesn't save stays beside the box, then saves once
   await box.fill("A thought that fails");
   await box.press("Enter");
 
-  await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not saved", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
   await expectAccessible();
   await expect(box).toHaveValue("");
 
   await page.unroute("**/api/tasks");
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByText("Not saved", { exact: true })).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Waiting to send", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
-  await expect(page.getByText("A thought that fails")).toBeVisible();
+  await expect(page.getByText("A thought that fails")).toHaveCount(1);
 });
 
 test("AC-001.7 Enter pressed twice makes one thought", async ({ page }) => {

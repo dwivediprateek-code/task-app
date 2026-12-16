@@ -19,7 +19,16 @@ fi
 export APP_ORIGINS="$origins"
 
 trap 'trap - EXIT; kill $(jobs -p) 2>/dev/null || true' EXIT INT TERM
-tsx watch --clear-screen=false src/server/main.ts &
-vite &
-# If either one stops, stop both, so a half-working preview is never left running.
-wait -n
+if [[ "${1:-}" == "--built" ]]; then
+  # The built preview: the service worker, manifest and version header only exist after a build.
+  tsx watch --clear-screen=false src/server/main.ts &
+  vite build --watch --logLevel warn &
+  vite preview --logLevel warn &
+  # If any one stops, stop all, so a half-working preview is never left running.
+  wait -n
+else
+  tsx watch --clear-screen=false src/server/main.ts &
+  vite &
+  # If either one stops, stop both, so a half-working preview is never left running.
+  wait -n
+fi

@@ -2,9 +2,10 @@
 // HTTPS because the sign-in cookie always asks for it, so tests run what we ship (AC-001.10).
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import { openDatabase } from "../../src/server/db/open-database.ts";
 import {
   accountForRemoval,
@@ -49,6 +50,73 @@ const config = {
   APP_ORIGINS: ["https://127.0.0.1:4330"],
 };
 const server = await buildServer({ database, config, https });
+
+// AC-010.10 test-only: a browser context with this cookie gets the second built version, so a
+// single test can watch a clean tab switch versions while other tests keep using the first.
+const secondScreens = join(import.meta.dirname, "../../dist/web-v2");
+const firstVersion = (
+  JSON.parse(readFileSync(join(import.meta.dirname, "../../dist/web/version.json"), "utf8")) as {
+    version: string;
+  }
+).version;
+function wantsSecondVersion(headers: { cookie?: string | undefined }): boolean {
+  return /(?:^|;\s*)taskapp-test-version=2(?:;|$)/.test(headers.cookie ?? "");
+}
+const contentTypes: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+};
+function blocksTaskPosts(headers: { cookie?: string | undefined }): boolean {
+  return /(?:^|;\s*)taskapp-test-block-tasks=1(?:;|$)/.test(headers.cookie ?? "");
+}
+server.addHook("onRequest", async (request, reply) => {
+  if (
+    blocksTaskPosts(request.headers) &&
+    request.method === "POST" &&
+    request.url.split("?")[0] === "/api/tasks"
+  ) {
+    reply.header("taskapp-version", wantsSecondVersion(request.headers) ? "test-v2" : firstVersion);
+    return reply.code(503).send({ code: "server_error" });
+  }
+  if (!wantsSecondVersion(request.headers)) return;
+  if (request.method !== "GET" && request.method !== "HEAD") return;
+  const path = decodeURIComponent(request.url.split("?")[0] ?? "/");
+  if (path.startsWith("/api") || path.startsWith("/test")) return;
+  let file = join(secondScreens, path === "/" ? "index.html" : path.slice(1));
+  if (!existsSync(file) || !statSync(file).isFile()) {
+    if (path.startsWith("/assets/") || extname(path) !== "") {
+      return reply.code(404).send({ code: "not_found" });
+    }
+    file = join(secondScreens, "index.html");
+  }
+  const type = contentTypes[extname(file)] ?? "application/octet-stream";
+  reply.header("content-type", type);
+  if (
+    type.startsWith("text/html") ||
+    path === "/sw.js" ||
+    path === "/version.json" ||
+    path === "/manifest.webmanifest"
+  ) {
+    reply.header("cache-control", "no-cache");
+  }
+  return reply.code(200).send(readFileSync(file));
+});
+// AC-010.6 test-only: a browser context with this cookie gets files that vary by Origin, as some
+// servers and proxies send, so a test proves the worker still finds them offline.
+function wantsVary(headers: { cookie?: string | undefined }): boolean {
+  return /(?:^|;\s*)taskapp-test-vary=1(?:;|$)/.test(headers.cookie ?? "");
+}
+server.addHook("onSend", async (request, reply) => {
+  if (wantsSecondVersion(request.headers)) reply.header("taskapp-version", "test-v2");
+  if (wantsVary(request.headers) && !request.url.startsWith("/api")) reply.header("vary", "Origin");
+});
 
 // Test-only routes that never exist in the product (design, "Tests and the calendar"). They set a
 // task's days and an account's time zone, which the app itself only does a day at a time.

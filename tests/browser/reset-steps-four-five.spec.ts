@@ -147,7 +147,11 @@ test("AC-006.13 an item answered on another screen says so", async ({ page, use 
   // The server's answer when another device has already moved it: nothing changes, and the screen
   // says so rather than pretending it saved.
   await page.route("**/api/tasks/*/move", (route) =>
-    route.fulfill({ status: 409, json: { code: "wrong_state" } }),
+    route.fulfill({
+      status: 409,
+      headers: { "taskapp-version": "test" },
+      json: { code: "wrong_state" },
+    }),
   );
   await use(page.locator("button").filter({ hasText: "Make ready" }));
   await expect(page.getByText("It was answered somewhere else.")).toBeVisible();
@@ -170,7 +174,12 @@ test("AC-006.13 a failed answer stays on the item and Try again saves it", async
   await page.route("**/api/resets/*/answers", (route) => {
     if (!failed) {
       failed = true;
-      return route.abort();
+      return route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        headers: { "taskapp-version": "test" },
+        body: JSON.stringify({ code: "bad_request" }),
+      });
     }
     return route.continue();
   });
@@ -195,7 +204,12 @@ test("AC-006.13 a failed automatic clear says Not saved and Try again clears the
   await page.route(/\/api\/resets\/[^/]+\/steps\/\d+$/, (route) => {
     if (!failed) {
       failed = true;
-      return route.abort();
+      return route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        headers: { "taskapp-version": "test" },
+        body: JSON.stringify({ code: "bad_request" }),
+      });
     }
     return route.continue();
   });

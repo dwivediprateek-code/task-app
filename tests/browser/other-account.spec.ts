@@ -19,6 +19,9 @@ async function signInByHand(
 async function switchTabToNewAccount(page: import("@playwright/test").Page): Promise<string> {
   await page.goto("/settings");
   await page.getByRole("button", { name: "Sign out" }).click();
+  const discard = page.getByRole("button", { name: "Sign out and discard" });
+  await page.getByRole("heading", { name: "Sign in" }).or(discard).waitFor();
+  if (await discard.isVisible()) await discard.click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   return signUpByHand(page, aFreshEmail(), "another horse");
 }
@@ -41,7 +44,7 @@ test("AC-001.12 a second tab signing in to another account hides this one and di
   await expect(
     page.getByRole("heading", { name: "This browser is signed in to another account" }),
   ).toBeVisible();
-  await expect(page.getByText("1 unsaved thought will be discarded.")).toBeVisible();
+  await expect(page.getByText(/unsaved thought will be discarded/)).toHaveCount(0);
   await expect(page.getByText("Saved by the first account")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Continue" }).click();
@@ -69,6 +72,16 @@ test("AC-001.12 signing out also finds the other account", async ({ page }) => {
 test("AC-001.12 if the browser is back on the first account, this page carries on", async ({
   page,
 }) => {
+  // AC-010.8: with storage blocked the thought is held only in this tab, so another tab's
+  // sign-out and account switch don't share it (AC-010.4), and this tab can still save it.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      configurable: true,
+      get() {
+        throw new DOMException("blocked", "SecurityError");
+      },
+    });
+  });
   const email = await signUpByHand(page);
   await page.route("**/api/tasks", async (route) => {
     if (route.request().method() === "POST") return route.abort();
@@ -77,7 +90,13 @@ test("AC-001.12 if the browser is back on the first account, this page carries o
   const box = page.getByLabel("Catch a thought");
   await box.fill("Still mine");
   await box.press("Enter");
-  await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Waiting to send", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(
+      "This browser can't keep unsent thoughts. Keep the app open until they're sent.",
+      { exact: true },
+    ),
+  ).toBeVisible();
 
   // The second tab goes to another account, then comes back to this one.
   const second = await page.context().newPage();
@@ -90,7 +109,7 @@ test("AC-001.12 if the browser is back on the first account, this page carries o
 
   // This page was never hidden, and its thought saves now.
   await page.unroute("**/api/tasks");
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
   await expect(page.getByText("Still mine")).toHaveCount(1);
   await expect(
