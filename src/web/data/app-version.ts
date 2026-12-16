@@ -225,7 +225,10 @@ function inspect(reg: ServiceWorkerRegistration): void {
     const worker = reg.installing;
     if (!worker) return;
     worker.addEventListener("statechange", () => {
-      if (worker.state === "installed" && navigator.serviceWorker.controller) {
+      // Only a tab already run by an earlier version has an update. On a first visit WebKit can
+      // report the first worker as the controller before its "installed" event arrives, which
+      // would otherwise look like an update and ask a person signing up to reload.
+      if (worker.state === "installed" && hadController && navigator.serviceWorker.controller) {
         // The registration's `waiting` slot is filled just after this event in some browsers.
         const notice = (tries: number): void => {
           if (reg.waiting) {

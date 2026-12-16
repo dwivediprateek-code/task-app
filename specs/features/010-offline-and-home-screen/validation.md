@@ -80,6 +80,11 @@ Found by the walk, not by the review or the tests:
 - **A thought lost when the page closed straight after catching it** (3 of 6 tries in Chrome). The device write waited behind the previous one. Fixed in `243ac95`: it starts at once and asks the browser to commit it. The new test failed 12 of 80 runs before and 0 of 80 after.
 - The first walk's sign-out step on iPhone was a script fault: the script's block didn't catch WebKit's retry, so the thought was really sent (it is in the database) and sign-out rightly didn't ask. The walk now catches offline.
 
+Found after the merge, by GitHub's check and by running the check in UTC under load:
+
+- **A first-time iPhone visitor could see "A new version is ready" while signing up.** On a first visit WebKit can report the first worker as in control before its "installed" event arrives, so the app took the first install for an update, and the half-typed sign-up form made it ask for a reload. Fixed: only a tab already run by an earlier version has an update. The update test failed 7 of 140 times on the phone under load before, and 200 of 200 passed after.
+- Two test faults, not app faults: the offline line test took the account's zone from the computer (it passed in India, failed in UTC), and the S-and-W test cut the connection while sign-up's loads were still answering. Both fixed in the tests.
+
 ## Still works
 
 - The whole check above runs every earlier feature's tests on all four set-ups: 001 to 009, including the 2,000-task journeys and the weekly reset across two browsers.
