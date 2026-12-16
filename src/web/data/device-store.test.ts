@@ -135,6 +135,35 @@ describe("AC-010.8 when the browser's storage fails", () => {
     expect((await store.allThoughts()).map((entry) => entry.id)).toEqual(["earlier", "now"]);
   });
 
+  test("a saved copy too big for a full disk is dropped, and thoughts stay on the device", async () => {
+    const base = createMemoryStore();
+    await base.putCopy({ account: "a", key: "[1]", data: {}, loadedAt: 1, usedAt: 1 });
+    const persistent: DeviceStore = {
+      ...base,
+      async allCopies() {
+        return base.allCopies();
+      },
+      async clearCopies() {
+        await base.clearCopies();
+      },
+      async putCopy() {
+        throw new DOMException("full", "QuotaExceededError");
+      },
+      async putThought(value) {
+        await base.putThought(value);
+      },
+      async allThoughts() {
+        return base.allThoughts();
+      },
+    };
+    const store = createResilientDeviceStore(async () => persistent);
+    await store.putCopy({ account: "a", key: "[2]", data: {}, loadedAt: 2, usedAt: 2 });
+    expect(store.isPersistent()).toBe(true);
+    expect(await base.allCopies()).toEqual([]);
+    await store.putThought(thought("one", 1));
+    expect((await base.allThoughts()).map((entry) => entry.id)).toEqual(["one"]);
+  });
+
   test("a browser that refuses to open the database runs on memory from the start", async () => {
     const store = createResilientDeviceStore(async () => {
       throw new DOMException("blocked", "SecurityError");

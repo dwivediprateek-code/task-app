@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createMemoryStore, type DeviceStore } from "./device-store.ts";
-import { createSavedCopies, keptKeyOf, keptKeys } from "./saved-copies.ts";
+import { type CopiesChannel, createSavedCopies, keptKeyOf, keptKeys } from "./saved-copies.ts";
 
 const day = 24 * 60 * 60 * 1000;
 const baseNow = Date.UTC(2026, 11, 16, 10, 42);
@@ -12,6 +12,7 @@ function setup(
     now?: () => number;
     client?: QueryClient;
     page?: { id: string; email: string } | null;
+    channel?: CopiesChannel;
   } = {},
 ) {
   const store = options.store ?? createMemoryStore();
@@ -36,6 +37,7 @@ function setup(
       today = next;
     },
     deviceTimeZone: () => "UTC",
+    ...(options.channel ? { channel: options.channel } : {}),
   });
   return {
     store,
@@ -57,6 +59,26 @@ function setup(
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+/** A fake BroadcastChannel shared by two tabs: a post reaches every other tab. */
+function createCopiesHub() {
+  const listeners = new Set<() => void>();
+  return {
+    connect(): CopiesChannel {
+      let mine: (() => void) | null = null;
+      return {
+        post() {
+          for (const listener of listeners) if (listener !== mine) listener();
+        },
+        listen(listener) {
+          mine = listener;
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      };
+    },
+  };
+}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -216,6 +238,36 @@ describe("AC-010.6 saved copies load before a screen opens", () => {
     expect(fresh.client.getQueryData(["session"])).toEqual({ id: "a", email: "a@example.com" });
   });
 
+  test("a load slower than the server's answer never replaces it, and an ended session clears the copies", async () => {
+    async function seeded() {
+      const store = createMemoryStore();
+      await store.putCopy({
+        account: "a",
+        key: '["tasks","ready","a"]',
+        data: [{ id: "old" }],
+        loadedAt: 20,
+        usedAt: 20,
+      });
+      await store.setMeta("account", { id: "a", email: "a@example.com", timeZone: "UTC" });
+      await store.setMeta("newestCopy", baseNow);
+      return store;
+    }
+
+    const ended = setup({ store: await seeded() });
+    ended.client.setQueryData(["session"], null, { updatedAt: 100 });
+    expect(await ended.saved.load()).toBeNull();
+    expect(ended.client.getQueryData(["session"])).toBeNull();
+    expect(ended.client.getQueryData(["tasks", "ready", "a"])).toBeUndefined();
+    expect(await ended.store.allCopies()).toEqual([]);
+    expect(await ended.store.getMeta("account")).toBeUndefined();
+
+    const same = setup({ store: await seeded() });
+    same.client.setQueryData(["session"], { id: "a", email: "a@example.com" }, { updatedAt: 100 });
+    same.client.setQueryData(["tasks", "ready", "a"], [{ id: "fresh" }], { updatedAt: 90 });
+    await same.saved.load();
+    expect(same.client.getQueryData(["tasks", "ready", "a"])).toEqual([{ id: "fresh" }]);
+  });
+
   test("copies for another account never load, and a missing session copy is made from the saved account", async () => {
     const store = createMemoryStore();
     await store.putCopy({
@@ -327,6 +379,88 @@ describe("AC-010.7 saved copies stay private", () => {
     expect(await h.store.getMeta("account")).toMatchObject({ id: "b" });
     expect(h.client.getQueryData(["tasks", "ready", "a"])).toBeUndefined();
     h.saved.stop();
+  });
+
+  test("signing out in one tab stops another tab writing that account's copies back", async () => {
+    const store = createMemoryStore();
+    const hub = createCopiesHub();
+    const signingOut = setup({ store, channel: hub.connect() });
+    const other = setup({ store, channel: hub.connect() });
+    for (const tab of [signingOut, other]) {
+      tab.setPage({ id: "a", email: "a@example.com" });
+      tab.saved.start();
+      tab.client.setQueryData(["session"], { id: "a", email: "a@example.com" }, { updatedAt: 1 });
+    }
+    await vi.waitFor(async () => {
+      expect((await store.allCopies()).length).toBe(1);
+    });
+
+    await signingOut.saved.idle();
+    await other.saved.idle();
+    await signingOut.saved.clear();
+    expect(await store.allCopies()).toEqual([]);
+    // The other tab's answer for the old account arrives after the sign-out.
+    other.setNow(baseNow + 2000);
+    other.client.setQueryData(["tasks", "ready", "a"], [{ id: "secret" }], { updatedAt: 20 });
+    await tick();
+    await other.saved.idle();
+    expect(await store.allCopies()).toEqual([]);
+    expect(await store.getMeta("account")).toBeUndefined();
+    signingOut.saved.stop();
+    other.saved.stop();
+  });
+
+  test("a switch to another account is written at once, not a second later", async () => {
+    const h = setup();
+    h.setPage({ id: "a", email: "a@example.com" });
+    h.saved.start();
+    h.client.setQueryData(["session"], { id: "a", email: "a@example.com" }, { updatedAt: 1 });
+    await vi.waitFor(async () => {
+      expect((await h.store.allCopies()).length).toBe(1);
+    });
+    h.setPage({ id: "b", email: "b@example.com" });
+    h.setNow(baseNow + 100);
+    h.client.setQueryData(["session"], { id: "b", email: "b@example.com" }, { updatedAt: 2 });
+    await tick();
+    await h.saved.idle();
+    expect(await h.store.getMeta("account")).toMatchObject({ id: "b" });
+    expect((await h.store.allCopies()).map((copy) => copy.account)).toEqual(["b"]);
+    h.saved.stop();
+  });
+
+  test("a tab left on another account never clears the account the browser now has", async () => {
+    const store = createMemoryStore();
+    const left = setup({ store });
+    left.setPage({ id: "a", email: "a@example.com" });
+    left.saved.start();
+    left.client.setQueryData(["session"], { id: "a", email: "a@example.com" }, { updatedAt: 1 });
+    await vi.waitFor(async () => {
+      expect((await store.allCopies()).length).toBe(1);
+    });
+
+    // Another tab signs in to B, which clears A's copies and saves B's.
+    const now = setup({ store });
+    await now.saved.load();
+    now.setPage({ id: "b", email: "b@example.com" });
+    now.saved.start();
+    now.client.setQueryData(["session"], { id: "b", email: "b@example.com" }, { updatedAt: 2 });
+    await tick();
+    await now.saved.idle();
+    now.setNow(baseNow + 2000);
+    now.client.setQueryData(["tasks", "ready", "b"], [{ id: "mine" }], { updatedAt: 3 });
+    await vi.waitFor(async () => {
+      expect((await store.allCopies()).map((copy) => copy.account)).toEqual(["b", "b"]);
+    });
+
+    // The first tab's check now sees B, signed in from the other tab.
+    left.setNow(baseNow + 3000);
+    left.client.setQueryData(["session"], { id: "b", email: "b@example.com" }, { updatedAt: 4 });
+    await tick();
+    await left.saved.idle();
+    expect((await store.allCopies()).length).toBe(2);
+    expect(await store.getMeta("account")).toMatchObject({ id: "b" });
+    now.saved.stop();
+    left.saved.stop();
   });
 
   test("an ended session clears every copy and the saved account", async () => {

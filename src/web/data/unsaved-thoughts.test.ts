@@ -199,6 +199,23 @@ describe("AC-010.2 one thought at a time, oldest first", () => {
     expect(queue.getSnapshot().waiting).toBe(0);
   });
 
+  test("a trigger that arrives while a send is failing starts another round at once", async () => {
+    const { queue, calls, answer } = harness();
+    queue.add(thought("one"));
+    await flush();
+    expect(calls).toHaveLength(1);
+
+    // The app answered, or came back to the front, while the old send was still hanging.
+    queue.start();
+    answer(0, "unreachable");
+    await flush();
+    await flush();
+    expect(calls.map((entry) => entry.id)).toEqual(["one", "one"]);
+    answer(1, "saved");
+    await flush();
+    expect(queue.getSnapshot().waiting).toBe(0);
+  });
+
   test("a refused thought is marked refused and the next one still sends", async () => {
     const { queue, calls, answer, store } = harness();
     queue.add(thought("one"));
@@ -421,6 +438,34 @@ describe("AC-001.11, AC-010.4 and AC-010.5 sessions and accounts", () => {
     await flush();
     expect(queue.getSnapshot().waiting).toBe(0);
     expect(await store.allThoughts()).toEqual([]);
+  });
+
+  test("discard removes only the signing-out account's thoughts, never another account's", async () => {
+    const store = createMemoryStore();
+    await store.putThought({
+      id: "b-thought",
+      account: "account-b",
+      words: "B's",
+      note: "",
+      status: "waiting",
+      addedAt: 1,
+      order: 1,
+    });
+    const { queue } = harness(store);
+    await flush();
+    queue.add(thought("a-thought"));
+    await flush();
+    queue.discard();
+    await flush();
+    expect((await store.allThoughts()).map((entry) => entry.id)).toEqual(["b-thought"]);
+    expect(queue.getSnapshot().queue.map((entry) => entry.id)).toEqual(["b-thought"]);
+  });
+
+  test("discard forgets the account, so the next sign-in screen sees any account's thoughts", async () => {
+    const { queue } = harness();
+    queue.discard();
+    await flush();
+    expect(queue.getSnapshot().owner).toBeNull();
   });
 
   test("AC-010.8 a page that fell back to memory says thoughts are held in memory", async () => {

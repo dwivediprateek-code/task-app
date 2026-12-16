@@ -102,6 +102,7 @@ export function createUnsavedThoughts({
   let owner: string | null = null;
   let running: Promise<void> | null = null;
   let runAgain = false;
+  let wokenDuringRound = false;
   const listeners = new Set<() => void>();
   let snapshot: Snapshot;
 
@@ -236,24 +237,35 @@ export function createUnsavedThoughts({
     });
   }
 
-  function start(): void {
+  /**
+   * `woken` is true for a reason to believe the app can be reached: an answer, the page coming
+   * back to the front, the browser saying it's online, or Try again. A new catch is not one.
+   */
+  function begin(woken: boolean): void {
     if (paused) return;
     if (running !== null) {
       runAgain = true;
+      if (woken) wokenDuringRound = true;
       return;
     }
     running = (async () => {
-      let stop: RoundEnd = "done";
-      do {
+      for (;;) {
         runAgain = false;
-        stop = await runRound();
-        if (paused || stop !== "done") break;
-      } while (runAgain);
+        wokenDuringRound = false;
+        const stop: RoundEnd = await runRound();
+        if (paused || stop === "paused") break;
+        // A wake-up that came while a send was failing tries again at once (AC-010.2).
+        if (stop === "unreachable" ? !wokenDuringRound : !runAgain) break;
+      }
     })()
       .catch(() => undefined)
       .finally(() => {
         running = null;
       });
+  }
+
+  function start(): void {
+    begin(true);
   }
 
   channel.listen(() => {
@@ -312,7 +324,7 @@ export function createUnsavedThoughts({
       void written
         .then(() => {
           notify();
-          start();
+          begin(false);
         })
         .catch(() => undefined);
     },
@@ -435,14 +447,20 @@ export function createUnsavedThoughts({
         });
     },
     discard() {
-      records = [];
+      // AC-010.4: the thoughts the person was asked about go; another tab's account keeps its own,
+      // which wait for that account as in AC-010.5.
+      const leaving = owner;
+      records = leaving === null ? [] : records.filter((entry) => entry.account !== leaving);
       pendingWrites.clear();
       draft = "";
       paused = false;
+      // The next sign-in screen counts whatever any tab keeps, not only this account's (AC-010.5).
+      owner = null;
       notify();
       void serial(async () => {
         try {
-          await store.clearThoughts();
+          if (leaving === null) await store.clearThoughts();
+          else await store.deleteThoughtsFor(leaving);
         } catch {
           // Nothing is left on this page, and the next account starts clean.
         }

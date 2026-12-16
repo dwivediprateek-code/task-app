@@ -289,6 +289,27 @@ export function createResilientDeviceStore(
     }
   }
 
+  /**
+   * AC-010.8: a saved copy is only a convenience. If it can't be written, even after clearing the
+   * others to make room, it is dropped, and thoughts keep using the device.
+   */
+  async function runCopyWrite(operation: (store: DeviceStore) => Promise<void>): Promise<void> {
+    if (fallback) return operation(memory);
+    const store = await target();
+    if (store === memory) return operation(memory);
+    try {
+      await operation(store);
+    } catch (error) {
+      if (!isFullDisk(error)) return;
+      try {
+        await store.clearCopies();
+        await operation(store);
+      } catch {
+        // Still no room: this copy is left out.
+      }
+    }
+  }
+
   const store: DeviceStore = {
     allThoughts: () => run((inner) => inner.allThoughts()),
     putThought: (thought) => run((inner) => inner.putThought(thought)),
@@ -298,7 +319,7 @@ export function createResilientDeviceStore(
     deleteThoughtsFor: (account) => run((inner) => inner.deleteThoughtsFor(account)),
     deleteThoughtsNotFor: (account) => run((inner) => inner.deleteThoughtsNotFor(account)),
     allCopies: () => run((inner) => inner.allCopies()),
-    putCopy: (copy) => run((inner) => inner.putCopy(copy)),
+    putCopy: (copy) => runCopyWrite((inner) => inner.putCopy(copy)),
     deleteCopy: (account, key) => run((inner) => inner.deleteCopy(account, key)),
     clearCopies: () => run((inner) => inner.clearCopies()),
     getMeta: (name) => run((inner) => inner.getMeta(name)),
