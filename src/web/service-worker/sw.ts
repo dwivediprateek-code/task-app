@@ -22,15 +22,23 @@ scope.addEventListener("install", (event) => {
 });
 
 scope.addEventListener("activate", (event) => {
+  // Started while the activate event is still dispatching: some browsers only allow it then.
+  const claiming = scope.clients.claim().catch(() => undefined);
   event.waitUntil(
     (async () => {
       const names = (await caches.keys()).filter((name) => name.startsWith(appCachePrefix));
       // Keep this version and the one before it, so a tab still on the old files keeps working.
       const keep = new Set(names.slice(-2));
       await Promise.all(names.filter((name) => !keep.has(name)).map((name) => caches.delete(name)));
-      await scope.clients.claim();
+      await claiming;
     })(),
   );
+});
+
+scope.addEventListener("message", (event) => {
+  const data = (event as ExtendableMessageEvent).data as { type?: string } | null;
+  // AC-010.10: only when every tab is clean, or after a person presses Reload.
+  if (data?.type === "SKIP_WAITING") void scope.skipWaiting();
 });
 
 scope.addEventListener("fetch", (event) => {
@@ -43,12 +51,14 @@ scope.addEventListener("fetch", (event) => {
 
   event.respondWith(
     (async () => {
+      // Always this version's own cache, never the older version's copy of the same address.
+      const cache = await caches.open(cacheName);
       if (request.mode === "navigate") {
-        const shell = await caches.match("/index.html");
+        const shell = await cache.match("/index.html");
         if (shell) return shell;
         return fetch(request);
       }
-      const cached = await caches.match(request);
+      const cached = await cache.match(request);
       if (cached) return cached;
       return fetch(request);
     })(),

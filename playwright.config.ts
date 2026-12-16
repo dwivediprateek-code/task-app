@@ -40,7 +40,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "vite build --logLevel warn && node --import tsx tests/browser/server.ts",
+    command:
+      "vite build --logLevel warn && TASKAPP_VERSION=test-v2 vite build --logLevel warn --outDir ../../dist/web-v2 && node --import tsx tests/browser/server.ts",
     url: "https://127.0.0.1:4330/api/health",
     ignoreHTTPSErrors: true,
     reuseExistingServer: false,

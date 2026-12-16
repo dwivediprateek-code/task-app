@@ -5,6 +5,7 @@ import {
   createResilientDeviceStore,
   type DeviceStore,
   type StoredThought,
+  upgradeSchema,
 } from "./device-store.ts";
 
 const thought = (id: string, order: number, account = "account-a"): StoredThought => ({
@@ -142,5 +143,36 @@ describe("AC-010.8 when the browser's storage fails", () => {
     expect(store.isPersistent()).toBe(false);
     await store.putThought(thought("one", 1));
     expect((await store.allThoughts()).map((entry) => entry.id)).toEqual(["one"]);
+  });
+});
+
+describe("AC-010.10 a later version keeps version 1's thoughts", () => {
+  test("opening version 1 under a later upgrade creates nothing and leaves every thought alone", () => {
+    const stores = new Map<string, unknown>([
+      ["thoughts", new Map([["one", thought("one", 1)]])],
+      ["copies", new Map()],
+      ["meta", new Map()],
+    ]);
+    const fake = {
+      objectStoreNames: { contains: (name: string) => stores.has(name) },
+      createObjectStore: (name: string) => {
+        stores.set(name, new Map());
+        return {};
+      },
+    };
+    upgradeSchema(fake as unknown as Parameters<typeof upgradeSchema>[0], 1);
+    const thoughts = stores.get("thoughts") as Map<string, StoredThought>;
+    expect(thoughts.get("one")).toEqual(thought("one", 1));
+
+    const empty = new Map<string, unknown>();
+    const fresh = {
+      objectStoreNames: { contains: (name: string) => empty.has(name) },
+      createObjectStore: (name: string) => {
+        empty.set(name, new Map());
+        return {};
+      },
+    };
+    upgradeSchema(fresh as unknown as Parameters<typeof upgradeSchema>[0], 0);
+    expect([...empty.keys()].sort()).toEqual(["copies", "meta", "thoughts"]);
   });
 });

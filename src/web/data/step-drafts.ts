@@ -32,6 +32,8 @@ export type StepDrafts = {
   /** A saved step clears its own box, ready for the next one. */
   clear: (projectId: string) => void;
   forget: () => void;
+  /** AC-010.10: a half-typed step counts as unsaved in this tab. */
+  hasChanges: () => boolean;
   subscribe: (listener: () => void) => () => void;
 };
 
@@ -77,6 +79,19 @@ export function createStepDrafts(): StepDrafts {
       if (drafts.size === 0) return;
       drafts = new Map();
       notify();
+    },
+    hasChanges() {
+      for (const draft of drafts.values()) {
+        if (
+          draft.words.trim() !== "" ||
+          draft.placeId !== null ||
+          draft.withWhom.trim() !== "" ||
+          draft.who !== "me"
+        ) {
+          return true;
+        }
+      }
+      return false;
     },
     subscribe(listener) {
       listeners.add(listener);

@@ -95,6 +95,7 @@ export type PlaceChanges = {
   move: (id: string, position: number) => Promise<Answer<PlaceItem[]>>;
   countTasks: (id: string) => Promise<Answer<{ count: number }>>;
   remove: (id: string) => Promise<Answer<{ moved: number }>>;
+  hasChanges: () => boolean;
   forget: () => void;
 };
 
@@ -178,6 +179,9 @@ export function createPlaceChanges({
       const answer = await remove(id);
       if (answer.ok) await refresh();
       return answer;
+    },
+    hasChanges() {
+      return pendingAddId !== null || runningAdd !== null;
     },
     forget() {
       pendingAddId = null;

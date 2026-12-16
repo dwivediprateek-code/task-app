@@ -29,3 +29,36 @@ export async function waitForWorker(page: Page): Promise<void> {
     )
     .toBe("activated");
 }
+
+/** AC-010.10: gives this browser context the test server's second built version. */
+export async function useSecondVersion(
+  context: BrowserContext,
+  baseURL: string | undefined,
+): Promise<void> {
+  await context.addCookies([
+    {
+      name: "taskapp-test-version",
+      value: "2",
+      url: baseURL ?? "https://127.0.0.1:4330",
+    },
+  ]);
+}
+
+/** AC-010.10: lets a test keep a thought waiting on the device across a version switch. */
+export async function blockTaskPosts(
+  context: BrowserContext,
+  baseURL: string | undefined,
+  blocked: boolean,
+): Promise<void> {
+  if (!blocked) {
+    await context.clearCookies({ name: "taskapp-test-block-tasks" });
+    return;
+  }
+  await context.addCookies([
+    {
+      name: "taskapp-test-block-tasks",
+      value: "1",
+      url: baseURL ?? "https://127.0.0.1:4330",
+    },
+  ]);
+}

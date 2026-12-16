@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import { messages } from "../../shared/messages.ts";
+import { reloadForUpdate, useAppUpdate } from "../data/app-version.ts";
 import { useConnection } from "../data/connection.ts";
 import { savedAccountNow } from "../data/saved-copies.ts";
 import type { Account } from "../data/session.ts";
@@ -12,6 +14,7 @@ import { useUnsavedThoughts } from "../data/unsaved-thoughts.ts";
 import { useUnsorted } from "../data/use-unsorted.ts";
 import { ThoughtBox } from "../features/tasks/thought-box.tsx";
 import { UnsavedStrip } from "../features/tasks/unsaved-strip.tsx";
+import { Button } from "../ui/button.tsx";
 import { OfflineLine } from "../ui/offline-line.tsx";
 import { ShortcutDialog } from "./shortcut-dialog.tsx";
 import { useShortcutKeys } from "./shortcuts.ts";
@@ -32,6 +35,7 @@ export function AppLayout({
   const queue = useUnsavedThoughts(unsaved);
   const list = useUnsorted(account.id);
   const online = useConnection().online;
+  const update = useAppUpdate();
   const today = useToday();
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const wasOnline = useRef(online);
@@ -136,6 +140,14 @@ export function AppLayout({
             timeZone={savedAccountNow()?.timeZone ?? "UTC"}
             today={today}
           />
+        ) : null}
+        {update.ready ? (
+          <div className="app-update">
+            <p role="status">{messages.updateReady}</p>
+            <Button type="button" variant="quiet" onClick={reloadForUpdate}>
+              Reload
+            </Button>
+          </div>
         ) : null}
       </header>
       <main className={`app-main${wide ? " app-main-wide" : ""}`}>{children}</main>

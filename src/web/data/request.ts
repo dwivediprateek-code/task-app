@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { connection } from "./connection.ts";
 import { queryClient } from "./query-client.ts";
+import { noteServerVersion } from "./server-version.ts";
 import { setToday } from "./today.ts";
 
 const errorAnswer = z.object({
@@ -77,6 +78,8 @@ export async function request<T>(
     return { ok: false, status: 0, code: "unreachable" };
   }
   connection.reportAnswer(response.status, version);
+  // AC-010.10: a newer answer tells this page to check for a new whole version.
+  noteServerVersion(version);
 
   // AC-005.11: every answer says the account's day, so a phone set elsewhere still agrees.
   const today = response.headers.get("taskapp-today");

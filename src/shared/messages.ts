@@ -22,6 +22,7 @@ export const messages = {
       ? "1 thought is waiting. Sign in to the same account to send it. Signing in to another account discards it."
       : `${count} thoughts are waiting. Sign in to the same account to send them. Signing in to another account discards them.`,
   offlineSignIn: "You're offline. Connect to sign in.",
+  updateReady: "A new version is ready",
   offlineAsOf: (when: string | null) =>
     when
       ? `Offline. As of ${when}. You can still catch thoughts.`

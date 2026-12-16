@@ -1,4 +1,4 @@
-import { openDB } from "idb";
+import { type IDBPDatabase, openDB } from "idb";
 import { useSyncExternalStore } from "react";
 
 /** One unsent thought as the device keeps it, before the server has it (AC-010.1). */
@@ -123,13 +123,25 @@ type Schema = {
   meta: { key: string; value: unknown };
 };
 
+export type SchemaDatabase = Pick<IDBPDatabase<Schema>, "objectStoreNames" | "createObjectStore">;
+
+/**
+ * ADR 0010 and AC-010.10: creates version 1's stores only for a new database. A later version's
+ * upgrade opens version 1 and leaves the thoughts in place, never recreating or clearing them.
+ */
+export function upgradeSchema(db: SchemaDatabase, oldVersion: number): void {
+  if (oldVersion < 1) {
+    db.createObjectStore("thoughts", { keyPath: "id" });
+    db.createObjectStore("copies", { keyPath: ["account", "key"] });
+    db.createObjectStore("meta");
+  }
+}
+
 /** ADR 0010: the database `taskapp` version 1. Every later version must open and carry it forward. */
 export async function openIdbStore(): Promise<DeviceStore> {
   const database = await openDB<Schema>("taskapp", 1, {
-    upgrade(db) {
-      db.createObjectStore("thoughts", { keyPath: "id" });
-      db.createObjectStore("copies", { keyPath: ["account", "key"] });
-      db.createObjectStore("meta");
+    upgrade(db, oldVersion) {
+      upgradeSchema(db, oldVersion);
     },
   });
 
