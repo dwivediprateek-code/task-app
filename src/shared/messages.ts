@@ -23,6 +23,11 @@ export const messages = {
       : `${count} thoughts are waiting. Sign in to the same account to send them. Signing in to another account discards them.`,
   offlineSignIn: "You're offline. Connect to sign in.",
   updateReady: "A new version is ready",
+  homeScreenTitle: "Add to Home Screen",
+  homeScreenIphone: "Tap Share, then Add to Home Screen",
+  homeScreenAndroid: "Tap ⋮, then Add to Home screen, then Install",
+  homeScreenComputer: "Chrome and Edge on a computer can install it from the address bar",
+  homeScreenUsing: "You're using the Home Screen app",
   offlineAsOf: (when: string | null) =>
     when
       ? `Offline. As of ${when}. You can still catch thoughts.`
