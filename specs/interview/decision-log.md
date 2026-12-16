@@ -1092,3 +1092,12 @@ After the spec is frozen, change notes go here too.
 - **Decided by:** Owner ("approve")
 - **Date:** 2026-12-16
 - **Affects:** feature 010, R-001, R-003, R-011, feature 001
+
+## D-118 · Architecture · One-way door
+
+- **Question:** How is feature 010 built, and how do we stay able to fix or remove the offline part?
+- **Answer:** As in its `plan.md` and `design.md`. Thoughts are written to the device before sending, one tab sends at a time, one place decides "offline", screens open from saved copies, and a small service worker of our own keeps one whole version of the app's files. The worker stays at `/sw.js` with scope `/` and has an off switch, and the device's stored thoughts are carried forward by every later version ([ADR 0010](../../docs/adr/0010-offline-files-and-device-thoughts.md)).
+- **Decided by:** Owner accepted the recommendation ("go")
+- **Why:** Without offline app files the Home Screen icon can't open with no connection. A fixed address and a carried-forward store are what keep later updates from stranding a worker or losing thoughts. No database change and no new package.
+- **Date:** 2026-12-16
+- **Affects:** feature 010, architecture, every later release

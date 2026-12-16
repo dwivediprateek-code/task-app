@@ -111,7 +111,7 @@ All tabs share one set of waiting thoughts, so AC-001.12's count of what "Contin
 - **Browsers (N-006):** works in all of them. Home Screen install is checked on iPhone Safari and Android Chrome.
 - **Privacy:** saved copies and waiting thoughts hold task words. They're kept only in this site's own browser storage, labelled with their account, never in logs, and removed as in AC-010.4, AC-010.5 and AC-010.7. The app's offline files hold no account data.
 - **Tested:** with the connection cut before, during and after sending, with two tabs, across a version change, with storage blocked, and on the owner's own iPhone from the Home Screen.
-- **No outside plugin** (D-048): the offline files and the Home Screen details are our own code, with `idb` for storage, already installed.
+- **No outside plugin** (D-048): the offline files and the Home Screen details are our own code, with `idb` for storage, already installed. Their address and the stored thoughts are fixed by [ADR 0010](../../../docs/adr/0010-offline-files-and-device-thoughts.md).
 
 ## Out of scope
 
