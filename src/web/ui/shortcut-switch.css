@@ -41,3 +41,10 @@
   left: 32px;
   background: var(--on-ink);
 }
+
+/* AC-011.8: with reduce motion on, the knob moves without sliding. */
+@media (prefers-reduced-motion: reduce) {
+  .shortcut-switch input::after {
+    transition: none;
+  }
+}
