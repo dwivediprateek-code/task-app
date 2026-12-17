@@ -1233,3 +1233,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** The tag is far above 4.5 to 1, stands out when scanning, and keeps project and date on one line in desktop columns. AC-011.4's "ink, not grey" was there to rule out grey text, not tags.
 - **Date:** 2026-12-17
 - **Affects:** feature 011, AC-011.4
+
+## D-133 · UX · Cheap
+
+- **Question:** "What's next for…?" sticks to the bottom of the screen and slid up over the reset line's "Not this week". How is that fixed?
+- **Answer:** It never rises above the reset line, and is never taller than the room under it, down to a floor of 10rem. When there is less room it scrolls inside, as it already did past 60% of the screen. It can still slide over tasks and the empty Ready's card, as feature 004 designed.
+- **Decided by:** Default
+- **Why:** The smallest change that keeps both the line's buttons and the question's answers reachable, with no words changed and the question still in view above the menu.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.4, AC-004.6, AC-006.9
