@@ -28,9 +28,22 @@ Earlier features checked again after this change.
 
 Model used, findings, and what was done about each.
 
-## Visual & UX critique
+## Visual & UX critique (10-point Craft Scorecard)
 
-Screenshots compared side-by-side against `specs/product/screens.md` and the approved design reference (phone and desktop, light and dark). Findings on hierarchy, spacing rhythm, clutter, contrast, tap ergonomics and feel, and what was fixed.
+Screenshots compared side-by-side against `specs/product/screens.md` and the approved design reference (phone and desktop, light and dark). See `docs/sdd/design-craft.md` and `docs/sdd/ui-rules.md`.
+
+| # | Criterion | Grade (Pass / Polish / Fail) | Notes |
+|---|---|---|---|
+| 1 | First-impression calm & clarity | | |
+| 2 | Token & colour discipline | | |
+| 3 | Optical typography & alignment | | |
+| 4 | Spacing rhythm & density | | |
+| 5 | Touch & ergonomic craft | | |
+| 6 | Tactile feel & zero layout shift | | |
+| 7 | Light & dark parity | | |
+| 8 | Empty, loading & error states | | |
+| 9 | Cross-screen consistency | | |
+| 10 | Timeless / anti-slop check | | |
 
 ## For the owner to try
 

@@ -9,13 +9,13 @@ description: Build an approved, planned feature task by task with small green co
 
 1. Be in the feature's own worktree, on `feat/NNN-slug`, in a fresh build thread (never reuse a previous feature's build thread). Rename a generated branch: `git branch -m feat/NNN-slug`.
 2. Run `bash scripts/spec-gate.sh` (not the full `check.sh` — save the full suite for the end). If the spec gate fails, stop. Never edit a status to get past it.
-3. Read the feature's `requirements.md` and `plan.md`, plus `specs/conventions.md` and `specs/glossary.md`.
+3. Read the feature's `requirements.md` and `plan.md`, plus `specs/conventions.md`, `specs/glossary.md`, and `docs/sdd/react-rules.md` + `docs/sdd/design-craft.md` (when touching UI).
 4. Set `Status: Implementing` in `requirements.md`.
 
 ## For each task in plan.md
 
 1. For domain logic, write the failing test first and see it fail for the right reason.
-2. Write the smallest clean change that passes. Use glossary names and shared design tokens (never raw colours or sizes outside the token file).
+2. Write the smallest clean change that passes. Use glossary names, compose locked `src/web/ui/` primitives first, and use shared design tokens only (never raw colours, radii or font sizes outside `tokens.css`).
 3. If a person can see it, make it work on every device on the `Devices:` line now, not at the end. Hints and labels must match the device: never tell a phone user to press a key.
 4. Run `bash scripts/check.sh --feature <test-files-for-this-task>` (or `bash scripts/check.sh --fast` if the task adds no tests yet). Never run the full browser suite on every task.
 5. Tick the task and commit it: a Conventional Commit with a `Spec: NNN` trailer.

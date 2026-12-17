@@ -8,8 +8,8 @@ Checked against T3 Code's `orchestrator_capabilities` on 2026-12-17, and tested 
 | Work | Steps | Provider instance | Model | Options |
 |---|---|---|---|---|
 | Think and judge | `spec-interview`, `sdd-foundation`, `spec-feature`, `sdd-plan`, the final verdict in `sdd-validate` | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
-| Build, simple | `sdd-implement`, `sdd-quickfix` | `opencode` | `opencode-go/deepseek-v4.1-flash` | `variant: low` |
-| Build, risky | `sdd-implement` for a risky feature (below) | `claudeAgent_claude_personal` | `claude-sonnet-5-5` | `effort: high` |
+| Build, simple | `sdd-implement`, `sdd-quickfix`, non-risky `sdd-bugfix` | `opencode` | `opencode-go/deepseek-v4.1-flash` | `variant: low` |
+| Build, risky | `sdd-implement` for a risky feature (below), risky `sdd-bugfix`, `sdd-polish` | `claudeAgent_claude_personal` | `claude-sonnet-5-5` | `effort: high` |
 | Check | `sdd-validate` (read-only on product code; delegates fixes to Builder), and `sdd-replan` after it in the same thread | `antigravity` | `gemini-4-neon` | `thought_level: high` |
 | Independent review | `spec-review`, the plan review in `sdd-plan`, code + visual review inside `sdd-validate` (direct when `sdd-validate` runs on Neon; delegated to Neon if on backup) | `antigravity` | `gemini-4-neon` | `thought_level: high` |
 | Stuck | Diagnosis only, when `sdd-implement` is stuck (below) | `antigravity` | `gemini-4-neon` | `thought_level: xhigh` |
