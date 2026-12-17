@@ -1,0 +1,265 @@
+// AC-011.12 and D-125: the owner checks the real app against the picture they chose, not against
+// a description. This puts the mock-up's frame beside the real screen, on a phone (390 pixels) and
+// a desktop (1280 pixels), as one PNG per screen and device, in test-results/look-compare/.
+//
+//   npx tsx scripts/look-compare.ts [--screens menu,ready-empty] [--no-build]
+//
+// It builds the app, starts the browser tests' own server on port 4330 with a throwaway
+// database, and signs up fresh accounts. Don't run it while the browser tests are running.
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { mkdirSync, readFileSync } from "node:fs";
+import { request } from "node:https";
+import { join } from "node:path";
+import { type Browser, type BrowserContext, chromium, type Page } from "@playwright/test";
+
+const root = join(import.meta.dirname, "..");
+const out = join(root, "test-results/look-compare");
+const origin = "https://127.0.0.1:4330";
+const mockUp = `file://${join(root, "specs/product/design/new-look.html")}`;
+
+type Device = "phone" | "desktop";
+
+const sizes: Record<Device, { width: number; height: number; scale: number }> = {
+  phone: { width: 390, height: 844, scale: 2 },
+  desktop: { width: 1280, height: 800, scale: 1 },
+};
+
+type Screen = {
+  id: string;
+  title: string;
+  /** What the picture has that the app can't have yet, so nobody mistakes it for a fault. */
+  note: string;
+  /** Puts the real app into the state of the screen, and says where to point the camera. */
+  prepare: (page: Page, device: Device) => Promise<void>;
+  /** The mock-up section that holds the frame for this screen. */
+  section: string;
+};
+
+const catchThought = async (page: Page, words: string) => {
+  const box = page.getByLabel("Catch a thought");
+  await box.fill(words);
+  await box.press("Enter");
+};
+
+const signUp = async (page: Page) => {
+  await page.goto("/sign-up");
+  await page.getByLabel("Email").fill(`${globalThis.crypto.randomUUID()}@example.com`);
+  await page.getByLabel("Password", { exact: true }).fill("correct horse");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("heading", { name: "Ready" }).waitFor();
+};
+
+const screens: Screen[] = [
+  {
+    id: "menu",
+    title: "The menu, with five loose ends waiting",
+    note: "The picture's Ready is full of tasks, and the app's isn't built until task 7. Look at the menu, the catch box and the spacing.",
+    section: "chosen",
+    prepare: async (page) => {
+      await signUp(page);
+      for (const words of [
+        "Water the plants",
+        "Ring the plumber",
+        "Read the article",
+        "Book flights",
+        "Pay the invoice",
+      ]) {
+        await catchThought(page, words);
+      }
+      await page.getByRole("link", { name: "Unsorted (5)" }).waitFor();
+      // The picture is of the app at rest, so the last thoughts have finished sending.
+      await page.locator(".unsaved-strip").waitFor({ state: "detached" });
+    },
+  },
+  {
+    id: "ready-empty",
+    title: "An empty Ready",
+    note: "The app's empty Ready keeps its own words. The picture has tasks in it, so compare the frame, not the content. Its heading and the underline on its button are still the old ones until task 7.",
+    section: "chosen",
+    prepare: async (page) => {
+      await signUp(page);
+      await page.getByRole("link", { name: "Unsorted (0)" }).waitFor();
+    },
+  },
+];
+
+function answers(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const call = request(`${origin}/api/health`, { rejectUnauthorized: false }, (answer) => {
+      answer.resume();
+      resolve(true);
+    });
+    call.on("error", () => resolve(false));
+    call.end();
+  });
+}
+
+function waitForHealth(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const ask = () => {
+      const call = request(`${origin}/api/health`, { rejectUnauthorized: false }, (answer) => {
+        answer.resume();
+        if (answer.statusCode === 200) resolve();
+        else retry();
+      });
+      call.on("error", retry);
+      call.end();
+    };
+    const retry = () => {
+      if (Date.now() - started > 60_000) reject(new Error("the test server did not start"));
+      else setTimeout(ask, 300);
+    };
+    ask();
+  });
+}
+
+/** The mock-up asks Google for its fonts. Serve the same family from the app's own files instead. */
+async function serveFonts(context: BrowserContext) {
+  const files = join(root, "node_modules/@fontsource/plus-jakarta-sans/files");
+  await context.route("https://fonts.googleapis.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/css",
+      body: [400, 600, 700, 800]
+        .map(
+          (weight) =>
+            `@font-face{font-family:"Plus Jakarta Sans";font-weight:${weight};src:url(https://fonts.gstatic.com/local/${weight}.woff2) format("woff2")}`,
+        )
+        .join("\n"),
+    }),
+  );
+  await context.route("https://fonts.gstatic.com/local/*.woff2", (route) => {
+    const weight = route.request().url().split("/").pop()?.replace(".woff2", "");
+    return route.fulfill({
+      contentType: "font/woff2",
+      headers: { "access-control-allow-origin": "*" },
+      body: readFileSync(join(files, `plus-jakarta-sans-latin-${weight}-normal.woff2`)),
+    });
+  });
+  await context.route("https://fonts.gstatic.com/s/**", (route) => route.abort());
+}
+
+/** The mock-up's own frame, laid out at the same width as the real screen instead of scaled down. */
+async function pictureOf(browser: Browser, device: Device, screen: Screen): Promise<Buffer> {
+  const size = sizes[device];
+  const context = await browser.newContext({
+    viewport: { width: Math.max(size.width, 1400), height: 1200 },
+    deviceScaleFactor: size.scale,
+  });
+  await serveFonts(context);
+  const page = await context.newPage();
+  await page.goto(mockUp);
+  await page.evaluate(() => document.fonts.ready);
+  await page.addStyleTag({
+    content:
+      device === "desktop"
+        ? `.desk{height:auto!important;overflow:visible!important}.desk>.m{width:${size.width}px!important;transform:none!important}.desk>.m>.app{min-height:${size.height}px!important}`
+        : `.ph{width:${size.width}px!important;height:${size.height}px!important;padding:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}.ph>.m{border-radius:0!important}`,
+  });
+  const frame = page
+    .locator(`#${screen.section} ${device === "desktop" ? ".desk > .m" : ".phones .ph > .m"}`)
+    .first();
+  await page.evaluate(() => document.fonts.ready);
+  const shot = await frame.screenshot();
+  await context.close();
+  return shot;
+}
+
+async function appScreenOf(browser: Browser, device: Device, screen: Screen): Promise<Buffer> {
+  const size = sizes[device];
+  const context = await browser.newContext({
+    baseURL: origin,
+    ignoreHTTPSErrors: true,
+    serviceWorkers: "block",
+    viewport: { width: size.width, height: size.height },
+    deviceScaleFactor: size.scale,
+    isMobile: device === "phone",
+    hasTouch: device === "phone",
+  });
+  const page = await context.newPage();
+  await screen.prepare(page, device);
+  // As it looks at rest: no focus ring left behind by the last thing typed, no pointer hover.
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.mouse.move(size.width - 1, size.height - 1);
+  await page.evaluate(() => document.fonts.ready);
+  const shot = await page.screenshot();
+  await context.close();
+  return shot;
+}
+
+async function sideBySide(
+  browser: Browser,
+  device: Device,
+  screen: Screen,
+  picture: Buffer,
+  app: Buffer,
+) {
+  const size = sizes[device];
+  const context = await browser.newContext({ viewport: { width: 800, height: 600 } });
+  const page = await context.newPage();
+  const img = (buffer: Buffer) => `data:image/png;base64,${buffer.toString("base64")}`;
+  const width = size.width;
+  await page.setContent(`<!doctype html><meta charset="utf-8">
+<style>
+  body{margin:0;padding:24px;background:#d9dce1;font:600 20px/1.3 system-ui,sans-serif;color:#1b2938;width:${width * 2 + 24 * 3}px}
+  h1{margin:0 0 4px;font-size:26px}
+  p{margin:0 0 16px;font-weight:400;font-size:16px}
+  .row{display:flex;gap:24px;align-items:flex-start}
+  figure{margin:0}
+  figcaption{margin:0 0 8px}
+  img{display:block;width:${width}px;background:#fff;box-shadow:0 0 0 1px #0003}
+</style>
+<h1>${screen.title}: ${device}, ${width} pixels wide</h1>
+<p>${screen.note}</p>
+<div class="row">
+  <figure><figcaption>The picture the owner chose</figcaption><img src="${img(picture)}"></figure>
+  <figure><figcaption>The app now</figcaption><img src="${img(app)}"></figure>
+</div>`);
+  await page.waitForFunction(() => [...document.images].every((image) => image.complete));
+  await page.screenshot({ path: join(out, `${screen.id}-${device}.png`), fullPage: true });
+  await context.close();
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const wanted = args.includes("--screens")
+    ? (args[args.indexOf("--screens") + 1] ?? "").split(",")
+    : screens.map((screen) => screen.id);
+  const chosen = screens.filter((screen) => wanted.includes(screen.id));
+  if (chosen.length === 0)
+    throw new Error(`no such screen. Known: ${screens.map((s) => s.id).join(", ")}`);
+
+  mkdirSync(out, { recursive: true });
+  if (!args.includes("--no-build")) {
+    execFileSync("npx", ["vite", "build", "--logLevel", "warn"], { cwd: root, stdio: "inherit" });
+  }
+
+  // Someone else's server on the port would be photographed instead of this worktree's app.
+  if (await answers()) {
+    throw new Error(`something already answers on ${origin}. Wait for the browser tests to finish`);
+  }
+
+  let server: ChildProcess | undefined;
+  let browser: Browser | undefined;
+  try {
+    server = spawn("node", ["--import", "tsx", "tests/browser/server.ts"], {
+      cwd: root,
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    await waitForHealth();
+    browser = await chromium.launch();
+    for (const screen of chosen) {
+      for (const device of ["phone", "desktop"] as const) {
+        const picture = await pictureOf(browser, device, screen);
+        const app = await appScreenOf(browser, device, screen);
+        await sideBySide(browser, device, screen, picture, app);
+        console.log(join(out, `${screen.id}-${device}.png`));
+      }
+    }
+  } finally {
+    await browser?.close();
+    server?.kill("SIGTERM");
+  }
+}
+
+await main();
