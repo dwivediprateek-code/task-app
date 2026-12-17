@@ -1195,3 +1195,21 @@ After the spec is frozen, change notes go here too.
 - **Why:** The catch box keeps focus after a thought is added (AC-001.5), so hiding on focus alone takes the menu away. Tried it: 7 of the 8 tests in `thoughts.spec.ts` failed on a phone. AC-011.3 asks only that the bar never covers anything while the keyboard is open.
 - **Date:** 2026-12-17
 - **Affects:** feature 011, AC-011.3
+
+## D-129 · Design · Cheap
+
+- **Question:** The picture's lightest grey (unselected phone menu words, the catch box placeholder) is about 3.7 to 1 on its background, under N-002's 4.5. What grey is used?
+- **Answer:** `#5B6673` as the quiet text colour, which passes 4.5 to 1. The picture's paler grey isn't used.
+- **Decided by:** Owner accepted the recommendation ("go", at milestone 1)
+- **Why:** N-002 wins over the picture; the difference is hard to see.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, screens
+
+## D-130 · UX · Cheap
+
+- **Question:** AC-011.5 said the chosen place tile is "announced as pressed", but the tiles are radio buttons, announced as selected, and existing tests rely on that. Which wins?
+- **Answer:** Keep the radio buttons. AC-011.5 now says "announced as selected".
+- **Decided by:** Owner accepted the recommendation ("go", at milestone 1)
+- **Why:** Same meaning for a screen reader user, no behaviour change, and no test churn.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.5

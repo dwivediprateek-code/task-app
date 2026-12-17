@@ -26,7 +26,7 @@ Output of `bash scripts/check.sh`:
 
 | Milestone | Pictures | Owner's answer | Date |
 |---|---|---|---|
-| 1. Menu and tokens | | | |
+| 1. Menu and tokens | `test-results/look-compare/menu-phone.png`, `menu-desktop.png`, `ready-empty-phone.png`, `ready-empty-desktop.png` at 9330b41 | "Go": approved, with the darker quiet grey (D-129) and "selected" for place tiles (D-130). To fix in task 7: no "0" badge on Unsorted, no resize grip on the catch box | 2026-12-17 |
 | 2. Ready | | | |
 | 3. Sorting | | | |
 | 4. Screenshot baselines | | | |

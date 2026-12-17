@@ -56,7 +56,7 @@ As someone who gave up on other to-do apps, I want this one to look calm and che
 - **Given** loose ends to sort
 - **When** a card opens
 - **Then** it shows a thin progress bar beside the words it shows now ("4 more after this"), the thought, the First step box, Who as a two-part switch, and the places as tiles in their full colours
-- **And** the chosen place has an ink ring and a tick mark and is announced as pressed, so it isn't shown by colour alone
+- **And** the chosen place has an ink ring and a tick mark and is announced as selected, so it isn't shown by colour alone
 - **And** "File it", Skip and More actions sit in a bar at the foot of the card. On a phone the bar stays at the bottom of the screen within thumb reach, with "File it" the widest. On a desktop the card is one column, at most about 40 characters of input wide, with the bar under it
 - **And** a missing field, saving, failed, already sorted and all sorted keep their words and show in the new style, with coral and words for anything that needs attention
 
