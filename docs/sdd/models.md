@@ -1,17 +1,20 @@
 # Models
 
-Which model does each step. `next` and the review skills read this table. Change it here, not in the skills.
+Which model does each step. `next` and the skills read this table. Change it here, not in the skills.
 Checked against T3 Code's `orchestrator_capabilities` on 2026-12-17, and tested on this project's own code that day (see "How these were chosen").
+
+**The principle: Claude and DeepSeek write, Google checks.** A model is poor at spotting its own family's mistakes, so whoever writes the spec or the code doesn't review it. Neon, Google's strongest model, does every checking job. Hydrogen does the chores. Antigravity runs only Google's own models.
 
 | Work | Steps | Provider instance | Model | Options |
 |---|---|---|---|---|
 | Think and judge | `spec-interview`, `sdd-foundation`, `spec-feature`, `sdd-plan`, the final verdict in `sdd-validate` | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
 | Build, simple | `sdd-implement`, `sdd-quickfix` | `opencode` | `opencode-go/deepseek-v4.1-flash` | `variant: high` |
-| Build, risky | `sdd-implement` for a risky feature (below) | `antigravity` | `claude-sonnet-5-5` | `thought_level: high` |
-| Check | `sdd-validate`, and `sdd-replan` after it in the same thread | `antigravity` | `claude-sonnet-5-5` | `thought_level: medium` |
-| Status | Helper tasks only: what's next, unmerged branches, whether they merge cleanly | `antigravity` | `gemini-4-hydrogen` | `thought_level: medium` |
-| Independent review | `spec-review`, and the review inside `sdd-validate` | `antigravity` | `gemini-4-neon` | `thought_level: high` |
-| Backup review | When the reviewer above fails | `opencode` | `opencode-go/glm-5.3` | `variant: high` |
+| Build, risky | `sdd-implement` for a risky feature (below) | `claudeAgent_claude_personal` | `claude-sonnet-5-5` | `effort: high` |
+| Check | `sdd-validate`, and `sdd-replan` after it in the same thread | `antigravity` | `gemini-4-neon` | `thought_level: high` |
+| Independent review | `spec-review`, the plan review in `sdd-plan`, the review inside `sdd-validate` | `antigravity` | `gemini-4-neon` | `thought_level: high` |
+| Stuck | Diagnosis only, when `sdd-implement` is stuck (below) | `antigravity` | `gemini-4-neon` | `thought_level: xhigh` |
+| Chores | Helper tasks: status, what's next, unmerged branches, merging a branch that merges cleanly, updating the live copy | `antigravity` | `gemini-4-hydrogen` | `thought_level: medium` |
+| Backup review | When Neon fails or is out of quota | `opencode` | `opencode-go/glm-5.3-flash` | `variant: high` |
 | Last-resort review | When both reviewers above fail | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
 
 A feature is **risky** if its requirements or plan touch saving, retrying, syncing, offline use, two devices, sign-in, personal data or deleting data. If unsure, it is risky.
@@ -22,22 +25,29 @@ A feature is **risky** if its requirements or plan touch saving, retrying, synci
 |---|---|
 | Think and judge | `claude-opus-5-5` on `claudeAgent` (the other Claude account) |
 | Build, simple | Build, risky |
-| Build, risky | `claude-sonnet-5-5` on `claudeAgent_claude_personal`, `effort: high` |
+| Build, risky | `claude-sonnet-5-5` on `claudeAgent` (the other Claude account), `effort: high` |
 | Check | `claude-sonnet-5-5` on `claudeAgent_claude_personal`, `effort: medium` |
-| Status | `claude-sonnet-5-5` on `claudeAgent_claude_personal`, `effort: low` |
-| When stuck on a hard bug | `claude-opus-5-5`, `effort: max` |
+| Stuck | `claude-opus-5-5` on `claudeAgent_claude_personal`, `effort: max` |
+| Chores | `claude-sonnet-5-5` on `claudeAgent_claude_personal`, `effort: low` |
+| Review | Backup review, then last-resort review (table above) |
 
 ## Rules
 
-- **Never use** Grok (anywhere, including inside OpenCode), Claude Fable, Kimi K3.1 Pro, Gemini 4 Carbon, the Orchestrator models, or OpenCode's free and experimental models. The owner ruled out Grok, Fable and Kimi; Carbon found no more than Neon, took twice as long and costs about three times the quota; the Orchestrator models plan and build in one go, skipping the owner's agreed plan; the free models change often and their privacy terms vary.
-- The reviewer must be a different model family from both the writer of the spec and the builder of the code. A second account with the same model does not count.
+- **Antigravity runs Google models only:** Neon and Hydrogen. Never run Claude, GPT or any other company's model through it. The owner decided this on 2026-12-17.
+- **Never use** Grok (anywhere, including inside OpenCode), Claude Fable, Kimi K3.1 Pro, Gemini 4 Carbon, the Orchestrator models (Neon, Carbon or Argon), Gemini 4 Argon through OpenCode, or OpenCode's free and experimental models. Why:
+  - The owner ruled out Grok, Fable and Kimi.
+  - Carbon found no more than Neon, took twice as long and costs about three times the quota.
+  - An Orchestrator pairs a planner with an executor that is chosen in the Antigravity app's settings, not by T3 Code, so we can't control or see which model did the work, and it may be a Claude model. It would also make Gemini the builder, which stops Neon reviewing. Untested here.
+  - Argon is untested, isn't listed for personal Google plans, and through OpenCode its provider keeps data for 55 days.
+  - The free models change often and their privacy terms vary.
+- The reviewer must be a different model family from both the writer of the spec and the builder of the code. A second account with the same model does not count. If Gemini built any of a feature, Gemini can't review it.
+- **Neon only explains when stuck.** It reads the failure and the code and says what is wrong; it doesn't edit. The builder makes the fix, so Neon can still review it.
 - If the reviewer fails, use the backup reviewer without asking, and say in the report which one did the review. The last-resort review is the same family as the spec writer, so its report says "not independent".
-- **Neon's review comes first on Google quota.** Risky builds, checks and status tasks share that quota. If Antigravity refuses for quota, move those to their backups and keep Neon for review.
-- **Features that touch sign-in, payments, personal data or deleting data are reviewed by both Neon and GLM-5.3, and wait for Neon.** A review without Neon is not enough to merge them.
+- **Neon's reviews come first on Google quota.** Checks, diagnosis and chores share that quota. If Antigravity refuses for quota, move those to their backups and keep Neon for review.
+- **Features that touch sign-in, payments, personal data or deleting data are reviewed by both Neon and GLM-5.3-Flash, and wait for Neon.** A review without Neon is not enough to merge them.
 - If the builder fails the same check three times, or drifts from the plan, stop and recommend its backup.
-- If Gemini built any of a feature, Gemini can't review it.
+- **Hydrogen does chores only.** If a merge has conflicts, hand it to the Check model. Treat Hydrogen's reports as drafts: check anything it claims before acting on it.
 - If a step's thread lacks a tool the step needs (such as `delegate_task` for the review, or the preview tools), stop and say so. Don't carry on in a way the skill doesn't describe; rerun the step on its backup.
-- Treat a status report from Hydrogen as a draft: check anything it claims before acting on it.
 - If a model is missing from `orchestrator_capabilities`, say so and ask. Don't switch silently.
 
 ## Antigravity (Google)
@@ -46,11 +56,12 @@ Ready: yes
 
 If Google starts refusing requests again ("Verify your account"), use the backups and tell the owner. Only they can clear it.
 
-The owner accepted on 2026-12-15 that "Enable Telemetry" may be on for that Google account. That means Google may use the code it sees to improve its products, and its staff may read it. This covers every model run through Antigravity, Claude ones included. Never send it secrets, `.env` files or real people's data.
+The owner accepted on 2026-12-15 that "Enable Telemetry" may be on for that Google account. That means Google may use the code it sees to improve its products, and its staff may read it. Never send it secrets, `.env` files or real people's data.
 
 ## How these were chosen
 
 - **2026-12-15, reviewers.** On the weekly reset (feature 006) with nine known problems, Neon and Carbon each found seven, plus serious ones nobody had listed. Neon took about 10 minutes and Carbon about 19. Their long lists mix serious and tiny findings, so check each one before acting on it.
-- **2026-12-17, backup reviewer.** Same code and brief. GLM-5.3 found two of the nine (one partly) plus three real ones, including a serious one; GLM-5.3-Flash found two, both partly, plus two. Neither found the lost project, the missing due tasks or the other-account check. GLM-5.3 has the larger allowance, so it replaced Flash, but no GLM model is a substitute for Neon.
-- **2026-12-17, builders.** Sonnet through Antigravity and Sonnet through Claude each fixed the same two "Try again" bugs in a copy of feature 006. Both passed hidden tests on phone and desktop. Antigravity's change was smaller and stopped at the commit hook; Claude's wrote more tests and looked wider. Equal quality, so the build runs on Google quota.
+- **2026-12-17, backup reviewer.** Same code and brief. GLM-5.3 found two of the nine (one partly) plus three real ones; GLM-5.3-Flash found two, both partly, plus two. Neither found the lost project, the missing due tasks or the other-account check. The owner chose GLM-5.3-Flash. No GLM model is a substitute for Neon, which is why sensitive features wait for Neon.
+- **2026-12-17, builders.** Sonnet through Claude and Sonnet through Antigravity each fixed the same two "Try again" bugs in a copy of feature 006 and passed hidden tests on phone and desktop. Claude's wrote more tests and looked wider. The owner then kept Antigravity to Google models, so risky builds run on Claude.
 - **2026-12-17, status.** Hydrogen correctly reported the next step, an unmerged branch, its eight conflicting files and two clashing decision numbers. Its list of its own tools didn't match Sonnet's in the same harness, so its claims are checked before use.
+- **2026-12-17, Neon's wider role.** The owner asked for more use of Neon. Checking, plan review and diagnosis moved to it because they are judging work, not writing it. Neon has not yet run a whole `sdd-validate`; if it lacks a tool there, the rule above sends the step to its backup.
