@@ -23,6 +23,7 @@
     "look": "tsx scripts/check-look.ts",
     "test": "vitest run",
     "test:browser": "playwright test",
+    "test:look": "bash scripts/test-look.sh",
     "check": "bash scripts/check.sh"
   },
   "dependencies": {

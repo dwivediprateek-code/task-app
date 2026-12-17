@@ -86,4 +86,5 @@ fi
 step "database" bash scripts/db.sh up
 step "rule and server tests" env TZ=UTC vitest run
 step "browser tests, phone and desktop" env TZ=UTC playwright test
+step "screenshots, phone and desktop, light and dark" npm run -s test:look
 step "dependency audit" npm audit --audit-level=moderate

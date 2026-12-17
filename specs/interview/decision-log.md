@@ -1251,3 +1251,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** The branch's check catches what the kit's misses (the `font` shorthand, a raw value after a token, values over several lines), both take under a second, and removing it would mean deleting files without asking. Drop either later in one line.
 - **Date:** 2026-12-17
 - **Affects:** feature 011, AC-011.12
+
+## D-135 · Tooling · Cheap
+
+- **Question:** AC-011.8 asks that a place name of 40 characters still reads well, but the app allows 20 (AC-009.2). How is it tested?
+- **Answer:** The hard-cases test stretches one place's name to 40 characters in the browser, as the places answer arrives. The limit stays 20.
+- **Decided by:** Default
+- **Why:** It holds the look to the harder case as written, without changing a business rule.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.8
