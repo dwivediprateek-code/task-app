@@ -27,7 +27,7 @@ As someone who gave up on other to-do apps, I want this one to look calm and che
 - **Given** a window 720 pixels wide or more, signed in
 - **When** any screen with the menu opens
 - **Then** the menu is a column on the left with Ready, Unsorted, Projects and More, each an icon and its word, and Unsorted shows its count in a small pill
-- **And** the current one has a white raised background and bold words, so it isn't marked by colour alone, and is announced as the current page
+- **And** the current one has a white raised background and bold words, so it isn't marked by colour alone, and is announced as the current page. On the screens reached from More (its lists, Weekly reset and Settings), More is the current one (D-137)
 - **And** the catch box sits across the top of the content beside the menu, with the Not saved strip, offline line and update notice under it
 - **And** Tab reaches the menu, then the catch box, then the screen, in that order. Every shortcut works as before
 

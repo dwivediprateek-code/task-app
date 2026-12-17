@@ -1269,3 +1269,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** Each makes a screen match its siblings. The last replaces "the shortcut list stays as it is" from AC-011.7, which was there to keep feature 011 small.
 - **Date:** 2026-12-17
 - **Affects:** AC-011.5, AC-011.7, the sorting and Settings screenshot baselines
+
+## D-137 · Behaviour · Cheap
+
+- **Question:** AC-011.2 says the current menu item is marked, but not which one is current on the screens reached from More. Which is it?
+- **Answer:** More, on With others, Later, Coming back, Done, Trash, Weekly reset and Settings.
+- **Decided by:** Default, from the bug the owner asked to fix
+- **Why:** Settings already worked this way, and so does a project's page under Projects.
+- **Date:** 2026-12-17
+- **Affects:** AC-011.2, risk 22

@@ -26,6 +26,9 @@ import { MoreIcon, ProjectsIcon, ReadyIcon, UnsortedIcon } from "./menu-icons.ts
 import { ShortcutDialog } from "./shortcut-dialog.tsx";
 import { useShortcutKeys } from "./shortcuts.ts";
 
+/** The screens reached from More. More stays the current menu item on each of them. */
+const underMore = ["/with-others", "/later", "/coming-back", "/done", "/trash", "/settings"];
+
 /** The box, the menu and the Not saved strip are on every signed-in screen (R-003). */
 export function AppLayout({
   account,
@@ -146,13 +149,17 @@ export function AppLayout({
         </Link>
         <Link
           to={
-            ["/with-others", "/later", "/coming-back", "/done", "/trash", "/settings"].includes(
-              at.pathname,
-            )
+            underMore.includes(at.pathname)
               ? `/more?from=${encodeURIComponent(at.pathname)}`
               : "/more"
           }
-          aria-current={at.pathname === "/more" || at.pathname === "/settings" ? "page" : undefined}
+          aria-current={
+            at.pathname === "/more" ||
+            underMore.includes(at.pathname) ||
+            at.pathname.startsWith("/reset")
+              ? "page"
+              : undefined
+          }
         >
           <MoreIcon />
           <span className="app-menu-word">More</span>
