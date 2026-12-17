@@ -1,66 +1,57 @@
 .step-form {
   display: grid;
-  gap: 1rem;
-  margin: 1rem 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
 }
 
 .step-form-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
+/* AC-011.5: what needs attention is said in ink on coral, as on the sort card. */
 .step-problem {
   display: grid;
   justify-items: start;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--attention);
+  color: var(--attention-text);
+  font-weight: 700;
 }
 
 .step-problem p {
   margin: 0;
 }
 
+.step-form [aria-invalid="true"].field-input {
+  box-shadow: 0 0 0 3px var(--attention);
+}
+
+.step-form .field-error {
+  justify-self: start;
+  width: fit-content;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--attention);
+  color: var(--attention-text);
+}
+
+.step-form .place-field .field-error {
+  margin-top: var(--space-2);
+}
+
 .step-who {
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.step-who-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.step-who-option {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 48px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--ink);
-  border-radius: 6px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.step-who-option input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  min-width: 48px;
-  min-height: 48px;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.step-who-option:has(input:checked) {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
+.step-who legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
 }

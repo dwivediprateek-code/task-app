@@ -1,26 +1,46 @@
 .with-whom-dialog {
   max-width: 26rem;
-  padding: 1rem;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow-raised);
+}
+
+.with-whom-dialog::backdrop {
+  background: var(--scrim);
 }
 
 .with-whom-form {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .with-whom-form h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--text-l);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.with-whom-form [aria-invalid="true"].field-input {
+  box-shadow: 0 0 0 3px var(--attention);
+}
+
+.with-whom-form .field-error {
+  justify-self: start;
+  width: fit-content;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--attention);
+  color: var(--attention-text);
 }
 
 .with-whom-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .with-whom-dialog:not([open]) {
