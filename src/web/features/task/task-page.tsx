@@ -111,6 +111,7 @@ function SiblingLinks({
         {items.map((item) => (
           <li key={item.id}>
             <Link
+              className="row-link"
               to={`/tasks/${item.id}`}
               state={from ? { from } : undefined}
               aria-current={item.id === currentId ? "page" : undefined}
@@ -650,7 +651,11 @@ function TaskForm({
             {problem}
           </p>
         ) : null}
-        {cameBack ? <Link to="/unsorted">Go to Unsorted</Link> : null}
+        {cameBack ? (
+          <Link className="button button-quiet task-link" to="/unsorted">
+            Go to Unsorted
+          </Link>
+        ) : null}
         {notice ? <p role="status">{notice}</p> : null}
       </div>
 
@@ -774,7 +779,11 @@ export function TaskPage({ accountId }: { accountId: string }) {
     return (
       <section className="task-missing">
         <h1>{missing ? "Task not found" : "Couldn't load the task."}</h1>
-        {missing ? <Link to="/ready">Go to Ready</Link> : null}
+        {missing ? (
+          <Link className="button button-quiet" to="/ready">
+            Go to Ready
+          </Link>
+        ) : null}
         {!missing ? (
           <Button type="button" onClick={() => void task.refetch()}>
             Try again

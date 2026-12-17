@@ -7,7 +7,6 @@ import "../ui/screen.css";
 import "../ui/rows.css";
 import "../ui/link-row.css";
 import "../ui/card.css";
-import "../ui/link-row.css";
 import "../ui/segmented.css";
 import { registerServiceWorker } from "../data/app-version.ts";
 import { deviceStore } from "../data/device-store.ts";

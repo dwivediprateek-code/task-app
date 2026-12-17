@@ -29,7 +29,14 @@
 }
 
 /* Something needs attention: ink on coral, with its words and its way out, as on the sort card. */
-:is(.thoughts-problem, .list-problem, .list-row-problem, .more-problem, .projects-problem) {
+:is(
+  .thoughts-problem,
+  .list-problem,
+  .list-row-problem,
+  .more-problem,
+  .projects-problem,
+  .reset-problem
+) {
   display: grid;
   justify-items: start;
   gap: var(--space-2);
@@ -41,7 +48,15 @@
   font-weight: 700;
 }
 
-:is(.thoughts-problem, .list-problem, .list-row-problem, .more-problem, .projects-problem) p {
+:is(
+    .thoughts-problem,
+    .list-problem,
+    .list-row-problem,
+    .more-problem,
+    .projects-problem,
+    .reset-problem
+  )
+  p {
   margin: 0;
 }
 

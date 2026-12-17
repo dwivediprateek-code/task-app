@@ -49,21 +49,21 @@ export function ResetFinish({
 
       {view.now.looseEnds > 0 ? (
         <p>
-          <Link to="/unsorted">
+          <Link className="button button-quiet" to="/unsorted">
             {view.now.looseEnds === 1 ? "1 new loose end" : `${view.now.looseEnds} new loose ends`}
           </Link>
         </p>
       ) : null}
       {view.now.stuck > 0 ? (
         <p>
-          <Link to="/projects">
+          <Link className="button button-quiet" to="/projects">
             {view.now.stuck === 1 ? "1 project is stuck" : `${view.now.stuck} projects are stuck`}
           </Link>
         </p>
       ) : null}
 
       <p className="reset-actions">
-        <Link className="reset-ready" to="/ready">
+        <Link className="button button-primary reset-ready" to="/ready">
           See what's ready
         </Link>
       </p>

@@ -275,7 +275,9 @@ export function Reset({
         <h1>Weekly reset</h1>
         <p role="status">{messages.weeklyResetNeedsConnection}</p>
         <p className="reset-back">
-          <Link to="/ready">Go to Ready</Link>
+          <Link className="button button-quiet" to="/ready">
+            Go to Ready
+          </Link>
         </p>
       </section>
     );
@@ -394,6 +396,7 @@ export function Reset({
       {answerNotice.text}{" "}
       {answerNotice.id === undefined ? null : (
         <Link
+          className="button button-quiet"
           to={
             answerNotice.kind === "project"
               ? `/projects/${answerNotice.id}`
@@ -432,7 +435,9 @@ export function Reset({
         </div>
         {data.reset === null && !ending ? (
           <p className="reset-back">
-            <Link to="/ready">Back to Ready</Link>
+            <Link className="button button-quiet" to="/ready">
+              Back to Ready
+            </Link>
           </p>
         ) : null}
       </section>
@@ -444,7 +449,9 @@ export function Reset({
       {atStep ? (
         <div className="reset-current">
           <p className="reset-back">
-            <Link to="/reset">Back</Link>
+            <Link className="button button-quiet" to="/reset">
+              Back
+            </Link>
           </p>
           {filing}
           {stepOneFailed}

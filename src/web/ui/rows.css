@@ -2,7 +2,16 @@
  * AC-011.6 and AC-011.7: one look for every list of things that open. The rows sit in one outlined
  * card with a line between them, and each row is a single target across its whole width.
  */
-:is(.thoughts, .list-items, .more-list, .projects-items, .project-tasks) {
+:is(
+  .thoughts,
+  .list-items,
+  .more-list,
+  .projects-items,
+  .project-tasks,
+  .task-siblings ul,
+  .reset-steps,
+  .reset-week-tasks
+) {
   list-style: none;
   margin: 0 0 var(--space-4);
   padding: var(--space-1);
@@ -13,11 +22,31 @@
   background: var(--raised);
 }
 
-:is(.thoughts, .list-items, .more-list, .projects-items, .project-tasks):empty {
+:is(
+  .thoughts,
+  .list-items,
+  .more-list,
+  .projects-items,
+  .project-tasks,
+  .task-siblings ul,
+  .reset-steps,
+  .reset-week-tasks
+):empty {
   display: none;
 }
 
-:is(.thoughts, .list-items, .more-list, .projects-items, .project-tasks) > li + li {
+:is(
+    .thoughts,
+    .list-items,
+    .more-list,
+    .projects-items,
+    .project-tasks,
+    .task-siblings ul,
+    .reset-steps,
+    .reset-week-tasks
+  )
+  > li
+  + li {
   border-top: 1px solid var(--line);
 }
 
