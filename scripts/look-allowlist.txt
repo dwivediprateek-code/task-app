@@ -1,6 +1,0 @@
-# Feature 011 (AC-011.12): stylesheets not yet moved onto the tokens in src/web/ui/tokens.css.
-# Each task removes the files it converts. This list must be empty, and the file deleted, by task 12.
-src/web/features/settings/places-settings.css
-src/web/features/settings/settings.css
-src/web/ui/shortcut-list.css
-src/web/ui/shortcut-switch.css

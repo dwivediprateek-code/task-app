@@ -28,7 +28,7 @@
   padding: 0 0.35rem;
   border: 1px solid var(--ink);
   border-bottom-width: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-key);
   font: inherit;
   font-weight: 700;
 }

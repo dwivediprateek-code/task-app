@@ -17,7 +17,7 @@ test("AC-009.1 Settings order, places with colour names, adding, first free colo
   await openSettings(page);
 
   // Exact section order: Places, Weekly reset, Time zone, Account, Keyboard shortcuts, Sign out.
-  const headings = await page.locator("section.settings > h2").allTextContents();
+  const headings = await page.locator("section.settings > section > h2").allTextContents();
   expect(headings).toEqual([
     "Places",
     "Weekly reset",

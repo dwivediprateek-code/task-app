@@ -95,6 +95,7 @@
   --space-6: 2rem;
 
   /* Corners. */
+  --radius-key: 4px;
   --radius-tag: 6px;
   --radius-control: 10px;
   --radius-card: 16px;

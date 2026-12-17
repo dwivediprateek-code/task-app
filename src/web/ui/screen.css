@@ -55,7 +55,8 @@
     .more-problem,
     .projects-problem,
     .reset-problem,
-    .account-problem
+    .account-problem,
+    .settings-problem
   )
   p {
   margin: 0;
