@@ -74,7 +74,7 @@ As someone who gave up on other to-do apps, I want this one to look calm and che
 - **Given** Projects, a project, a task, More, Weekly reset and its steps, Settings, sign in, sign up and "Choose a new password"
 - **When** each opens, on a phone and on a desktop
 - **Then** each uses the same type sizes, cards, rows, fields and buttons as Ready and sorting, with no layout of its own that the others don't share
-- **And** Settings groups each section in a card, and the shortcut list stays as it is
+- **And** Settings groups each section in a card, and the shortcut list stays as it is (tidied later, in the v1 polish: D-136)
 - **And** on a desktop the project page and task panel keep their places beside the list, as now
 
 ### AC-011.8 Hard cases still read well

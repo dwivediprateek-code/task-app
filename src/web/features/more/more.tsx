@@ -25,7 +25,11 @@ export function More({ accountId }: { accountId: string }) {
     <section className="more">
       <h1>More</h1>
 
-      {counts.isPending && !counts.data ? <p role="status">Loading counts…</p> : null}
+      {counts.isPending && !counts.data ? (
+        <p className="visually-hidden" role="status">
+          Loading counts…
+        </p>
+      ) : null}
       {online && counts.isError && counts.data ? (
         <p className="more-stale" role="status">
           These counts may be out of date.

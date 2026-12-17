@@ -1,5 +1,6 @@
 .date-words {
   font-size: var(--text-s);
+  font-variant-numeric: tabular-nums;
 }
 
 .date-overdue {

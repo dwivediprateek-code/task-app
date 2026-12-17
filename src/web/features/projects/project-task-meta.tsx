@@ -1,15 +1,6 @@
 import { Link } from "react-router";
-import { bringBackWords } from "../../../shared/dates.ts";
+import { bringBackWords, shortDay } from "../../../shared/dates.ts";
 import type { ProjectTask } from "../../data/projects.ts";
-
-function dayWords(day: string | null): string {
-  if (!day) return "";
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00.000Z`));
-}
 
 export function TaskWords({ task, from }: { task: ProjectTask; from: string }) {
   return (
@@ -33,7 +24,7 @@ export function TaskMeta({ task, today }: { task: ProjectTask; today: string }) 
     return (
       <span className="project-task-meta">
         With {task.withWhom}
-        {task.handedOverOn ? ` since ${dayWords(task.handedOverOn)}` : ""}
+        {task.handedOverOn ? ` since ${shortDay(task.handedOverOn, today)}` : ""}
       </span>
     );
   }

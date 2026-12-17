@@ -7,9 +7,9 @@ export function ShortcutList() {
       {shortcuts.map((shortcut) => (
         <li key={shortcut.description}>
           <span className="shortcut-keys">
-            {shortcut.keys.map((key) => (
-              <kbd key={key}>{key}</kbd>
-            ))}
+            {shortcut.keys.map((key) =>
+              key === "–" ? <span key={key}>{key}</span> : <kbd key={key}>{key}</kbd>,
+            )}
           </span>
           <span>{shortcut.description}</span>
         </li>

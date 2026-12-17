@@ -10,6 +10,7 @@ export function WhoSwitch({ mode }: { mode: "me" | "someone" }) {
           <input
             type="radio"
             name="who"
+            value="me"
             checked={mode === "me"}
             onChange={() => sorting.setMode("me")}
           />
@@ -19,6 +20,7 @@ export function WhoSwitch({ mode }: { mode: "me" | "someone" }) {
           <input
             type="radio"
             name="who"
+            value="someone"
             checked={mode === "someone"}
             onChange={() => sorting.setMode("someone")}
           />

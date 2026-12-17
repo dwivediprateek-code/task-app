@@ -216,8 +216,8 @@
     top: 0;
     grid-column: 1;
     grid-row: 1 / 3;
-    grid-template-columns: none;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
     align-self: start;
     height: 100dvh;
     overflow-y: auto;
@@ -245,11 +245,6 @@
   }
 
   /* The switch sits at the foot of the column. */
-  .app-menu {
-    display: flex;
-    flex-direction: column;
-  }
-
   .app-menu .theme-switch {
     margin-top: auto;
     margin-left: var(--space-2);

@@ -1260,3 +1260,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** It holds the look to the harder case as written, without changing a business rule.
 - **Date:** 2026-12-17
 - **Affects:** feature 011, AC-011.8
+
+## D-136 · Look · Cheap
+
+- **Question:** The v1 polish found four places where the look had seams. Change them?
+- **Answer:** Yes, all four: Stop sits beside the heading on weekly reset steps 2 to 5, as on step 1; a phone's sorting buttons line up with the fields; dropdowns are drawn as our fields, with our own arrow; and the shortcut list lines up its descriptions and no longer draws the dash in "1–8" as a key.
+- **Decided by:** Owner, from before and after pictures
+- **Why:** Each makes a screen match its siblings. The last replaces "the shortcut list stays as it is" from AC-011.7, which was there to keep feature 011 small.
+- **Date:** 2026-12-17
+- **Affects:** AC-011.5, AC-011.7, the sorting and Settings screenshot baselines

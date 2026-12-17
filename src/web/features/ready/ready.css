@@ -271,6 +271,7 @@
   background: var(--tag-fill);
   color: var(--tag-text);
   font-weight: 700;
+  text-wrap: balance;
 }
 
 /* AC-004.7: the projects that need a next step, under the empty Ready words. */
