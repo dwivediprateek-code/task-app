@@ -34,6 +34,8 @@ type Screen = {
   prepare: (page: Page, device: Device) => Promise<void>;
   /** The mock-up section that holds the frame for this screen. */
   section: string;
+  /** Which of the section's phone frames, when the screen is drawn there and only on a phone. */
+  phoneFrame?: number;
 };
 
 const catchThought = async (page: Page, words: string) => {
@@ -153,7 +155,7 @@ const screens: Screen[] = [
   {
     id: "ready",
     title: "Ready, with tasks in five places",
-    note: "The same tasks as the picture, with its ticked ones just ticked, so Undo still shows. On the phone the first place is open. The date line under the heading isn't in the app (the app's own words win).",
+    note: "The same tasks as the picture, with its ticked ones just ticked, so Undo still shows. A due date is the picture's dark tag (D-132), beside the project where both fit on a line. On the phone the first place is open. The date line under the heading isn't in the app (the app's own words win).",
     section: "chosen",
     prepare: async (page, device) => {
       await signUp(page);
@@ -176,6 +178,47 @@ const screens: Screen[] = [
       for (const words of ticks) {
         await page.getByRole("checkbox", { name: `Tick ${words}` }).check();
       }
+    },
+  },
+  {
+    id: "sorting",
+    title: "Sorting a loose end, with a place chosen",
+    note: "The first of five thoughts, filled in as in the picture. The picture draws sorting on a phone only, so both sizes of the app are beside that. The app keeps its own words: Sort, 4 more after this, More actions, and Project as a list to pick from.",
+    section: "chosen",
+    phoneFrame: 1,
+    prepare: async (page) => {
+      await signUp(page);
+      for (const words of [
+        "Sort out travel insurance before Japan",
+        "Ring the dentist",
+        "Read the lease",
+        "Book flights",
+        "Pay the invoice",
+      ]) {
+        await catchThought(page, words);
+      }
+      await page.getByRole("link", { name: "Unsorted (5)" }).waitFor();
+      await page.locator(".unsaved-strip").waitFor({ state: "detached" });
+      await page.evaluate(
+        async (project) => {
+          const session = (await fetch("/api/session").then((answer) => answer.json())) as {
+            account: { id: string };
+          };
+          const answer = await fetch("/api/projects", {
+            method: "POST",
+            headers: { "content-type": "application/json", "taskapp-account": session.account.id },
+            body: JSON.stringify(project),
+          });
+          if (!answer.ok) throw new Error(`adding the project answered ${answer.status}`);
+        },
+        { name: "Japan trip", doneWhen: "", id: uuidv7(), changeId: uuidv7() },
+      );
+      await page.goto("/sort");
+      await page.getByText("4 more after this").waitFor();
+      await page.getByLabel("First step").fill("Compare three travel insurance quotes");
+      await page.getByRole("radio", { name: "Computer" }).check({ force: true });
+      await page.getByLabel("Project").selectOption({ label: "Japan trip" });
+      await page.locator(".sort-body").evaluate((body) => body.scrollTo(0, 0));
     },
   },
   {
@@ -259,9 +302,14 @@ async function serveFonts(context: BrowserContext) {
   await context.route("https://fonts.gstatic.com/s/**", (route) => route.abort());
 }
 
+/** A screen the picture draws on a phone only is compared with that phone frame on both devices. */
+function pictureDevice(device: Device, screen: Screen): Device {
+  return screen.phoneFrame === undefined ? device : "phone";
+}
+
 /** The mock-up's own frame, laid out at the same width as the real screen instead of scaled down. */
 async function pictureOf(browser: Browser, device: Device, screen: Screen): Promise<Buffer> {
-  const size = sizes[device];
+  const size = sizes[pictureDevice(device, screen)];
   const context = await browser.newContext({
     viewport: { width: Math.max(size.width, 1400), height: 1200 },
     deviceScaleFactor: size.scale,
@@ -272,13 +320,15 @@ async function pictureOf(browser: Browser, device: Device, screen: Screen): Prom
   await page.evaluate(() => document.fonts.ready);
   await page.addStyleTag({
     content:
-      device === "desktop"
+      pictureDevice(device, screen) === "desktop"
         ? `.desk{height:auto!important;overflow:visible!important}.desk>.m{width:${size.width}px!important;transform:none!important}.desk>.m>.app{min-height:${size.height}px!important}`
         : `.ph{width:${size.width}px!important;height:${size.height}px!important;padding:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}.ph>.m{border-radius:0!important}`,
   });
   const frame = page
-    .locator(`#${screen.section} ${device === "desktop" ? ".desk > .m" : ".phones .ph > .m"}`)
-    .first();
+    .locator(
+      `#${screen.section} ${pictureDevice(device, screen) === "desktop" ? ".desk > .m" : ".phones .ph > .m"}`,
+    )
+    .nth(screen.phoneFrame ?? 0);
   await page.evaluate(() => document.fonts.ready);
   const shot = await frame.screenshot();
   await context.close();
@@ -319,9 +369,10 @@ async function sideBySide(
   const page = await context.newPage();
   const img = (buffer: Buffer) => `data:image/png;base64,${buffer.toString("base64")}`;
   const width = size.width;
+  const pictureWidth = sizes[pictureDevice(device, screen)].width;
   await page.setContent(`<!doctype html><meta charset="utf-8">
 <style>
-  body{margin:0;padding:24px;background:#d9dce1;font:600 20px/1.3 system-ui,sans-serif;color:#1b2938;width:${width * 2 + 24 * 3}px}
+  body{margin:0;padding:24px;background:#d9dce1;font:600 20px/1.3 system-ui,sans-serif;color:#1b2938;width:${pictureWidth + width + 24 * 3}px}
   h1{margin:0 0 4px;font-size:26px}
   p{margin:0 0 16px;font-weight:400;font-size:16px}
   .row{display:flex;gap:24px;align-items:flex-start}
@@ -332,7 +383,7 @@ async function sideBySide(
 <h1>${screen.title}: ${device}, ${width} pixels wide</h1>
 <p>${screen.note}</p>
 <div class="row">
-  <figure><figcaption>The picture the owner chose</figcaption><img src="${img(picture)}"></figure>
+  <figure><figcaption>The picture the owner chose</figcaption><img style="width:${pictureWidth}px" src="${img(picture)}"></figure>
   <figure><figcaption>The app now</figcaption><img src="${img(app)}"></figure>
 </div>`);
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
