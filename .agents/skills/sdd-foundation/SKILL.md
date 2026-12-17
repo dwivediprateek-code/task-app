@@ -33,14 +33,24 @@ Send the owner the stack, the roadmap, the one-way doors and everything you need
 Verify each tool's current setup in its own docs.
 
 1. Formatter, strict linter, strict type checking, test runner, architecture boundary check, secret scan and dependency audit.
-2. Browser tests that run every user-facing test twice: at phone size with touch, and at desktop size with keyboard and mouse.
-3. `scripts/project-checks.sh` runs all of them and exits non-zero on any failure. `scripts/check.sh` calls it.
-4. Git hooks: a fast subset before commit, and a commit-message check for Conventional Commits with a `Spec: NNN` trailer on `feat/` branches. Block direct commits of product code to the main branch, because the spec gate only covers `feat/` branches.
-5. CI that runs `bash scripts/check.sh`, the same command as local.
-6. `.env.example` with every variable and no real values.
-7. `t3.json`: add Dev (with `previewUrl` and `stopOnSettle`) and Test. Keep exactly one `runOnWorktreeCreate` script, because T3 Code runs only the first. Never put secrets in it.
-8. **Preview link:** start the app, run `bash scripts/preview-link.sh on <port>`, and load the link it prints. Dev servers often reject unknown host names, so allow that host if needed. The link works on the owner's devices signed in to Tailscale, and is never public. Record the port and link in `docs/PREVIEW.md`.
-9. If headless OpenCode runs need a command that `opencode.jsonc` denies, ask before loosening it.
+2. **Design System starter & visual guardrails (before Feature 001):**
+   - Full `tokens.css` (or stack equivalent) matching the approved look from `specs/product/screens.md`: colour palette for light and dark, type scale, spacing scale, corner radii, elevation, focus ring and reduced-motion rules.
+   - Shared app shell, core UI primitives (buttons, fields, rows, cards, dialogs) and a dev-only **Component Gallery** route showing every primitive and state at phone and desktop widths.
+   - Automated **CSS token check** (fails if any stylesheet outside the token file uses raw colours, corner radii or font sizes) and **contrast check** (WCAG AA 4.5:1 for all text on backgrounds in light and dark).
+   - **Playwright visual snapshot baselines** for key screens (phone and desktop, light and dark), updated only with the owner's approval recorded in `validation.md`.
+3. **Tiered browser & unit tests:**
+   - Pin `TZ=UTC` inside the test runner scripts so local machine time zones never flake date tests.
+   - Playwright runs **2 primary engines locally** (phone with touch + desktop with keyboard and mouse) with `retries: 1` (and logs flaky tests so they get fixed instead of throwing away a full run). Run the full 4-browser compatibility matrix when `PW_ALL_BROWSERS=1` or `CI=true`.
+4. `scripts/project-checks.sh` supports three tiers and exits non-zero on any failure (`scripts/check.sh` passes flags straight to it):
+   - `--fast` (~10s, pre-commit): format, lint, types, boundaries, secrets, token/word checks — no DB, browser or network.
+   - `--feature <test-paths...>` (~30–60s, per-task in `sdd-implement`): `--fast` plus only the unit, server and browser test files listed.
+   - default (full): everything, full Vitest + Playwright suite (2 engines locally, all 4 in CI) and dependency audit.
+5. Git hooks: `--fast` before commit, and a commit-message check for Conventional Commits with a `Spec: NNN` trailer on `feat/` branches. Block direct commits of product code to the main branch, because the spec gate only covers `feat/` branches.
+6. CI that runs `bash scripts/check.sh --fast`, unit/server tests, and **parallel sharded Playwright jobs** (4+ shards across all 4 browser engines) so CI finishes in ~10–15 minutes instead of an hour.
+7. `.env.example` with every variable and no real values.
+8. `t3.json`: add Dev (with `previewUrl` and `stopOnSettle`) and Test. Keep exactly one `runOnWorktreeCreate` script, because T3 Code runs only the first. Never put secrets in it.
+9. **Preview link:** start the app, run `bash scripts/preview-link.sh on <port>`, and load the link it prints. Dev servers often reject unknown host names, so allow that host if needed. The link works on the owner's devices signed in to Tailscale, and is never public. Record the port and link in `docs/PREVIEW.md`.
+10. If headless OpenCode runs need a command that `opencode.jsonc` denies, ask before loosening it.
 
 Prove the checks work: make one deliberate failure per tool, see it fail, then revert it.
 

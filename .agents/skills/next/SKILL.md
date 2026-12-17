@@ -17,7 +17,7 @@ If this checkout has uncommitted changes the next step needs, settle those first
 The owner asking for "next" is their OK to open a thread. Tell them in one line what you're starting and why.
 
 - **Same thread**, if the step is `sdd-plan` straight after `spec-feature`, or `sdd-replan` straight after `sdd-validate`. Just follow that skill.
-- **New thread**, for everything else, with `t3_thread_launch`:
+- **New thread**, for everything else, with `t3_thread_launch` (strictly one feature per `sdd-implement` build thread — never reuse a previous feature's build thread):
 
 | Step | `workspaceStrategy` |
 |---|---|
