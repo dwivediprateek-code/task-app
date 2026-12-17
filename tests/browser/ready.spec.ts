@@ -1,5 +1,16 @@
+import { addDays } from "../../src/shared/day.ts";
 import { expect, test } from "./app-test.ts";
-import { accountIdOn, catchByRequest, fileByRequest, placesOn, signUpByHand } from "./setup.ts";
+import {
+  accountIdOn,
+  addStepByRequest,
+  catchByRequest,
+  createProjectByRequest,
+  fileByRequest,
+  placesOn,
+  setDates,
+  signUpByHand,
+  todayOn,
+} from "./setup.ts";
 
 test("AC-002.7 places with tasks are columns in the person's order, and empty ones are hidden", async ({
   page,
@@ -294,4 +305,42 @@ test("AC-002.11 another device's new thought appears within 60 seconds without m
   await expect(page.getByText("From the other device")).toBeVisible();
   await expect(box).toHaveValue("Half typed, still here");
   await expect(box).toBeFocused();
+});
+
+test("AC-011.4 a due or overdue date is a small ink tag, on the project's line where it fits", async ({
+  page,
+}, testInfo) => {
+  if (testInfo.project.name.startsWith("desktop")) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+  await signUpByHand(page);
+  const [place] = await placesOn(page);
+  if (!place) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Trip");
+  const today = await todayOn(page);
+  const due = await addStepByRequest(page, project.id, "Renew the passport", place.id);
+  await setDates(page, due.id, { dueOn: today });
+  const late = await addStepByRequest(page, project.id, "Book the hotel", place.id);
+  await setDates(page, late.id, { dueOn: addDays(today, -3) });
+  await page.goto("/ready");
+
+  const row = (id: string) => page.locator(`[data-ready-task="${id}"]`);
+  for (const task of [due, late]) {
+    const tag = row(task.id).locator(".date-words");
+    await expect(tag).toHaveCSS("background-color", "rgb(27, 41, 56)");
+    await expect(tag).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(tag).toHaveCSS("border-radius", "6px");
+    const name = row(task.id).locator(".ready-project");
+    await expect(name).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(name).toHaveCSS("color", "rgb(27, 41, 56)");
+  }
+  // D-132: the app's own words stay, so colour isn't the only signal.
+  await expect(row(due.id).locator(".date-words")).toHaveText("due today");
+  await expect(row(late.id).locator(".date-words")).toContainText("overdue");
+
+  const name = await row(due.id).locator(".ready-project").boundingBox();
+  const tag = await row(due.id).locator(".date-words").boundingBox();
+  if (!name || !tag) throw new Error("the project or the tag isn't drawn");
+  expect(Math.abs(name.y + name.height / 2 - (tag.y + tag.height / 2))).toBeLessThan(2);
+  expect(tag.x).toBeGreaterThan(name.x + name.width);
 });

@@ -76,6 +76,10 @@
   --shadow-over: 0 -6px 18px rgb(27 41 56 / 12%);
   --scrim: rgb(27 41 56 / 55%);
 
+  /* A due or overdue date on Ready (D-132). */
+  --tag-fill: var(--palette-ink);
+  --tag-text: var(--palette-paper);
+
   /* A place sets --place-fill; its words always use --place-text, which is ink (AC-011.4). */
   --place-fill: var(--blue);
   --place-text: var(--palette-ink);
@@ -89,6 +93,7 @@
   --space-6: 2rem;
 
   /* Corners. */
+  --radius-tag: 6px;
   --radius-control: 10px;
   --radius-card: 16px;
   --radius-round: 999px;
