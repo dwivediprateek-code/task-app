@@ -1213,3 +1213,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** Same meaning for a screen reader user, no behaviour change, and no test churn.
 - **Date:** 2026-12-17
 - **Affects:** feature 011, AC-011.5
+
+## D-131 · Design · Cheap
+
+- **Question:** On Ready the picture shows a due date as a dark chip with white words, and fades a ticked task's words to half strength. AC-011.4 says project and date words are ink and every text on colour meets 4.5 to 1. Which is drawn?
+- **Answer:** The spec. Date words are plain ink under the task (overdue stays bold and says "overdue"), and a ticked task's words are struck through in full-strength ink.
+- **Decided by:** Default, to show the owner at milestone 2
+- **Why:** Where the two differ the spec wins (plan 011, stop points), and half-strength words on a place colour fall under 4.5 to 1. Either is a small change if the owner prefers otherwise.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.4

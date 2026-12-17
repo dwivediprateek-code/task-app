@@ -126,6 +126,74 @@ test("AC-002.8 a phone stacks places with counts, keeps one open, and remembers 
   );
 });
 
+test("AC-011.4 on a phone the place cards keep a 16 pixel margin from the screen's edges", async ({
+  page,
+}, testInfo) => {
+  if (!testInfo.project.name.startsWith("phone")) return;
+  await signUpByHand(page);
+  const places = await placesOn(page);
+  for (const place of places.slice(0, 5)) {
+    await fileByRequest(page, { original: `In ${place.name}`, placeId: place.id });
+  }
+  await page.goto("/ready");
+  const bands = page.locator(".ready-band");
+  await expect(bands).toHaveCount(5);
+  const width = page.viewportSize()?.width ?? 0;
+  for (const band of await bands.all()) {
+    const box = await band.boundingBox();
+    expect(Math.round(box?.x ?? 0)).toBe(16);
+    expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(width - 16);
+  }
+});
+
+test("AC-011.4 five places fit side by side at 1280 beside the menu, and a sixth scrolls", async ({
+  page,
+}, testInfo) => {
+  if (!testInfo.project.name.startsWith("desktop")) return;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signUpByHand(page);
+  const places = await placesOn(page);
+  for (const place of places.slice(0, 5)) {
+    await fileByRequest(page, { original: `In ${place.name}`, placeId: place.id });
+  }
+  await page.goto("/ready");
+  const columns = page.locator(".ready-place");
+  await expect(columns).toHaveCount(5);
+
+  const menu = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  const scroller = page.getByLabel("Ready by place");
+  const outer = await scroller.boundingBox();
+  expect(outer?.x).toBeGreaterThanOrEqual((menu?.x ?? 0) + (menu?.width ?? 0));
+  const boxes = await columns.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().toJSON()),
+  );
+  expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBe(1);
+  expect(boxes[0].left).toBeGreaterThanOrEqual(outer?.x ?? 0);
+  expect(boxes[4].right).toBeLessThanOrEqual((outer?.x ?? 0) + (outer?.width ?? 0) + 0.5);
+  expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+
+  // A sixth place doesn't squeeze the others: the row scrolls sideways, from the keyboard too.
+  const accountId = await accountIdOn(page);
+  const sixth = await page.evaluate(async (accountId) => {
+    const answer = await fetch("/api/places", {
+      method: "POST",
+      headers: { "content-type": "application/json", "taskapp-account": accountId },
+      body: JSON.stringify({ id: crypto.randomUUID(), name: "Garden", colour: "pink" }),
+    });
+    if (!answer.ok) throw new Error(`adding a place answered ${answer.status}`);
+    return ((await answer.json()) as { id: string }).id;
+  }, accountId);
+  await fileByRequest(page, { original: "In the garden", placeId: sixth });
+  await page.reload();
+  await expect(columns).toHaveCount(6);
+  expect(Math.round((await columns.first().boundingBox())?.width ?? 0)).toBe(
+    Math.round(boxes[0].width),
+  );
+  await scroller.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+});
+
 test("AC-002.10 nothing ready shows the most useful next move, and a failed load offers Try again", async ({
   page,
   expectAccessible,

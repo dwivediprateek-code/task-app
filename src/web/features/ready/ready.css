@@ -1,25 +1,38 @@
+/*
+ * AC-011.4: each place is a card filled with its full colour. Stacked bands on a phone, columns
+ * from 720 pixels. Words on the colour are --place-text (ink), never grey.
+ */
 .ready h1 {
-  margin: 0.5rem 0 1rem;
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.1;
   letter-spacing: -0.02em;
 }
 
 .ready-stale {
-  margin: 0 0 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--yellow);
-  border-radius: 6px;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
   background: var(--yellow);
+  color: var(--place-text);
   font-weight: 700;
 }
 
-.ready-problem {
+.ready-problem,
+.ready-empty {
   display: grid;
   justify-items: start;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
+  gap: var(--space-3);
+  max-width: 28rem;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.ready-problem {
+  border: 2px solid var(--error);
 }
 
 .ready-problem p,
@@ -27,78 +40,10 @@
   margin: 0;
 }
 
-.ready-empty {
-  display: grid;
-  justify-items: start;
-  gap: 0.75rem;
-  padding: 1rem 0;
-}
-
-.ready-start {
-  display: inline-flex;
-  align-items: center;
-  /* One pixel over, as buttons do: Firefox can lay a 44-pixel box out a hair short. */
-  min-height: calc(var(--touch) + 1px);
-  padding: 0 1rem;
-  border: 1px solid var(--ink);
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--paper);
+.ready-empty p:first-child {
+  font-size: var(--text-l);
   font-weight: 700;
-}
-
-.place-swatch {
-  flex: none;
-  width: 0.9rem;
-  height: 0.9rem;
-  border: 1px solid var(--ink);
-  border-radius: 50%;
-}
-
-.place-swatch[data-colour="blue"] {
-  background: var(--blue);
-}
-
-.place-swatch[data-colour="green"] {
-  background: var(--green);
-}
-
-.place-swatch[data-colour="yellow"] {
-  background: var(--yellow);
-}
-
-.place-swatch[data-colour="coral"] {
-  background: var(--coral);
-}
-
-.place-swatch[data-colour="lilac"] {
-  background: var(--lilac);
-}
-
-.place-swatch[data-colour="pink"] {
-  background: var(--pink);
-}
-
-.place-swatch[data-colour="aqua"] {
-  background: var(--aqua);
-}
-
-.place-swatch[data-colour="sand"] {
-  background: var(--sand);
-}
-
-.ready-place-heading {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
-}
-
-.ready-count {
-  margin-left: auto;
-  font-size: 0.9rem;
-  font-weight: 700;
+  line-height: 1.2;
 }
 
 .ready-tasks {
@@ -107,65 +52,222 @@
   padding: 0;
 }
 
-.ready-columns {
-  display: flex;
-  gap: 1rem;
-  align-items: start;
-  overflow-x: auto;
-  padding-bottom: 1rem;
+.ready-place,
+.ready-band {
+  border-radius: var(--radius-card);
+  background: var(--place-fill);
+  color: var(--place-text);
 }
 
+.ready-place[data-colour="blue"],
+.ready-band[data-colour="blue"] {
+  --place-fill: var(--blue);
+}
+
+.ready-place[data-colour="green"],
+.ready-band[data-colour="green"] {
+  --place-fill: var(--green);
+}
+
+.ready-place[data-colour="yellow"],
+.ready-band[data-colour="yellow"] {
+  --place-fill: var(--yellow);
+}
+
+.ready-place[data-colour="coral"],
+.ready-band[data-colour="coral"] {
+  --place-fill: var(--coral);
+}
+
+.ready-place[data-colour="lilac"],
+.ready-band[data-colour="lilac"] {
+  --place-fill: var(--lilac);
+}
+
+.ready-place[data-colour="pink"],
+.ready-band[data-colour="pink"] {
+  --place-fill: var(--pink);
+}
+
+.ready-place[data-colour="aqua"],
+.ready-band[data-colour="aqua"] {
+  --place-fill: var(--aqua);
+}
+
+.ready-place[data-colour="sand"],
+.ready-band[data-colour="sand"] {
+  --place-fill: var(--sand);
+}
+
+/* The count, in a white pill at the end of the place's name. */
+.ready-count {
+  --pill-bg: var(--raised);
+  --pill-text: var(--text);
+  flex: none;
+  margin-left: auto;
+}
+
+.ready-place-heading {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  font-size: var(--text-m);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.ready-place-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ready-columns {
+  display: flex;
+  gap: var(--space-3);
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: var(--space-4);
+}
+
+/* AC-002.7: a fifth of the width each, so five fit at 1280 beside the menu; more scroll sideways. */
 .ready-columns .ready-place {
-  flex: 0 0 12rem;
-  min-width: 12rem;
+  flex: 0 0 max(11rem, calc((100% - 4 * var(--space-3)) / 5));
+  min-width: 0;
+  padding: var(--space-4) var(--space-3) var(--space-2);
+}
+
+.ready-bands {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
 }
 
 .ready-band {
-  border-bottom: 1px solid #d8dde3;
+  padding: 0 var(--space-3);
+}
+
+.ready-band:has(.ready-tasks) {
+  padding-bottom: var(--space-1);
 }
 
 .ready-band-heading {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-m);
+  line-height: 1.2;
 }
 
 .ready-band-button {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: center;
   width: 100%;
-  min-height: var(--touch);
-  padding: 0 0.25rem;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-1);
   border: 0;
+  border-radius: var(--radius-control);
   background: transparent;
-  color: var(--ink);
+  color: inherit;
   font: inherit;
-  font-weight: 700;
+  font-weight: 800;
   text-align: left;
   cursor: pointer;
 }
 
-.ready-band-button[aria-expanded="true"] {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* AC-004.7: the projects that need a next step, under the empty Ready words. */
-.ready-projects h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
-}
-
-.ready-projects .projects-items {
-  margin-bottom: 1rem;
-}
-
 /* AC-005.1: a closed place on a phone says what is overdue or due today, beside its count. */
 .ready-mark {
+  font-size: var(--text-s);
   font-weight: 700;
   white-space: nowrap;
 }
 
 .ready-mark:empty {
   display: none;
+}
+
+/*
+ * A task on its card. The row starts left of the card's words by the empty part of the 44 pixel
+ * tick box, so the round mark lines up with the place's name. The row clips what it draws
+ * (content-visibility), so the row itself moves, and its line is drawn from the mark onwards.
+ */
+:is(.ready-place, .ready-band) .ready-task {
+  --tick-inset: calc((var(--touch) - var(--tick-size)) / 2);
+  position: relative;
+  margin-left: calc(-1 * var(--tick-inset));
+  border-bottom: 0;
+}
+
+.ready-band .ready-task {
+  margin-left: calc(var(--space-1) - var(--tick-inset));
+}
+
+:is(.ready-place, .ready-band) .ready-task::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--tick-inset);
+  border-top: 1px solid color-mix(in srgb, var(--place-text) 14%, transparent);
+}
+
+:is(.ready-place, .ready-band) .ready-task-label {
+  gap: 0;
+  padding-right: var(--space-1);
+}
+
+/* Inside the box, so neither the row nor the sideways scroller cuts the focus ring off. */
+:is(.ready-place, .ready-band) .ready-tick:focus-visible {
+  outline-offset: -3px;
+}
+
+:is(.ready-place, .ready-band) .ready-words {
+  padding: var(--space-3) 0;
+  border-radius: var(--radius-control);
+  color: var(--place-text);
+  font-size: var(--text-task);
+  line-height: 1.35;
+}
+
+:is(.ready-place, .ready-band) .ready-words:focus-visible {
+  outline-offset: 0;
+}
+
+/* The project and the date, small and in ink, tucked under the words. Presses go to what is below. */
+.ready-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin-top: calc(-1 * var(--space-2));
+  padding-bottom: var(--space-2);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+:is(.ready-place, .ready-band) .ready-meta > * {
+  min-width: 0;
+  color: var(--place-text);
+  font-size: var(--text-s);
+}
+
+/* AC-004.7: the projects that need a next step, under the empty Ready words. */
+.ready-projects {
+  margin-top: var(--space-5);
+}
+
+.ready-projects h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-l);
+}
+
+.ready-projects .projects-items {
+  margin-bottom: var(--space-4);
+}
+
+@media (min-width: 720px) {
+  .ready h1 {
+    margin: 0 0 var(--space-5);
+    font-size: var(--text-xxl);
+  }
 }

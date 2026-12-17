@@ -4,7 +4,6 @@ src/web/features/accounts/accounts.css
 src/web/features/lists/lists.css
 src/web/features/more/more.css
 src/web/features/projects/projects.css
-src/web/features/ready/ready.css
 src/web/features/ready/reset-line.css
 src/web/features/ready/whats-next.css
 src/web/features/reset/reset.css

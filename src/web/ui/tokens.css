@@ -95,6 +95,8 @@
   /* Type. The body stays 16 pixels, so iPhones don't zoom into a focused field. */
   --text-xs: 0.6875rem;
   --text-s: 0.8125rem;
+  /* A task's words on its place card, a little smaller than the body, as in the picture. */
+  --text-task: 0.9375rem;
   --text-m: 1rem;
   --text-l: 1.125rem;
   --text-xl: 1.625rem;

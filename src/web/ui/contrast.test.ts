@@ -119,6 +119,11 @@ describe("contrast in light (AC-011.4, N-002)", () => {
     expect(ratio("--place-text", `--${name}`)).toBeGreaterThanOrEqual(4.5);
   });
 
+  // A tick box, a task's link and a band are focused on top of their place's colour.
+  it.each(placeColours)("the focus ring on %s is at least 3 to 1 (WCAG 2.2, 1.4.11)", (name) => {
+    expect(ratio("--focus", `--${name}`)).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(["--bg", "--surface", "--raised"])(
     "text and quiet text on %s are at least 4.5 to 1",
     (background) => {

@@ -20,6 +20,7 @@ import { Button } from "../../ui/button.tsx";
 import { DueWords } from "../../ui/date-words.tsx";
 import { ProjectRow } from "../../ui/project-row.tsx";
 import { TickRow } from "../../ui/tick-row.tsx";
+import "../../ui/count-pill.css";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { useMedia } from "../../ui/use-media.ts";
 import { ResetLine } from "./reset-line.tsx";
@@ -94,12 +95,14 @@ function Tasks({
             done={shownDone}
             entry={entry}
             under={
-              <>
-                {task.projectName ? (
-                  <span className="ready-project">{task.projectName}</span>
-                ) : null}
-                <DueWords dueOn={task.dueOn} today={today} />
-              </>
+              task.projectName || task.dueOn ? (
+                <span className="ready-meta">
+                  {task.projectName ? (
+                    <span className="ready-project">{task.projectName}</span>
+                  ) : null}
+                  <DueWords dueOn={task.dueOn} today={today} />
+                </span>
+              ) : null
             }
             onFocus={() => {
               focusMemory.current = { taskId: task.id, ids };
@@ -259,13 +262,13 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
             <p>Nothing is ready</p>
             {loose > 0 ? (
               // AC-002.10: sorting is the most useful next move when there are loose ends.
-              <Link className="ready-start" to="/sort">
+              <Link className="button button-primary" to="/sort">
                 Start sorting
               </Link>
             ) : (
               <>
                 <p>Add whatever is on your mind</p>
-                <Link className="ready-start" to="/unsorted">
+                <Link className="button button-primary" to="/unsorted">
                   Catch a thought
                 </Link>
               </>
@@ -291,15 +294,10 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
         // biome-ignore lint/a11y/noNoninteractiveTabindex: AC-002.7 scrolls sideways by keyboard.
         <section className="ready-columns" aria-label="Ready by place" tabIndex={0}>
           {groups.map((group) => (
-            <section className="ready-place" key={group.place.id}>
+            <section className="ready-place" data-colour={group.place.colour} key={group.place.id}>
               <h2 className="ready-place-heading">
-                <span
-                  className="place-swatch"
-                  data-colour={group.place.colour}
-                  aria-hidden="true"
-                />
-                <span>{group.place.name}</span>
-                <span className="ready-count">
+                <span className="ready-place-name">{group.place.name}</span>
+                <span className="count-pill ready-count">
                   {group.tasks.filter((task) => !done.has(task.id)).length}
                 </span>
               </h2>
@@ -314,7 +312,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
           {groups.map((group) => {
             const isOpen = group.place.id === shownOpen;
             return (
-              <section className="ready-band" key={group.place.id}>
+              <section className="ready-band" data-colour={group.place.colour} key={group.place.id}>
                 <h2 className="ready-band-heading">
                   <button
                     className="ready-band-button"
@@ -323,12 +321,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
                     aria-disabled={isOpen}
                     onClick={() => choose(group.place.id)}
                   >
-                    <span
-                      className="place-swatch"
-                      data-colour={group.place.colour}
-                      aria-hidden="true"
-                    />
-                    <span>{group.place.name}</span>
+                    <span className="ready-place-name">{group.place.name}</span>
                     <span className="ready-mark">
                       {dueMark(
                         group.tasks
@@ -337,7 +330,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
                         today,
                       )}
                     </span>
-                    <span className="ready-count">
+                    <span className="count-pill ready-count">
                       {group.tasks.filter((task) => !done.has(task.id)).length}
                     </span>
                   </button>
