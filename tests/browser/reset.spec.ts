@@ -137,6 +137,10 @@ test("AC-006.2 each step is marked in words, and skipping says what it costs", a
 
   await use(page.getByRole("button", { name: "Carry on" }));
   await expect(page.getByText("It won't count unless you come back to it.")).toBeVisible();
+  // The step's heading takes focus when it opens; pressing Skip before then loses the key.
+  await expect(
+    page.getByRole("heading", { level: 2, name: "Look at last week and next week" }),
+  ).toBeFocused();
   await use(page.getByRole("button", { name: "Skip this step" }));
   await waitForHeading(page, "Give every project a next step");
   await expect(page.getByRole("heading", { name: "Give every project a next step" })).toBeVisible();
