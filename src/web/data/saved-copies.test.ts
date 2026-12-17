@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { createMemoryStore, type DeviceStore } from "./device-store.ts";
 import { type CopiesChannel, createSavedCopies, keptKeyOf, keptKeys } from "./saved-copies.ts";
+import { fetchSession, whenSessionEnds } from "./session.ts";
 
 const day = 24 * 60 * 60 * 1000;
 const baseNow = Date.UTC(2026, 11, 16, 10, 42);
@@ -62,13 +63,13 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 
 /** A fake BroadcastChannel shared by two tabs: a post reaches every other tab. */
 function createCopiesHub() {
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(account: string | null) => void>();
   return {
     connect(): CopiesChannel {
-      let mine: (() => void) | null = null;
+      let mine: ((account: string | null) => void) | null = null;
       return {
-        post() {
-          for (const listener of listeners) if (listener !== mine) listener();
+        post(account) {
+          for (const listener of listeners) if (listener !== mine) listener(account);
         },
         listen(listener) {
           mine = listener;
@@ -82,6 +83,8 @@ function createCopiesHub() {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  whenSessionEnds(async () => undefined);
 });
 
 describe("AC-010.6 and AC-010.7 kept keys", () => {
@@ -485,10 +488,10 @@ describe("AC-010.7 saved copies stay private", () => {
     });
     const store: DeviceStore = {
       ...memory,
-      async clearCopies() {
+      async clearSaved(keep) {
         clearing();
         await held;
-        await memory.clearCopies();
+        await memory.clearSaved(keep);
       },
     };
     const h = setup({ store });
@@ -537,4 +540,318 @@ describe("AC-010.7 saved copies stay private", () => {
     });
     h.saved.stop();
   });
+});
+
+describe("AC-010.7 races around the end of a session", () => {
+  const a = { id: "a", email: "a@example.com" };
+  const b = { id: "b", email: "b@example.com" };
+  const ready = (id: string) => ["tasks", "ready", id];
+
+  function deferred<T = void>() {
+    let resolve: (value: T) => void = () => undefined;
+    const promise = new Promise<T>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+
+  /** A store whose next `putCopy` waits until released, so a test can act in the middle of it. */
+  function pausable(memory: DeviceStore = createMemoryStore()) {
+    let gate: { started: () => void; wait: Promise<void> } | null = null;
+    const store: DeviceStore = {
+      ...memory,
+      async putCopy(copy) {
+        const current = gate;
+        gate = null;
+        if (current) {
+          current.started();
+          await current.wait;
+        }
+        await memory.putCopy(copy);
+      },
+    };
+    return {
+      store,
+      pauseNextPut() {
+        const started = deferred();
+        const wait = deferred();
+        gate = { started: started.resolve, wait: wait.promise };
+        return { started: started.promise, release: wait.resolve };
+      },
+    };
+  }
+
+  async function settle(...tabs: Array<{ saved: { idle: () => Promise<void> } }>) {
+    for (let i = 0; i < 3; i += 1) {
+      await tick();
+      for (const tab of tabs) await tab.saved.idle();
+    }
+  }
+
+  async function signedInAsA(options: Parameters<typeof setup>[0] = {}) {
+    const h = setup({ ...options, page: a });
+    h.saved.start();
+    h.client.setQueryData(["session"], a, { updatedAt: 1 });
+    await settle(h);
+    expect((await h.store.allCopies()).map((copy) => copy.key)).toContain('["session"]');
+    h.setNow(baseNow + 2000);
+    return h;
+  }
+
+  async function expectNothingSaved(store: DeviceStore) {
+    expect(await store.allCopies()).toEqual([]);
+    expect(await store.getMeta("account")).toBeUndefined();
+  }
+
+  test("signing in again before the ended session's clear has started still saves", async () => {
+    const paused = pausable();
+    const h = await signedInAsA({ store: paused.store });
+    // A write is under way, so the clear has to wait its turn.
+    const put = paused.pauseNextPut();
+    h.client.setQueryData(ready("a"), [{ id: "slow" }], { updatedAt: 10 });
+    await put.started;
+    h.client.setQueryData(["session"], null, { updatedAt: 20 });
+    h.client.setQueryData(["session"], a, { updatedAt: 30 });
+    put.release();
+    await settle(h);
+    h.setNow(baseNow + 4000);
+    h.client.setQueryData(ready("a"), [{ id: "again" }], { updatedAt: 40 });
+    await settle(h);
+    expect((await h.store.allCopies()).map((copy) => copy.key).sort()).toEqual(
+      ['["session"]', JSON.stringify(ready("a"))].sort(),
+    );
+    h.saved.stop();
+  });
+
+  test("a session write queued before the signed-out answer does not release the hold", async () => {
+    const paused = pausable();
+    const h = await signedInAsA({ store: paused.store });
+    const put = paused.pauseNextPut();
+    h.client.setQueryData(ready("a"), [{ id: "slow" }], { updatedAt: 10 });
+    await put.started;
+    h.client.setQueryData(["session"], { ...a }, { updatedAt: 15 });
+    h.client.setQueryData(["session"], null, { updatedAt: 20 });
+    put.release();
+    await settle(h);
+    await expectNothingSaved(h.store);
+    h.setNow(baseNow + 4000);
+    h.client.setQueryData(ready("a"), [{ id: "late" }], { updatedAt: 30 });
+    await settle(h);
+    await expectNothingSaved(h.store);
+    h.saved.stop();
+  });
+
+  test("a session check already on its way when null arrives cannot bring the account back", async () => {
+    const h = await signedInAsA();
+    const answer = deferred<typeof a>();
+    const fetching = h.client
+      .fetchQuery({ queryKey: ["session"], queryFn: () => answer.promise, staleTime: 0 })
+      .catch(() => undefined);
+    h.client.setQueryData(["session"], null, { updatedAt: baseNow + 10_000 });
+    answer.resolve(a);
+    await fetching;
+    await settle(h);
+    expect(h.client.getQueryData(["session"])).toBeNull();
+    await expectNothingSaved(h.store);
+    h.saved.stop();
+  });
+
+  test("a session check already on its way when sign-out clears cannot write the account back", async () => {
+    const h = await signedInAsA();
+    const answer = deferred<typeof a>();
+    const fetching = h.client
+      .fetchQuery({ queryKey: ["session"], queryFn: () => answer.promise, staleTime: 0 })
+      .catch(() => undefined);
+    await h.saved.clear();
+    answer.resolve(a);
+    await fetching;
+    await settle(h);
+    await expectNothingSaved(h.store);
+    h.saved.stop();
+  });
+
+  test("a session that ended in one tab holds the other tab", async () => {
+    const store = createMemoryStore();
+    const hub = createCopiesHub();
+    const one = await signedInAsA({ store, channel: hub.connect() });
+    const two = await signedInAsA({ store, channel: hub.connect() });
+    one.client.setQueryData(["session"], null, { updatedAt: 20 });
+    await settle(one, two);
+    two.setNow(baseNow + 4000);
+    two.client.setQueryData(ready("a"), [{ id: "secret" }], { updatedAt: 30 });
+    await settle(one, two);
+    await expectNothingSaved(store);
+    one.saved.stop();
+    two.saved.stop();
+  });
+
+  test("a switch to another account in one tab holds a tab still on the first", async () => {
+    const store = createMemoryStore();
+    const hub = createCopiesHub();
+    const one = await signedInAsA({ store, channel: hub.connect() });
+    const two = await signedInAsA({ store, channel: hub.connect() });
+    one.setPage(b);
+    one.client.setQueryData(["session"], b, { updatedAt: 20 });
+    await settle(one, two);
+    two.setNow(baseNow + 4000);
+    two.client.setQueryData(ready("a"), [{ id: "secret" }], { updatedAt: 30 });
+    await settle(one, two);
+    expect((await store.allCopies()).map((copy) => copy.account)).toEqual(["b"]);
+    expect(await store.getMeta("account")).toMatchObject({ id: "b" });
+    one.saved.stop();
+    two.saved.stop();
+  });
+
+  test("another tab's write that lands after the sign-out clear is removed again", async () => {
+    const memory = createMemoryStore();
+    const paused = pausable(memory);
+    const hub = createCopiesHub();
+    const one = await signedInAsA({ store: memory, channel: hub.connect() });
+    const two = await signedInAsA({ store: paused.store, channel: hub.connect() });
+    const put = paused.pauseNextPut();
+    two.client.setQueryData(ready("a"), [{ id: "secret" }], { updatedAt: 10 });
+    await put.started;
+    await one.saved.clear();
+    put.release();
+    await settle(one, two);
+    await expectNothingSaved(memory);
+    one.saved.stop();
+    two.saved.stop();
+  });
+
+  test("another tab's write that lands after a switch is removed, and the new account's copy stays", async () => {
+    const memory = createMemoryStore();
+    const paused = pausable(memory);
+    const hub = createCopiesHub();
+    const one = await signedInAsA({ store: memory, channel: hub.connect() });
+    const two = await signedInAsA({ store: paused.store, channel: hub.connect() });
+    const put = paused.pauseNextPut();
+    two.client.setQueryData(ready("a"), [{ id: "secret" }], { updatedAt: 10 });
+    await put.started;
+    one.setPage(b);
+    one.client.setQueryData(["session"], b, { updatedAt: 20 });
+    await settle(one);
+    put.release();
+    await settle(one, two);
+    expect((await memory.allCopies()).map((copy) => copy.account)).toEqual(["b"]);
+    expect(await memory.getMeta("account")).toMatchObject({ id: "b" });
+    one.saved.stop();
+    two.saved.stop();
+  });
+
+  test("a session check on its way in another tab cannot release that tab's hold", async () => {
+    const store = createMemoryStore();
+    const hub = createCopiesHub();
+    const one = await signedInAsA({ store, channel: hub.connect() });
+    const two = await signedInAsA({ store, channel: hub.connect() });
+    const answer = deferred<typeof a>();
+    const fetching = two.client
+      .fetchQuery({ queryKey: ["session"], queryFn: () => answer.promise, staleTime: 0 })
+      .catch(() => undefined);
+    await one.saved.clear();
+    answer.resolve(a);
+    await fetching;
+    await settle(one, two);
+    await expectNothingSaved(store);
+    one.saved.stop();
+    two.saved.stop();
+  });
+
+  test("the signed-out answer reaches the screens only after the device is clear", async () => {
+    const memory = createMemoryStore();
+    const clearing = deferred();
+    const finish = deferred();
+    let slow = false;
+    const store: DeviceStore = {
+      ...memory,
+      async clearSaved(keep) {
+        if (slow) {
+          clearing.resolve();
+          await finish.promise;
+        }
+        await memory.clearSaved(keep);
+      },
+    };
+    const h = await signedInAsA({ store });
+    whenSessionEnds(() => h.saved.ended());
+    vi.stubGlobal("fetch", async () =>
+      Response.json({ account: null }, { headers: { "taskapp-version": "test" } }),
+    );
+    slow = true;
+    let answered = false;
+    const answer = fetchSession({ signal: new AbortController().signal }).then((account) => {
+      answered = true;
+      return account;
+    });
+    await Promise.race([clearing.promise, answer]);
+    await tick();
+    expect(answered).toBe(false);
+    finish.resolve();
+    expect(await answer).toBeNull();
+    await expectNothingSaved(store);
+    h.saved.stop();
+  });
+
+  test("a signed-out answer to a check that was cancelled clears nothing", async () => {
+    const h = await signedInAsA();
+    whenSessionEnds(() => h.saved.ended());
+    const controller = new AbortController();
+    vi.stubGlobal("fetch", async () => {
+      controller.abort();
+      return Response.json({ account: null }, { headers: { "taskapp-version": "test" } });
+    });
+    await expect(fetchSession({ signal: controller.signal })).rejects.toThrow();
+    await settle(h);
+    expect((await h.store.allCopies()).map((copy) => copy.key)).toEqual(['["session"]']);
+    h.saved.stop();
+  });
+
+  test("the session made up from the saved account never counts as the server naming it", async () => {
+    const store = createMemoryStore();
+    await store.putCopy({
+      account: "a",
+      key: JSON.stringify(ready("a")),
+      data: [{ id: "old" }],
+      loadedAt: 20,
+      usedAt: 20,
+    });
+    await store.setMeta("account", { ...a, timeZone: "UTC" });
+    await store.setMeta("newestCopy", baseNow);
+    const hub = createCopiesHub();
+    const one = setup({ store, channel: hub.connect() });
+    const two = setup({ store, channel: hub.connect() });
+    await two.saved.load();
+    two.saved.start();
+    await one.saved.clear();
+    // Offline, the check's first event carries the made-up session and its old time.
+    await two.client.invalidateQueries({ queryKey: ["session"], refetchType: "none" });
+    two.client.setQueryData(ready("a"), [{ id: "secret" }], { updatedAt: baseNow + 1 });
+    await settle(one, two);
+    await expectNothingSaved(store);
+    two.saved.stop();
+  });
+
+  for (const first of ["session", "screen"] as const) {
+    test(`another account's copies go when the first ${first} answer is saved by a tab that had none`, async () => {
+      const store = createMemoryStore();
+      const h = setup({ store, page: b });
+      expect(await h.saved.load()).toBeNull();
+      h.saved.start();
+      // Saved by another tab after this one opened, and its session ended with nobody watching.
+      await store.putCopy({
+        account: "a",
+        key: JSON.stringify(ready("a")),
+        data: [{ id: "secret" }],
+        loadedAt: 5,
+        usedAt: 5,
+      });
+      await store.setMeta("account", { ...a, timeZone: "UTC" });
+      if (first === "session") h.client.setQueryData(["session"], b, { updatedAt: 10 });
+      else h.client.setQueryData(ready("b"), [{ id: "mine" }], { updatedAt: 10 });
+      await settle(h);
+      expect((await store.allCopies()).map((copy) => copy.account)).toEqual(["b"]);
+      expect(await store.getMeta("account")).toMatchObject({ id: "b" });
+      h.saved.stop();
+    });
+  }
 });

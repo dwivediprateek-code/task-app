@@ -6,7 +6,7 @@ import {
   type StoredCopy,
 } from "./device-store.ts";
 import { queryClient } from "./query-client.ts";
-import { type Account, pageAccountNow, restorePageAccount } from "./session.ts";
+import { type Account, pageAccountNow, restorePageAccount, whenSessionEnds } from "./session.ts";
 import { setToday, todayNow } from "./today.ts";
 
 /**
@@ -80,14 +80,17 @@ export type SavedCopiesOptions = {
   today?: () => string;
   setToday?: (today: string) => void;
   deviceTimeZone?: () => string;
-  /** Other tabs hear a confirmed sign-out, so none writes the old account back (AC-010.7). */
+  /** Other tabs hear a sign-out, an ended session or a new account, so none writes the old one back. */
   channel?: CopiesChannel | undefined;
 };
 
-/** `BroadcastChannel("taskapp-copies")` in the browser; a fake in tests. */
+/**
+ * `BroadcastChannel("taskapp-copies")` in the browser; a fake in tests. The message is the account
+ * the browser now has, or null when it has none.
+ */
 export type CopiesChannel = {
-  post: () => void;
-  listen: (listener: () => void) => () => void;
+  post: (account: string | null) => void;
+  listen: (listener: (account: string | null) => void) => () => void;
 };
 
 function isStoredAccount(value: unknown): value is StoredAccount {
@@ -135,40 +138,56 @@ export function createSavedCopies({
   let unsubscribe: (() => void) | null = null;
   let stopListening: (() => void) | null = null;
   /**
-   * After another tab signs out, or the server says the session ended, nothing is saved until the
-   * server names an account again (AC-010.7).
+   * After a sign-out, an ended session or a switch in another tab, nothing is saved until the
+   * server names this page's account again (AC-010.7).
    */
   let held = false;
+  /** The account last named to or by the other tabs; undefined until anything is known. */
+  let lastSession: string | null | undefined;
+  const sessionFilter = { queryKey: ["session"], exact: true };
 
   function cancelTimers(): void {
     for (const timer of timers.values()) clearTimeout(timer);
     timers.clear();
   }
 
-  async function clearStore(): Promise<void> {
+  /** Cancels every write asked for so far. One already running ends before the next serial task. */
+  function dropWrites(): void {
     generation += 1;
     savedAccountId = null;
     savedAccount = null;
     lastWritten.clear();
-    loadedStamps.clear();
     cancelTimers();
-    await store.clearCopies();
-    await store.deleteMeta("account");
-    await store.deleteMeta("today");
-    await store.deleteMeta("newestCopy");
   }
 
-  async function removeSavedQueries(): Promise<void> {
+  /**
+   * At once, not in turn: a clear queued behind this may only start after somebody has signed in
+   * again, and must not cancel what that sign-in saves (AC-010.7).
+   */
+  function endAccount(): void {
+    held = true;
+    dropWrites();
+  }
+
+  /** Takes its turn after any write already running, so nothing that write leaves stays. */
+  function clearStore(keep: string | null = null): Promise<void> {
+    return serial(() => store.clearSaved(keep));
+  }
+
+  function removeSavedQueries(keep: string | null = null): void {
     for (const query of [...client.getQueryCache().getAll()]) {
-      if (query.queryKey.length === 1 && query.queryKey[0] === "session") continue;
-      if (keptKeyOf(query.queryKey))
-        client.removeQueries({ queryKey: query.queryKey, exact: true });
+      const kept = keptKeyOf(query.queryKey);
+      if (!kept || kept.account === "session") continue;
+      if (keep !== null && query.queryKey[kept.account] === keep) continue;
+      client.removeQueries({ queryKey: query.queryKey, exact: true });
     }
   }
 
-  async function clearData(removeQueries: boolean): Promise<void> {
-    await clearStore();
-    if (removeQueries) await removeSavedQueries();
+  /** True once per change of account, so a signed-out page's minute checks say nothing. */
+  function isNewSession(account: string | null): boolean {
+    if (lastSession === account) return false;
+    lastSession = account;
+    return true;
   }
 
   function pruneRecent(copies: StoredCopy[], account: string): StoredCopy[] {
@@ -198,16 +217,13 @@ export function createSavedCopies({
 
     if (kept.account === "session") {
       const account = data as Account | null;
-      if (account === null) {
-        await clearData(true);
-        return;
-      }
       if (!account || !isString(account.id) || !isString(account.email)) return;
+      if (held) return;
       // A tab still showing another account neither saves nor clears: the tab that became this
       // account already cleared the old one's copies, and these may now be its (AC-010.7).
       if (page && page.id !== account.id) return;
-      if (savedAccountId !== null && savedAccountId !== account.id) await clearData(true);
-      held = false;
+      // Another tab may have left an account's copies here that this one never loaded.
+      if (savedAccountId !== account.id) await store.clearSaved(account.id);
       savedAccountId = account.id;
       const zone = savedAccount?.id === account.id ? savedAccount.timeZone : localZone();
       savedAccount = { id: account.id, email: account.email, timeZone: zone };
@@ -231,6 +247,7 @@ export function createSavedCopies({
     if (!page || page.id !== account) return;
     if (savedAccountId !== null && savedAccountId !== account) return;
     if (savedAccountId === null) {
+      await store.clearSaved(account);
       savedAccountId = account;
       savedAccount = { id: account, email: page.email, timeZone: localZone() };
       await store.setMeta("account", savedAccount);
@@ -332,7 +349,8 @@ export function createSavedCopies({
         todayRaw !== undefined ||
         newestRaw !== undefined
       ) {
-        await clearData(false);
+        dropWrites();
+        await store.clearSaved(null);
       }
       return null;
     }
@@ -343,7 +361,8 @@ export function createSavedCopies({
     if (answered && answered.dataUpdatedAt > 0) {
       const live = answered.data;
       if (!live || live.id !== account.id) {
-        await clearData(false);
+        dropWrites();
+        await store.clearSaved(null);
         return null;
       }
     }
@@ -376,13 +395,10 @@ export function createSavedCopies({
 
     const session = client.getQueryData<Account | null>(["session"]);
     if (!session || session.id !== account.id) {
-      client.setQueryData(
-        ["session"],
-        { id: account.id, email: account.email },
-        {
-          updatedAt: newestLoadedAt || newest,
-        },
-      );
+      const updatedAt = newestLoadedAt || newest;
+      client.setQueryData(["session"], { id: account.id, email: account.email }, { updatedAt });
+      // Made here, so it must never pass for the server naming this account.
+      loadedStamps.set('["session"]', updatedAt);
     }
     return account;
   }
@@ -395,16 +411,32 @@ export function createSavedCopies({
     if (queryKey.length === 1 && queryKey[0] === "session") {
       const account = data as Account | null;
       if (account === null) {
-        // Held from now, not from when the clearing ends: a screen's query that starts loading
-        // meanwhile would otherwise look like a fresh answer and put its copy back.
-        held = true;
-        const token = generation;
-        void serial(async () => {
-          if (token !== generation) return;
-          await clearData(true);
-        }).catch(() => undefined);
+        endAccount();
+        // A check sent before this answer may still name the account. Without `revert: false`,
+        // cancelling it would itself put that account back.
+        if (client.getQueryState(queryKey)?.fetchStatus === "fetching") {
+          void client.cancelQueries(sessionFilter, { revert: false });
+        }
+        removeSavedQueries();
+        const tell = isNewSession(null);
+        void clearStore()
+          .then(() => {
+            if (tell) channel?.post(null);
+          })
+          .catch(() => undefined);
         return;
       }
+      if (loadedStamps.get(noted) === dataUpdatedAt) return;
+      if (!account || !isString(account.id)) return;
+      const page = pageAccount();
+      if (page && page.id !== account.id) return;
+      // Released here and not by the write below, which a clear can cancel.
+      held = false;
+      if (savedAccountId !== null && savedAccountId !== account.id) {
+        dropWrites();
+        removeSavedQueries(account.id);
+      }
+      if (isNewSession(account.id)) channel?.post(account.id);
     }
     const kept = keptKeyOf(queryKey);
     if (!kept) return;
@@ -422,15 +454,20 @@ export function createSavedCopies({
     start(): void {
       if (unsubscribe) return;
       stopListening =
-        channel?.listen(() => {
-          // Another tab confirmed a sign-out and cleared the device: save nothing more until a
-          // session answer names an account. This tab learns of it at its next request (AC-001.12).
-          held = true;
-          generation += 1;
-          savedAccountId = null;
-          savedAccount = null;
-          lastWritten.clear();
-          cancelTimers();
+        channel?.listen((account) => {
+          lastSession = account;
+          if (account === null || pageAccount()?.id !== account) {
+            // Save nothing more until a new session answer names this page's account. A check
+            // already on its way may name the old one, so it is asked again.
+            endAccount();
+            if (client.getQueryState(["session"])?.fetchStatus === "fetching") {
+              void client
+                .cancelQueries(sessionFilter)
+                .then(() => client.invalidateQueries(sessionFilter));
+            }
+          }
+          // A write of this tab's may have landed after the other tab cleared.
+          void clearStore(account).catch(() => undefined);
         }) ?? null;
       unsubscribe = client.getQueryCache().subscribe((event) => {
         if (event.type !== "updated" && event.type !== "added") return;
@@ -447,8 +484,24 @@ export function createSavedCopies({
     },
     /** AC-010.4 and AC-010.7: removes every saved copy and the saved account from the device. */
     async clear(): Promise<void> {
-      await serial(() => clearData(true));
-      channel?.post();
+      endAccount();
+      lastSession = null;
+      // A check sent before the sign-out may still name the account.
+      void client.cancelQueries(sessionFilter);
+      await clearStore();
+      if (held) removeSavedQueries();
+      channel?.post(null);
+    },
+    /**
+     * AC-010.7: the server says the session ended. Resolves once the device is clear. The screens'
+     * queries go later, with the null answer: removed now, mounted screens would ask again.
+     */
+    async ended(): Promise<void> {
+      endAccount();
+      const tell = isNewSession(null);
+      // A device that can't be cleared must still be able to reach sign-in.
+      await clearStore().catch(() => undefined);
+      if (tell) channel?.post(null);
     },
     /** The saved account loaded at start or written since, for the offline screens. */
     accountNow: (): StoredAccount | null => savedAccount,
@@ -462,9 +515,13 @@ function browserCopiesChannel(): CopiesChannel | undefined {
   if (typeof BroadcastChannel === "undefined") return undefined;
   const bus = new BroadcastChannel("taskapp-copies");
   return {
-    post: () => bus.postMessage("signed-out"),
+    post: (account) => bus.postMessage({ account }),
     listen(listener) {
-      const heard = () => listener();
+      // Anything unreadable, such as an older tab's message, counts as signed out.
+      const heard = (event: MessageEvent) => {
+        const account = (event.data as { account?: unknown } | null)?.account;
+        listener(isString(account) ? account : null);
+      };
       bus.addEventListener("message", heard);
       return () => bus.removeEventListener("message", heard);
     },
@@ -488,6 +545,7 @@ export function loadSavedCopies(): Promise<StoredAccount | null> {
 }
 
 export function startSavedCopies(): void {
+  whenSessionEnds(() => savedCopies.ended());
   savedCopies.start();
 }
 

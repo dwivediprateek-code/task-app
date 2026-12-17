@@ -34,9 +34,23 @@ export type SessionState =
   | { kind: "signed-in"; account: Account }
   | { kind: "other-account"; account: Account };
 
-async function fetchSession(): Promise<Account | null> {
-  const answer = await request("/api/session", sessionAnswer);
+let sessionEnded: () => Promise<void> = async () => undefined;
+
+/** AC-010.7: what has to finish before a signed-out answer may show the sign-in screen. */
+export function whenSessionEnds(handler: () => Promise<void>): void {
+  sessionEnded = handler;
+}
+
+export async function fetchSession({ signal }: { signal: AbortSignal }): Promise<Account | null> {
+  const answer = await request("/api/session", sessionAnswer, { signal });
+  // A check that was cancelled is out of date: it neither names the account nor ends one.
+  signal.throwIfAborted();
   if (!answer.ok) throw new Error("The server didn't answer");
+  if (answer.data.account === null) {
+    // Closing the page once sign-in shows must not leave copies an offline reopen would show.
+    await sessionEnded();
+    return null;
+  }
   if (!pageAccount) pageAccount = answer.data.account;
   return answer.data.account;
 }

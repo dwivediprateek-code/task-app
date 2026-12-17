@@ -41,6 +41,11 @@ export type DeviceStore = {
   putCopy: (copy: StoredCopy) => Promise<void>;
   deleteCopy: (account: string, key: string) => Promise<void>;
   clearCopies: () => Promise<void>;
+  /**
+   * AC-010.7: removes the saved copies, the saved account and its day in one step, so a page that
+   * closes halfway can't leave some behind. With `keep`, that account's own stay.
+   */
+  clearSaved: (keep: string | null) => Promise<void>;
   getMeta: (name: string) => Promise<unknown>;
   setMeta: (name: string, value: unknown) => Promise<void>;
   deleteMeta: (name: string) => Promise<void>;
@@ -50,6 +55,12 @@ export type DeviceStore = {
 /** AC-010.2: oldest first, with the ID breaking a tie inside one millisecond. */
 export function compareThoughtOrder(a: StoredThought, b: StoredThought): number {
   return a.order - b.order || a.id.localeCompare(b.id);
+}
+
+const savedMeta = ["account", "today", "newestCopy"] as const;
+
+function isMetaFor(account: unknown, keep: string | null): boolean {
+  return keep !== null && (account as { id?: unknown } | null | undefined)?.id === keep;
 }
 
 function copyKey(account: string, key: string): string {
@@ -99,6 +110,11 @@ export function createMemoryStore(): DeviceStore {
     },
     async clearCopies() {
       copies.clear();
+    },
+    async clearSaved(keep) {
+      for (const [id, copy] of copies) if (copy.account !== keep) copies.delete(id);
+      if (isMetaFor(meta.get("account"), keep)) return;
+      for (const name of savedMeta) meta.delete(name);
     },
     async getMeta(name) {
       return meta.get(name);
@@ -194,6 +210,21 @@ export async function openIdbStore(): Promise<DeviceStore> {
     },
     async clearCopies() {
       await database.clear("copies");
+    },
+    async clearSaved(keep) {
+      const tx = database.transaction(["copies", "meta"], "readwrite");
+      const copies = tx.objectStore("copies");
+      const meta = tx.objectStore("meta");
+      if (keep === null) await copies.clear();
+      else {
+        for (const key of await copies.getAllKeys()) {
+          if (key[0] !== keep) await copies.delete(key);
+        }
+      }
+      if (!isMetaFor(await meta.get("account"), keep)) {
+        for (const name of savedMeta) await meta.delete(name);
+      }
+      await tx.done;
     },
     async getMeta(name) {
       return database.get("meta", name);
@@ -328,6 +359,7 @@ export function createResilientDeviceStore(
     putCopy: (copy) => runCopyWrite((inner) => inner.putCopy(copy)),
     deleteCopy: (account, key) => run((inner) => inner.deleteCopy(account, key)),
     clearCopies: () => run((inner) => inner.clearCopies()),
+    clearSaved: (keep) => run((inner) => inner.clearSaved(keep)),
     getMeta: (name) => run((inner) => inner.getMeta(name)),
     setMeta: (name, value) => run((inner) => inner.setMeta(name, value)),
     deleteMeta: (name) => run((inner) => inner.deleteMeta(name)),
