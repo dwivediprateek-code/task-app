@@ -81,6 +81,11 @@ test("AC-011.2 and AC-011.3 Unsorted shows its count only when something is wait
   await expect(menu.locator(".count-pill")).toHaveText("1");
 });
 
+test("AC-011.2 and AC-011.3 the catch box has no resize grip", async ({ page }) => {
+  await signUpByHand(page);
+  await expect(page.getByLabel("Catch a thought")).toHaveCSS("resize", "none");
+});
+
 test("AC-011.2 Tab reaches the menu, then the catch box, then the screen", async ({
   page,
 }, testInfo) => {
