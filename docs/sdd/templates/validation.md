@@ -32,6 +32,8 @@ Model used, findings, and what was done about each.
 
 Screenshots compared side-by-side against `specs/product/screens.md` and the approved design reference (phone and desktop, light and dark). See `docs/sdd/design-craft.md` and `docs/sdd/ui-rules.md`.
 
+Only the rows that block (2, 5, 6, 7, 8, 10) can be Fail. Taste rows (1, 3, 4, 9) are Pass or Polish unless the owner says otherwise.
+
 | # | Criterion | Grade (Pass / Polish / Fail) | Notes |
 |---|---|---|---|
 | 1 | First-impression calm & clarity | | |

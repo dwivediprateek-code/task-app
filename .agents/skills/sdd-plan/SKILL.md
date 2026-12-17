@@ -12,7 +12,7 @@ The builder may be a smaller model that never saw this chat, so the plan must st
 3. Write `plan.md` from `docs/sdd/templates/plan.md`:
    - the approach, and the alternatives you rejected with reasons
    - data and API changes, with migration and rollback steps
-   - **Boy Scout rule:** if this feature touches any `src/` file already over 350 lines (or >10 React hooks), make Task 1 a pure, behaviour-preserving extraction commit before adding new behaviour
+   - **Boy Scout rule:** if this feature touches any `src/` file already over 350 lines (or >10 React hooks), make Task 1 a pure, behaviour-preserving extraction commit before adding new behaviour. Files listed in `scripts/baselines/file-size.json` may shrink but never grow
    - **tasks:** target **4–6 vertical tasks** (at most ~8), each a meaningful commit that leaves `--feature` checks green, naming its acceptance criteria, the files it touches and its targeted test file(s). Avoid over-slicing into 15–24 micro-tasks
    - **testing pyramid:** put combinatorial logic, edge cases, permissions, retries and time-zone rules in fast unit/server tests; reserve browser tests for core user journeys, touch/keyboard ergonomics, visual snapshots and browser-only behaviour (~5–10 browser tests per feature)
    - the test for every acceptance criterion, on every device on the `Devices:` line

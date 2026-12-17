@@ -26,10 +26,11 @@ description: Build an approved, planned feature task by task with small green co
 - the spec or plan turns out to be wrong. Say what you found, propose the spec change, and wait
 - the same check fails three times for reasons you can't explain. First start the "Stuck" model from `docs/sdd/models.md` with `delegate_task`, `role: "review"`: give it the failing output and the files involved, and ask what is wrong, without editing. Make the fix yourself. If the check still fails, stop and ask
 - you want to build something the spec doesn't mention
+- a check would pass only by raising a baseline in `scripts/baselines/`
 
 Never weaken, skip or delete a test to get a green check.
 
 ## Finish
 
-Run full `bash scripts/check.sh` once after every task is ticked. Commit everything, with every task ticked. Report what now works, the final check output, and anything you didn't do.
+Run full `bash scripts/check.sh` once after every task is ticked. If a check says a file is better than its baseline, run the command it prints to lock the gain in, and commit the baseline. Commit everything, with every task ticked. Report what now works, the final check output, and anything you didn't do.
 End with: reply **next** to have it tested and reviewed.
