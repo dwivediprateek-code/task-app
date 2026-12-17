@@ -21,6 +21,7 @@ import { PlaceButtons } from "../../ui/place-buttons.tsx";
 import { newProjectValue, ProjectSelect } from "../../ui/project-select.tsx";
 import { useMedia } from "../../ui/use-media.ts";
 import { useVisibleHeight } from "../../ui/visible-height.ts";
+import { WhoSwitch } from "./who-switch.tsx";
 import "./sorting.css";
 
 export function Sorting({
@@ -386,29 +387,7 @@ export function Sorting({
               ) : null}
             </div>
 
-            <fieldset className="sort-who">
-              <legend className="field-label">Who</legend>
-              <div className="segmented">
-                <label className="segmented-option">
-                  <input
-                    type="radio"
-                    name="who"
-                    checked={card.mode === "me"}
-                    onChange={() => sorting.setMode("me")}
-                  />
-                  <span>Me</span>
-                </label>
-                <label className="segmented-option">
-                  <input
-                    type="radio"
-                    name="who"
-                    checked={card.mode === "someone"}
-                    onChange={() => sorting.setMode("someone")}
-                  />
-                  <span>Someone else</span>
-                </label>
-              </div>
-            </fieldset>
+            <WhoSwitch mode={card.mode} />
 
             {card.mode === "someone" ? (
               <div className="field sort-field">

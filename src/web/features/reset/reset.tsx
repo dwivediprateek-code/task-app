@@ -21,26 +21,12 @@ import { useResetView } from "../../data/use-reset.ts";
 import { Button } from "../../ui/button.tsx";
 import { useMedia } from "../../ui/use-media.ts";
 import { ResetFinish } from "./finish.tsx";
+import { lastCardNotice } from "./last-card-notice.ts";
 import { movedOnElsewhere, type ResetNotice } from "./notice.ts";
 import { ResetStep } from "./step.tsx";
 import "./reset.css";
 
 type Ending = NonNullable<ResetView["ended"]>;
-
-/** AC-006.12: what happened to the last card of step 1, however it was answered. */
-const sortedWords = {
-  filed: "was filed",
-  later: "is kept for later",
-  done: "is done",
-  trashed: "is in Trash",
-} as const;
-
-function lastCardNotice(): ResetNotice | null {
-  const last = sorting.getSnapshot().lastFiled;
-  return last
-    ? { text: `${last.words} ${sortedWords[last.how]}.`, id: last.id, kind: "task" }
-    : null;
-}
 
 const stepMarks: Record<StepResult, string> = {
   to_do: "",

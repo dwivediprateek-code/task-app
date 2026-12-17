@@ -35,7 +35,8 @@ Prefer boring, proven technology.
 When the owner types something like "add X", say which lane it is before doing anything.
 
 - **Fast Lane** (use `sdd-quickfix`, no spec): typos and copy, visual tweaks with no behaviour change, adding tests, patch-level dependency bumps.
-- **Needs Spec** (use `spec-feature`): everything else, including "small" changes to data, permissions, business rules or APIs. Run the mini-interview before writing code.
+- **Middle Lane** (use `sdd-bugfix`, no full feature spec): real bug fixes, regressions, flaky tests and small behaviour corrections (requires failing repro test first, targeted checks, Neon review if risky, and spec sync if the spec had a gap).
+- **Needs Spec** (use `spec-feature`): new user-facing capability, data/migration changes, permissions, auth or API contract changes. Run the mini-interview before writing code.
 
 If unsure, it needs a spec.
 
@@ -53,6 +54,8 @@ If unsure, it needs a spec.
 | Build | `sdd-implement` | Small green commits on `feat/NNN-slug` |
 | Prove it works | `sdd-validate` | `validation.md` filled in |
 | Wrap up and merge | `sdd-replan` | Records updated, feature merged |
+| Whole-product visual polish | `sdd-polish` | Cross-screen craft pass + refreshed snapshots |
+| Bug fix (middle lane) | `sdd-bugfix` | Failing repro test, fix, risky review, spec sync |
 | Record a decision | `sdd-adr` | `docs/adr/NNNN-slug.md` |
 
 Feature status: `Draft → Approved → Implementing → Validated → Done`. Only the owner can freeze the product spec, approve a feature, agree a plan or accept a merge.
@@ -63,13 +66,16 @@ Feature status: `Draft → Approved → Implementing → Validated → Done`. On
 - `specs/interview/`: coverage map, decision log, open questions. Read these to resume an interview
 - `specs/features/NNN-slug/`: one folder per feature
 - `specs/`: `mission.md`, `tech-stack.md`, `roadmap.md`, `architecture.md`, `conventions.md`, `glossary.md`, `risks.md`, `traceability.md`
-- `docs/sdd/templates/`: the shape of each file. Leave out sections that don't apply, and split files past about 200 lines
+- `docs/sdd/`: tool-independent rules (`design-craft.md`, `ui-rules.md`, `react-rules.md`, `security-rules.md`, `models.md`) and `templates/` for each spec file. Leave out sections that don't apply, and split files past about 200 lines
 
 These files appear as the workflow creates them. Read only what the task needs: start with the feature folder, then follow its links.
 
 ## Commands
 
-- `bash scripts/check.sh`: the one check command. Hooks and CI run the same thing
+- `bash scripts/check.sh`: full check (end of build, validation, CI; 2 primary browsers locally, all 4 with `PW_ALL_BROWSERS=1` or in CI)
+- `bash scripts/check.sh --fast`: static checks only — lint, types, boundaries, secrets, ruled-out words (~10s, pre-commit)
+- `bash scripts/check.sh --feature <test-paths...>`: `--fast` plus only the named Vitest and/or Playwright test files (per-task during build)
+- `node scripts/check-tokens.mjs --dir src/web`: CSS token linter (ready to wire into `--fast` once feature 011 migrates raw CSS)
 - `bash scripts/spec-gate.sh`: only the spec gate
 - `bash scripts/next-step.sh`: what the workflow needs next
 - `bash scripts/preview-link.sh on <port>`: a private link to a local server, for the owner's own devices. Use this script instead of calling `tailscale serve`, which can replace other apps' links

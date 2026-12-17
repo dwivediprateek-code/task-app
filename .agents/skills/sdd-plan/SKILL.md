@@ -8,16 +8,19 @@ description: Turn an approved feature spec into an implementation plan with smal
 The builder may be a smaller model that never saw this chat, so the plan must stand on its own.
 
 1. Read `specs/features/NNN-slug/requirements.md`. If it isn't Approved, or Open questions isn't empty, stop.
-2. Read `specs/architecture.md`, `specs/conventions.md`, `specs/tech-stack.md`, related ADRs, and the code the feature will touch.
+2. Read `specs/architecture.md`, `specs/conventions.md`, `specs/tech-stack.md`, `docs/sdd/react-rules.md`, related ADRs, and the code the feature will touch.
 3. Write `plan.md` from `docs/sdd/templates/plan.md`:
    - the approach, and the alternatives you rejected with reasons
    - data and API changes, with migration and rollback steps
-   - tasks, each one small commit that leaves the check green, naming its acceptance criteria and the files it touches
+   - **Boy Scout rule:** if this feature touches any `src/` file already over 350 lines (or >10 React hooks), make Task 1 a pure, behaviour-preserving extraction commit before adding new behaviour. Files listed in `scripts/baselines/file-size.json` may shrink but never grow
+   - **tasks:** target **4–6 vertical tasks** (at most ~8), each a meaningful commit that leaves `--feature` checks green, naming its acceptance criteria, the files it touches and its targeted test file(s). Avoid over-slicing into 15–24 micro-tasks
+   - **testing pyramid:** put combinatorial logic, edge cases, permissions, retries and time-zone rules in fast unit/server tests; reserve browser tests for core user journeys, touch/keyboard ergonomics, visual snapshots and browser-only behaviour (~5–10 browser tests per feature)
    - the test for every acceptance criterion, on every device on the `Devices:` line
    - where the implementer must stop and ask
 4. Create `validation.md` from its template, with empty results for every criterion and device.
 5. If planning shows the spec is wrong or incomplete, stop and fix the spec first.
-6. Send the owner the approach in five lines, the risks, and any one-way door as a question in the format in `docs/sdd/recommendation-format.md`. Don't paste the task list. Link to it.
-7. When they agree, set `Status: Agreed` in `plan.md`, record one-way doors with `sdd-adr`, and commit the feature folder on the main branch.
+6. **Plan review.** Start the independent reviewer from `docs/sdd/models.md` with `delegate_task`, `role: "review"`. Give it `requirements.md`, `plan.md` and `specs/architecture.md` only. Ask, with section and line: does every criterion have a task and a test on every device, are data changes reversible, does anything contradict the architecture, and what is likely to go wrong. Ask it not to edit. Fix what holds up; in step 7, say in one line what the review changed.
+7. Send the owner the approach in five lines, the risks, and any one-way door as a question in the format in `docs/sdd/recommendation-format.md`. Don't paste the task list. Link to it.
+8. When they agree, set `Status: Agreed` in `plan.md`, record one-way doors with `sdd-adr`, and commit the feature folder on the main branch.
 
 End with: reply **next** to build it. If they approved the plan and said "next" together, start it.

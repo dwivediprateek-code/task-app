@@ -1242,3 +1242,12 @@ After the spec is frozen, change notes go here too.
 - **Why:** The smallest change that keeps both the line's buttons and the question's answers reachable, with no words changed and the question still in view above the menu.
 - **Date:** 2026-12-17
 - **Affects:** feature 011, AC-011.4, AC-004.6, AC-006.9
+
+## D-134 · Tooling · Cheap
+
+- **Question:** Main gave feature 011 the kit's token check after this branch had already built its own, `scripts/check-look.ts`. Which one runs?
+- **Answer:** Both, as two quick steps. The kit's check is "look tokens", with no baseline, because every stylesheet already passes it. The branch's check stays as "look tokens, strict".
+- **Decided by:** Default
+- **Why:** The branch's check catches what the kit's misses (the `font` shorthand, a raw value after a token, values over several lines), both take under a second, and removing it would mean deleting files without asking. Drop either later in one line.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.12

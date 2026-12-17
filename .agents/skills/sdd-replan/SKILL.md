@@ -25,8 +25,10 @@ Commit the records together with a `Spec: NNN` trailer.
 ## 2. Merge, when the owner says so
 
 1. Set `Status: Done` in `requirements.md` and commit.
-2. Bring the main branch into the feature branch if it moved, and run `bash scripts/check.sh`.
-3. Merge into the main branch with `--no-ff`, then run the check there. If it fails, undo your merge and say what broke.
+2. Check if the main branch moved since validation:
+   - If main moved with code changes, merge main into the feature branch and run full `bash scripts/check.sh`.
+   - If main did not move (or only added unrelated docs), skip the redundant full rerun — `bash scripts/check.sh --fast` is enough.
+3. Merge into the main branch with `--no-ff`, then run `bash scripts/check.sh --fast` on main (full matrix runs in CI on push; only run full `check.sh` on main if step 2 had conflicts). If it fails, undo your merge and say what broke.
 4. Push only if they said "merge and push". Then watch CI and report the result.
 5. Restart the preview from the main branch, so the link shows the merged version.
 

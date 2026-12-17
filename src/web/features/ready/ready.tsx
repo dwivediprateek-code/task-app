@@ -1,8 +1,8 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { useLocation } from "react-router";
 import { dueMark } from "../../../shared/dates.ts";
 import { messages } from "../../../shared/messages.ts";
-import { hiddenInLater, leftProject, orderProjects } from "../../../shared/projects.ts";
+import { hiddenInLater, leftProject } from "../../../shared/projects.ts";
 import { compareReady, groupByPlace } from "../../../shared/ready.ts";
 import { useConnection } from "../../data/connection.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
@@ -18,11 +18,11 @@ import { useUnsorted } from "../../data/use-unsorted.ts";
 import { whatsNext } from "../../data/whats-next.ts";
 import { Button } from "../../ui/button.tsx";
 import { DueWords } from "../../ui/date-words.tsx";
-import { ProjectRow } from "../../ui/project-row.tsx";
 import { TickRow } from "../../ui/tick-row.tsx";
 import "../../ui/count-pill.css";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { useMedia } from "../../ui/use-media.ts";
+import { ReadyEmpty } from "./ready-empty.tsx";
 import { ResetLine } from "./reset-line.tsx";
 import { WhatsNext } from "./whats-next.tsx";
 import "./ready.css";
@@ -259,39 +259,7 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
           )
         ) : null}
 
-        {ready.data && places.data && nothing ? (
-          <>
-            <div className="ready-empty">
-              <p>Nothing is ready</p>
-              {loose > 0 ? (
-                // AC-002.10: sorting is the most useful next move when there are loose ends.
-                <Link className="button button-primary" to="/sort">
-                  Start sorting
-                </Link>
-              ) : (
-                <>
-                  <p>Add whatever is on your mind</p>
-                  <Link className="button button-primary" to="/unsorted">
-                    Catch a thought
-                  </Link>
-                </>
-              )}
-            </div>
-            {active.length > 0 ? (
-              // AC-004.7: with nothing ready, the projects that need a next step lead the way.
-              // A label rather than aria-labelledby: Firefox's screen-reader tree crashes on the
-              // IDREF when this section appears with nothing else on the page.
-              <section className="ready-projects" aria-label="Projects">
-                <h2>Projects</h2>
-                <ul className="projects-items">
-                  {orderProjects(active).map((project) => (
-                    <ProjectRow key={project.id} project={project} />
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-          </>
-        ) : null}
+        {ready.data && places.data && nothing ? <ReadyEmpty loose={loose} active={active} /> : null}
 
         {groups.length > 0 && wide ? (
           // biome-ignore lint/a11y/noNoninteractiveTabindex: AC-002.7 scrolls sideways by keyboard.

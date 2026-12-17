@@ -33,7 +33,9 @@ Nobody else can make four of those decisions: freezing the spec, approving a fea
 | Type | When |
 |---|---|
 | `$spec-feature add reminders` | You want something new or different |
-| `$sdd-quickfix` | Typos, colours and other changes that don't alter behaviour |
+| `$sdd-bugfix` | A real bug, regression or flaky test (middle lane: repro test first, risky review) |
+| `$sdd-quickfix` | Typos, copy and tiny changes that don't alter behaviour |
+| `$sdd-polish` | Pre-launch whole-product visual and micro-interaction cohesion pass |
 | `$spec-review` | You want another model to look for gaps in a spec |
 | `$sdd-adr` | You want a decision recorded |
 
@@ -66,15 +68,19 @@ Each phase gets a fresh thread, because long chats lose details. Every phase rea
 
 | Agent | Rules | Skills |
 |---|---|---|
-| Claude Code | `CLAUDE.md`, which imports `AGENTS.md` | `.claude/skills/`, linked to `.agents/skills/` |
-| OpenCode | `AGENTS.md` | `.agents/skills/` |
+| Claude Code | `CLAUDE.md` → `AGENTS.md` + `docs/sdd/*.md` | `.claude/skills/`, linked to `.agents/skills/` |
+| OpenCode | `AGENTS.md` + `docs/sdd/*.md` | `.agents/skills/` |
+| Antigravity | `AGENTS.md` + `docs/sdd/*.md` (explicit paths in skills) | `.agents/skills/` |
 
-Edit skills in `.agents/skills/` only. If a new skill doesn't show up under `$`, use **Restart agent session** in the command palette.
+Edit skills in `.agents/skills/` and rules in `docs/sdd/` only. To sync kit updates into an existing product repo, run `bash scripts/sdd-sync.sh ~/Code/<product>` from `~/Code/sandbox`. If a new skill doesn't show up under `$`, use **Restart agent session** in the command palette.
 
 ## What the checks do and don't cover
 
-`bash scripts/check.sh` is the one command that the agents, the hooks and CI run.
+`bash scripts/check.sh` is the one command that the agents, the hooks and CI run, in three speeds:
 
-- From day one it runs the spec gate.
-- Formatting, types, tests and security checks arrive with the foundation, because they depend on the tech. Until then `feat/` branches fail.
+- `--fast` (~10s, pre-commit): spec gate, formatting, lint, types, boundaries, secrets, token and file size checks.
+- `--feature <tests>` (~30–60s, per task while building): `--fast` plus only the test files for the current task.
+- Full (end of build, validation and CI): everything, with 2 primary browsers locally and all 4 in parallel CI shards.
+- Formatting, design-system checks (tokens, contrast, visual snapshots), types, tests and security checks arrive with the foundation, because they depend on the tech. Until then `feat/` branches fail.
+- **Baselines.** An existing product adopts the token and file size checks with a baseline in `scripts/baselines/`. Old problems pass, new ones fail, and the numbers only go down. Raising one needs your yes.
 - The gate reads status lines in files. It stops accidents, not an agent that edits the status, so glance at spec changes when you review.
