@@ -44,6 +44,32 @@ async function waitForCopy(
   await expect.poll(async () => predicate(await copyData(page, key)), { timeout: 5000 }).toBe(true);
 }
 
+async function waitForSavedTimeZone(
+  page: import("@playwright/test").Page,
+  timeZone: string,
+): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<unknown>((resolve, reject) => {
+            const request = indexedDB.open("taskapp");
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              const database = request.result;
+              const get = database.transaction("meta").objectStore("meta").get("account");
+              get.onsuccess = () => {
+                resolve((get.result as { timeZone?: string } | undefined)?.timeZone);
+                database.close();
+              };
+              get.onerror = () => reject(get.error);
+            };
+          }),
+      ),
+    )
+    .toBe(timeZone);
+}
+
 async function seedTimes(
   page: import("@playwright/test").Page,
   options: { loadedAt: number; today: string; timeZone: string; key?: unknown[] },
@@ -118,6 +144,8 @@ test.describe("on a device whose clock is in UTC", () => {
     await page.goto("/ready");
     await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
     await waitForCopy(page, ["tasks", "ready", accountId]);
+    // Going offline before the new zone is saved on the device would leave the line in UTC.
+    await waitForSavedTimeZone(page, "Asia/Kolkata");
 
     await context.route("**/api/**", (route) => route.abort());
     await page.goto("/ready");
@@ -162,26 +190,7 @@ test("AC-010.6 the offline line uses the account's time zone without Settings ev
   await page.goto("/ready");
   await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
   await waitForCopy(page, ["tasks", "ready", accountId]);
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<unknown>((resolve, reject) => {
-            const request = indexedDB.open("taskapp");
-            request.onerror = () => reject(request.error);
-            request.onsuccess = () => {
-              const database = request.result;
-              const get = database.transaction("meta").objectStore("meta").get("account");
-              get.onsuccess = () => {
-                resolve((get.result as { timeZone?: string } | undefined)?.timeZone);
-                database.close();
-              };
-              get.onerror = () => reject(get.error);
-            };
-          }),
-      ),
-    )
-    .toBe("Pacific/Auckland");
+  await waitForSavedTimeZone(page, "Pacific/Auckland");
 
   await context.route("**/api/**", (route) => route.abort());
   await page.reload();

@@ -111,3 +111,29 @@ test("the lists stay where they are when the counts arrive", async ({ page }) =>
   await expect(page.getByRole("link", { name: "With others 0" })).toBeVisible();
   expect((await settings.boundingBox())?.y).toBe(before?.y);
 });
+
+test("AC-011.2 More is the current menu item on every screen that lives under it", async ({
+  page,
+}) => {
+  await signUpByHand(page);
+  const menu = page.getByRole("navigation", { name: "Main" });
+  const more = menu.getByRole("link", { name: "More" });
+  const paths = [
+    "/more",
+    "/with-others",
+    "/later",
+    "/coming-back",
+    "/done",
+    "/trash",
+    "/settings",
+    "/reset",
+  ];
+  for (const path of paths) {
+    await page.goto(path);
+    await expect(more, path).toHaveAttribute("aria-current", "page");
+    await expect(menu.locator("[aria-current]"), path).toHaveCount(1);
+  }
+
+  await page.goto("/ready");
+  await expect(more).not.toHaveAttribute("aria-current", "page");
+});
