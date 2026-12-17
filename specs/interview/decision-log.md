@@ -1222,3 +1222,14 @@ After the spec is frozen, change notes go here too.
 - **Why:** Where the two differ the spec wins (plan 011, stop points), and half-strength words on a place colour fall under 4.5 to 1. Either is a small change if the owner prefers otherwise.
 - **Date:** 2026-12-17
 - **Affects:** feature 011, AC-011.4
+
+## D-132 · Design · Cheap
+
+**Changes D-131 for dates only.**
+
+- **Question:** On Ready, is a due or overdue date plain ink words or the picture's dark tag?
+- **Answer:** The picture's tag: ink background, white words, small rounded corners, as in "Due today". It keeps its words ("due today", "overdue"), so colour is not the only signal. A ticked task's words stay struck through in full-strength ink (D-131).
+- **Decided by:** Owner accepted the recommendation ("go", at milestone 2)
+- **Why:** The tag is far above 4.5 to 1, stands out when scanning, and keeps project and date on one line in desktop columns. AC-011.4's "ink, not grey" was there to rule out grey text, not tags.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.4
