@@ -116,9 +116,6 @@
   --font:
     "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
-
-  /* The old names stay until task 12, so screens that aren't converted yet don't break. */
-  --paper: var(--palette-paper);
 }
 
 *,

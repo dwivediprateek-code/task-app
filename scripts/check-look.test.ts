@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { checkLook, declarationsOf, problemsInSheet, readAllowlist } from "./check-look.ts";
+import { checkLook, declarationsOf, problemsInSheet } from "./check-look.ts";
 
 const sheet = (css: string, path = "src/web/ui/example.css") => ({ path, css });
 
 describe("the look check (AC-011.12)", () => {
   it("fails a file with a hex colour", () => {
-    const problems = checkLook([sheet(".a { color: #fff; }")], []);
+    const problems = checkLook([sheet(".a { color: #fff; }")]);
     expect(problems).toHaveLength(1);
     expect(problems[0]?.message).toContain("raw colour");
   });
 
   it("passes a file that uses a token", () => {
-    expect(
-      checkLook([sheet(".a { color: var(--text); background: var(--surface); }")], []),
-    ).toEqual([]);
+    expect(checkLook([sheet(".a { color: var(--text); background: var(--surface); }")])).toEqual(
+      [],
+    );
   });
 
   it("fails rgb, hsl and named colours, but not transparent, currentColor or a token that holds a colour name", () => {
@@ -86,21 +86,17 @@ describe("the look check (AC-011.12)", () => {
   });
 
   it("skips tokens.css", () => {
-    expect(checkLook([sheet(":root { --x: #fff; }", "src/web/ui/tokens.css")], [])).toEqual([]);
+    expect(checkLook([sheet(":root { --x: #fff; }", "src/web/ui/tokens.css")])).toEqual([]);
   });
 
-  it("skips an allowlisted file, but fails once that file is clean or gone", () => {
-    const dirty = sheet(".a { color: #fff; }", "src/web/old.css");
-    const clean = sheet(".a { color: var(--text); }", "src/web/new.css");
-    expect(checkLook([dirty], ["src/web/old.css"])).toEqual([]);
-    expect(checkLook([clean], ["src/web/new.css"])[0]?.message).toContain("Remove it");
-    expect(checkLook([clean], ["src/web/gone.css"])[0]?.message).toContain("Remove it");
-  });
-
-  it("reads the allowlist without comments and blank lines", () => {
-    expect(readAllowlist("# why\n\nsrc/a.css # note\nsrc/b.css\n")).toEqual([
-      "src/a.css",
-      "src/b.css",
+  it("checks every other stylesheet, with no list of exceptions", () => {
+    const problems = checkLook([
+      sheet(".a { color: #fff; }", "src/web/features/settings/settings.css"),
+      sheet(".a { border-radius: 6px; }", "src/web/ui/anything.css"),
+    ]);
+    expect(problems.map((problem) => problem.path)).toEqual([
+      "src/web/features/settings/settings.css",
+      "src/web/ui/anything.css",
     ]);
   });
 });

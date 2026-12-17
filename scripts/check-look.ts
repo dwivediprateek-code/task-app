@@ -1,9 +1,5 @@
 // AC-011.12: only src/web/ui/tokens.css may hold a raw colour, corner size or font size. Every
 // other stylesheet uses the token names, so the look can't drift away from the picture again.
-//
-// scripts/look-allowlist.txt lists the stylesheets not yet converted. Each task of feature 011
-// removes the files it converts, and the list must be empty by the last task. A listed file that
-// is already clean fails too, so the list never goes stale.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -276,31 +272,9 @@ export function problemsInSheet({ path, css }: Sheet): Problem[] {
   return problems;
 }
 
-/** Sheets outside the tokens file, minus the listed ones, must be clean. Listed ones must not be. */
-export function checkLook(sheets: Sheet[], allowlist: string[]): Problem[] {
-  const listed = new Set(allowlist);
-  const problems: Problem[] = [];
-  const paths = new Set(sheets.map((sheet) => sheet.path));
-  for (const path of listed) {
-    if (!paths.has(path)) {
-      problems.push({ path, message: "is on the allowlist but isn't a stylesheet. Remove it" });
-    }
-  }
-  for (const sheet of sheets) {
-    if (sheet.path === TOKENS) continue;
-    const found = problemsInSheet(sheet);
-    if (listed.has(sheet.path)) {
-      if (found.length === 0) {
-        problems.push({
-          path: sheet.path,
-          message: "is clean now. Remove it from scripts/look-allowlist.txt",
-        });
-      }
-    } else {
-      problems.push(...found);
-    }
-  }
-  return problems;
+/** Every stylesheet except the tokens file must be clean. */
+export function checkLook(sheets: Sheet[]): Problem[] {
+  return sheets.filter((sheet) => sheet.path !== TOKENS).flatMap(problemsInSheet);
 }
 
 function stylesheets(folder: string, root: string): string[] {
@@ -313,26 +287,13 @@ function stylesheets(folder: string, root: string): string[] {
   return out.sort();
 }
 
-export function readAllowlist(text: string): string[] {
-  return text
-    .split("\n")
-    .map((line) => line.replace(/#.*/, "").trim())
-    .filter(Boolean);
-}
-
 function main() {
   const root = join(import.meta.dirname, "..");
   const sheets = stylesheets(join(root, "src/web"), root).map((path) => ({
     path,
     css: readFileSync(join(root, path), "utf8"),
   }));
-  let allowlist: string[] = [];
-  try {
-    allowlist = readAllowlist(readFileSync(join(root, "scripts/look-allowlist.txt"), "utf8"));
-  } catch {
-    // The list is gone once every stylesheet is converted (task 12 of feature 011).
-  }
-  const problems = checkLook(sheets, allowlist);
+  const problems = checkLook(sheets);
   for (const problem of problems) console.error(`look: ${problem.path}: ${problem.message}`);
   if (problems.length > 0) {
     console.error(
@@ -340,7 +301,7 @@ function main() {
     );
     process.exit(1);
   }
-  console.log(`look: ok (${sheets.length} stylesheets, ${allowlist.length} not yet converted)`);
+  console.log(`look: ok (${sheets.length} stylesheets)`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();
