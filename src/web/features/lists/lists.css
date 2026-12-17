@@ -1,109 +1,52 @@
-.list-screen h1 {
-  margin: 0.5rem 0 1rem;
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
-  letter-spacing: -0.02em;
-}
-
-.list-items {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
+/* AC-011.6: the rows themselves are drawn by ui/rows.css. This arranges what a row holds. */
 .list-item {
   display: grid;
-  gap: 0.35rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid #d8dde3;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.list-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.list-words {
-  display: inline-flex;
-  align-items: center;
-  min-height: calc(var(--touch) + 2px);
-  color: var(--ink);
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.list-meta,
 .list-days {
-  font-size: 0.9rem;
+  padding: 0 var(--space-3);
+  color: var(--text-quiet);
+  font-size: var(--text-s);
+}
+
+.list-days:empty {
+  display: none;
 }
 
 .list-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-3);
 }
 
-.list-edit {
-  display: inline-flex;
-  align-items: center;
-  min-height: calc(var(--touch) + 2px);
-  text-decoration: none;
+.list-actions:empty {
+  display: none;
 }
 
 .list-row-problem {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
   align-items: center;
-  padding: 0.5rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
-  color: #a3271c;
-  font-weight: 700;
+  margin: 0 var(--space-3) var(--space-3);
 }
 
 .list-notice {
-  margin: 0;
+  margin: 0 0 var(--space-3);
   font-weight: 700;
-}
-
-.list-stale {
-  margin: 0 0 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--yellow);
-  border-radius: 6px;
-  background: var(--yellow);
-  font-weight: 700;
-}
-
-.list-problem {
-  display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
-}
-
-.list-problem p,
-.list-empty p {
-  margin: 0;
 }
 
 .list-empty {
   display: grid;
   justify-items: start;
-  gap: 0.75rem;
-  padding: 1rem 0;
+  gap: var(--space-3);
+  max-width: 28rem;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
-.list-empty-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  padding: 0 0.5rem;
-  color: var(--ink);
-  font-weight: 700;
+.list-empty p {
+  margin: 0;
 }

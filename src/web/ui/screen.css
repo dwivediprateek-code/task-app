@@ -1,0 +1,56 @@
+/*
+ * AC-011.7: what every screen shares, so none has a type scale or a box of its own: headings as on
+ * Ready and sorting, links without the browser's blue, and the two boxes for something to know.
+ */
+:where(a) {
+  color: var(--text);
+}
+
+.app-main h1 {
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.app-main h2 {
+  font-size: var(--text-l);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+@media (min-width: 720px) {
+  .app-main h1 {
+    margin: 0 0 var(--space-5);
+    font-size: var(--text-xxl);
+  }
+}
+
+/* Something needs attention: ink on coral, with its words and its way out, as on the sort card. */
+:is(.thoughts-problem, .list-problem, .list-row-problem, .more-problem, .projects-problem) {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--attention);
+  color: var(--attention-text);
+  font-weight: 700;
+}
+
+:is(.thoughts-problem, .list-problem, .list-row-problem, .more-problem, .projects-problem) p {
+  margin: 0;
+}
+
+/* What is on the screen may be out of date: yellow, with its words. */
+:is(.thoughts-stale, .list-stale, .more-stale, .projects-stale) {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--yellow);
+  color: var(--place-text);
+  font-weight: 700;
+}

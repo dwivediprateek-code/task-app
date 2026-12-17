@@ -1,24 +1,28 @@
-.projects-items {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
-}
-
-.projects-item {
-  border-bottom: 1px solid #d8dde3;
-}
-
+/* AC-011.6: a project is one target across its whole row, in the shared card (ui/rows.css). */
 .project-link {
   display: grid;
-  gap: 0.25rem;
-  min-height: var(--touch);
-  padding: 0.6rem 0.25rem;
-  color: var(--ink);
+  gap: var(--space-1);
+  align-content: center;
+  min-height: calc(var(--touch) + 1px);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--text);
   text-decoration: none;
+}
+
+@media (hover: hover) {
+  .project-link:hover {
+    background: var(--surface);
+  }
+}
+
+.project-link:active {
+  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
 }
 
 .project-link[aria-current="page"] {
   background: var(--yellow);
+  color: var(--place-text);
 }
 
 .project-name {
@@ -27,10 +31,10 @@
 }
 
 .project-line {
-  font-size: 0.9rem;
+  font-size: var(--text-s);
 }
 
 .project-line-stuck {
-  color: #a3271c;
+  color: var(--error);
   font-weight: 700;
 }

@@ -212,7 +212,7 @@ export function ListScreen({
       {listData.data && listData.data.length === 0 ? (
         <div className="list-empty">
           <p>{empty}</p>
-          <Link className="list-empty-link" to={emptyLink.to}>
+          <Link className="button button-quiet list-empty-link" to={emptyLink.to}>
             {emptyLink.label}
           </Link>
         </div>
@@ -224,7 +224,7 @@ export function ListScreen({
           const name = placeName(task.placeId);
           return (
             <li className="list-item" key={task.id} data-list-task={task.id}>
-              <div className="list-row">
+              <div className="list-row row-area">
                 <Link
                   className="list-words"
                   to={task.kind === "project" ? `/projects/${task.id}` : `/tasks/${task.id}`}

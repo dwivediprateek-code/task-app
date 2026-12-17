@@ -3,77 +3,47 @@
   margin: 0 auto;
 }
 
-.projects h1 {
-  margin: 0.5rem 0 1rem;
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
-  letter-spacing: -0.02em;
-}
-
 .project-form {
   display: grid;
-  gap: 1rem;
-  margin: 1rem 0;
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
 }
 
 .project-form-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.projects-stale {
-  margin: 0 0 0.75rem;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--yellow);
-  border-radius: 6px;
-  background: var(--yellow);
-  font-weight: 700;
-}
-
-.projects-problem {
-  display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-  margin: 0 0 1rem;
-  padding: 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
-}
-
-.projects-problem p {
-  margin: 0;
+  gap: var(--space-2);
 }
 
 .project-back {
-  display: inline-flex;
-  align-items: center;
   min-width: var(--touch);
-  min-height: var(--touch);
-  font-weight: 700;
+  margin-bottom: var(--space-3);
 }
 
 .project-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  gap: var(--space-2) var(--space-4);
   align-items: center;
   justify-content: space-between;
 }
 
 .project-head h1 {
+  min-width: 0;
   margin: 0;
 }
 
 .project-done-when {
-  margin: 0.5rem 0 1rem;
+  margin: var(--space-2) 0 var(--space-4);
+  overflow-wrap: anywhere;
 }
 
 .project-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: center;
-  margin: 0.75rem 0;
+  margin: var(--space-3) 0 var(--space-4);
 }
 
 .project-state {
@@ -81,37 +51,36 @@
   font-weight: 700;
 }
 
-.project-tasks {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
+.project-group h2 {
+  margin: var(--space-4) 0 var(--space-2);
 }
 
-.project-task {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.6rem 0.25rem;
-  border-bottom: 1px solid #d8dde3;
+/* A Ready task on its project's page: the same tick row as on Ready, inside the shared card. */
+.project-tasks .ready-task {
+  border-bottom: 0;
 }
 
-.project-task-words {
-  display: inline-flex;
-  align-items: center;
-  min-height: calc(var(--touch) + 2px);
-  color: var(--ink);
-  font-weight: 700;
-  overflow-wrap: anywhere;
+.project-tasks .ready-row-text {
+  flex: 1;
 }
 
-.project-task-meta {
-  font-size: 0.9rem;
+.project-tasks .ready-words {
+  border-radius: var(--radius-control);
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .project-tasks .ready-words:hover {
+    background: var(--surface);
+  }
+}
+
+.project-tasks .ready-words:active {
+  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
 }
 
 .project-done {
-  margin-top: 1rem;
+  margin-top: var(--space-4);
 }
 
 .project-done summary {
@@ -126,13 +95,13 @@
   .projects-split {
     display: grid;
     grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
-    gap: 2rem;
+    gap: var(--space-6);
     align-items: start;
   }
 
   .project-page {
-    padding-left: 2rem;
-    border-left: 1px solid #d8dde3;
+    padding-left: var(--space-6);
+    border-left: 1px solid var(--line);
   }
 
   .projects-choose p {
@@ -161,7 +130,7 @@
 
 /* AC-004.1: a new project says in words that nothing is moving it yet. */
 .project-stuck {
-  margin: 0 0 1rem;
-  color: #a3271c;
+  margin: 0 0 var(--space-4);
+  color: var(--error);
   font-weight: 700;
 }

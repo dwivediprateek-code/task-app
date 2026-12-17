@@ -1,57 +1,15 @@
-.more h1 {
-  margin: 0.5rem 0 1rem;
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
-  letter-spacing: -0.02em;
-}
-
-.more-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
+/* AC-011.6: the rows are link rows in the shared outlined card (ui/rows.css). */
 .more-settings {
-  margin-top: 1.5rem;
+  margin-top: var(--space-5);
 }
 
-.more-list li {
-  border-bottom: 1px solid #d8dde3;
-}
-
-.more-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: var(--touch);
-  padding: 0.5rem 0.25rem;
-  color: var(--ink);
-  font-weight: 700;
+/* Yellow marks the list you came from, and its words go bold, so it isn't colour alone. */
+.more-link[aria-current="page"] {
+  background: var(--yellow);
+  color: var(--place-text);
+  font-weight: 800;
 }
 
 .more-count {
-  font-weight: 400;
-}
-
-.more-stale {
-  margin: 0 0 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--yellow);
-  border-radius: 6px;
-  background: var(--yellow);
-  font-weight: 700;
-}
-
-.more-problem {
-  display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-  margin: 0 0 1rem;
-  padding: 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
-}
-
-.more-problem p {
-  margin: 0;
+  --pill-bg: var(--surface);
 }

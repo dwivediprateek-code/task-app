@@ -272,7 +272,10 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
       <p className="visually-hidden" role="status" aria-live="polite">
         {announcement}
       </p>
-      <Link className={`project-back${fromReset ? " project-back-reset" : ""}`} to={cameFrom}>
+      <Link
+        className={`button button-quiet project-back${fromReset ? " project-back-reset" : ""}`}
+        to={cameFrom}
+      >
         {fromReset ? "Back" : "Projects"}
       </Link>
 
@@ -475,7 +478,11 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
                       );
                     }
                     return (
-                      <li className="project-task" data-project-task={task.id} key={task.id}>
+                      <li
+                        className="project-task row-area"
+                        data-project-task={task.id}
+                        key={task.id}
+                      >
                         <TaskWords task={task} from={from} />
                         <TaskMeta task={task} today={today} />
                         <DueWords dueOn={task.dueOn} today={today} />
@@ -496,7 +503,7 @@ export function ProjectPage({ accountId, id }: { accountId: string; id: string }
               <summary>Done ({doneTasks.length})</summary>
               <ul className="project-tasks">
                 {doneTasks.map((task) => (
-                  <li className="project-task" data-project-task={task.id} key={task.id}>
+                  <li className="project-task row-area" data-project-task={task.id} key={task.id}>
                     <TaskWords task={task} from={from} />
                   </li>
                 ))}

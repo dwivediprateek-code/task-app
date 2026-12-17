@@ -1,0 +1,107 @@
+/*
+ * AC-011.6 and AC-011.7: one look for every list of things that open. The rows sit in one outlined
+ * card with a line between them, and each row is a single target across its whole width.
+ */
+:is(.thoughts, .list-items, .more-list, .projects-items, .project-tasks) {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-1);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+
+:is(.thoughts, .list-items, .more-list, .projects-items, .project-tasks):empty {
+  display: none;
+}
+
+:is(.thoughts, .list-items, .more-list, .projects-items, .project-tasks) > li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* A row that is nothing but its link. */
+.row-link {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  /* One pixel over, as buttons do: Firefox can lay a 44-pixel box out a hair short. */
+  min-height: calc(var(--touch) + 1px);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+@media (hover: hover) {
+  a.row-link:hover {
+    background: var(--surface);
+  }
+}
+
+a.row-link:active {
+  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
+}
+
+/*
+ * A row with small words under its name. The name is the link, and it is stretched over the small
+ * words too, so a tap anywhere on them opens the row.
+ */
+.row-area {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--radius-control);
+}
+
+.row-area > a {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: calc(var(--touch) + 1px);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.row-area > a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-control);
+}
+
+.row-area > :not(a) {
+  padding: 0 var(--space-3);
+  color: var(--text-quiet);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+}
+
+.row-area > :not(a):last-child {
+  padding-bottom: var(--space-2);
+}
+
+.row-area > :empty {
+  display: none;
+}
+
+.row-area > .date-overdue {
+  color: var(--error);
+}
+
+@media (hover: hover) {
+  .row-area:has(> a:hover) {
+    background: var(--surface);
+  }
+}
+
+.row-area:has(> a:active) {
+  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
+}

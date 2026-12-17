@@ -1,8 +1,8 @@
 .date-words {
-  font-size: 0.9rem;
+  font-size: var(--text-s);
 }
 
 .date-overdue {
-  color: #a3271c;
+  color: var(--error);
   font-weight: 700;
 }

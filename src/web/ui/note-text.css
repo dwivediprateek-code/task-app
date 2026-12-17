@@ -4,11 +4,12 @@
   overflow-wrap: anywhere;
 }
 
+/* AC-011.6: a link inside a note is a link inside a sentence, so it keeps its underline. */
 .note-text a {
   display: inline-block;
   min-height: var(--touch);
   padding: 0 0.1rem;
-  color: var(--ink);
+  color: var(--text);
   font-weight: 700;
   vertical-align: middle;
 }

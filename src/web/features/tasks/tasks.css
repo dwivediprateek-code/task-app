@@ -94,14 +94,14 @@
 
 .unsaved-strip {
   grid-column: 1 / -1;
-  padding: 0.6rem 0.75rem;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  background: var(--coral);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--attention);
+  color: var(--attention-text);
 }
 
 .unsaved-count {
-  margin: 0 0 0.35rem;
+  margin: 0 0 var(--space-1);
   font-weight: 700;
 }
 
@@ -110,19 +110,14 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .unsaved-strip li {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  gap: var(--space-2) var(--space-3);
   align-items: center;
-}
-
-/* Firefox can round a 44px flex item down to 43.999, so this target keeps a whole pixel clear. */
-.unsaved-strip .button {
-  min-height: calc(var(--touch) + 1px);
 }
 
 .unsaved-words {
@@ -133,108 +128,58 @@
   font-weight: 700;
 }
 
-.unsorted h1 {
-  margin: 0.5rem 0 1rem;
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
-  letter-spacing: -0.02em;
-}
-
-.thoughts {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
 .thought {
   display: flex;
-  gap: 0.75rem;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid #d8dde3;
+  gap: var(--space-2);
+  align-items: flex-start;
 }
 
+/* The words take the whole row, up to the Note button where there is one. */
 .thought-words {
-  display: inline-flex;
-  align-items: center;
-  min-height: calc(var(--touch) + 2px);
-  color: var(--ink);
-  overflow-wrap: anywhere;
+  flex: 1;
 }
 
 .thought-state {
   flex: none;
-  font-size: 0.9rem;
+  align-self: center;
+  padding-right: var(--space-3);
+  font-size: var(--text-s);
   font-weight: 700;
 }
 
 .thought-note {
   flex: none;
+  max-width: 60%;
+}
+
+.thought-note[open] {
+  padding-bottom: var(--space-2);
 }
 
 .thought-note summary {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  min-height: var(--touch);
-  padding: 0 0.5rem;
-  border: 1px solid var(--ink);
-  border-radius: 6px;
+  justify-content: center;
+  min-height: calc(var(--touch) + 1px);
+  padding: 0 var(--space-3);
+  border: 1.5px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: var(--radius-control);
+  background: var(--raised);
   font-weight: 700;
   cursor: pointer;
 }
 
 .thought-note-words {
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
   max-width: 40ch;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.thoughts-empty,
-.thoughts-problem {
-  margin: 1rem 0 0;
-}
-
-.thoughts-problem {
-  display: grid;
-  justify-items: start;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
-}
-
-.thoughts-problem p {
-  margin: 0;
-}
-
-.thoughts-stale {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 0.5rem;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--yellow);
-  border-radius: 6px;
-  background: var(--yellow);
-  font-weight: 700;
-}
-
-.thoughts-stale {
-  margin: 0 0 0.5rem;
-  font-weight: 700;
+.thoughts-empty {
+  margin: var(--space-4) 0 0;
 }
 
 .unsorted-start {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  margin: 0 0 1rem;
-  padding: 0 1rem;
-  border: 1px solid var(--ink);
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--paper);
-  font-weight: 700;
+  margin: 0 0 var(--space-4);
 }
