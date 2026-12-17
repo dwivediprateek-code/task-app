@@ -54,7 +54,7 @@ Each task is one small commit on `feat/011-new-look` that leaves `bash scripts/c
 - [x] 14. **Hard cases** (AC-011.8). `tests/browser/look-hard-cases.spec.ts`: eight places, a 40 character place name, a 500 character task, 320 px wide, 640 px wide desktop as 200% zoom, and `reducedMotion: "reduce"`. Nothing overlaps (no two control boxes intersect), no sideways page scroll except Ready's columns.
 - [x] 15. **Accessibility in both modes** (AC-011.9). Run `expectAccessible()` on every screen in light and dark, on both devices, in `tests/browser/look-access.spec.ts`. Fix what it finds.
 - [x] 16. **Screenshot tests** (AC-011.12). `tests/browser/look.spec.ts`, the `look-phone` and `look-desktop` projects in `playwright.config.ts`, `npm run test:look`, its step in `project-checks.sh` and its CI job, fixed sample data and clock. Make the baselines inside the image, run `look-compare.ts` once more for every screen, and **stop for the owner to approve the pictures**. Record the approval in `validation.md`, then commit the baselines.
-- [ ] 17. **Records.** `CHANGELOG.md`, `specs/architecture.md` (`theme.js`, the theme key, the look check), `docs/PREVIEW.md` if anything changed there. The kit's `sdd-validate` already runs a side-by-side picture script when a project has one, and accepts a changed screenshot baseline only with the owner's yes, so no skill edit is needed here.
+- [x] 17. **Records.** `CHANGELOG.md`, `specs/architecture.md` (`theme.js`, the theme key, the look check), `docs/PREVIEW.md` if anything changed there. The kit's `sdd-validate` already runs a side-by-side picture script when a project has one, and accepts a changed screenshot baseline only with the owner's yes, so no skill edit is needed here.
 
 ## Test strategy
 

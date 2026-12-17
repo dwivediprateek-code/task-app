@@ -4,6 +4,14 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### New look, light and dark
+
+- Every screen has a new look: one font, white and ink, your places as full-colour cards and tiles, and round tick boxes.
+- The menu is a column on the left on a desktop and a bar at the bottom of the screen on a phone, with Unsorted's count beside it.
+- Dark mode, with a sun and moon switch beside the catch box on a phone and at the foot of the menu on a desktop. Until you first use it, the app follows your device. After that it keeps your choice on that device, including offline and after signing out.
+- Rows that open something can be tapped or clicked across their whole width, and Settings groups each section in a card.
+- With "reduce motion" on in your device, nothing slides.
+
 ### Offline catching and Home Screen
 
 - Catch a thought with no connection: it is written to the device first, shows "Waiting to send" at once, and sends in order once the app answers again. Closing the app, tab or phone doesn't lose it.

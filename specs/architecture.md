@@ -26,7 +26,7 @@ One server program sends the screens and answers their requests. There are no ot
 | `src/server/config.ts`, `main.ts` | Reads the settings, starts the server | Anything in `server` |
 | `src/server/http` | Building the server, sign-in check, security headers, errors | `shared`, `server/features`, `server/db` |
 | `src/server/commands` | Reset link, remove account, copy the database | `server/features`, `server/db` |
-| `src/web/ui` | Buttons, fields, colours, and the rows shared by more than one screen | `shared` |
+| `src/web/ui` | Buttons, fields, and the rows shared by more than one screen. `tokens.css` is the only stylesheet with raw colours, corner sizes and font sizes, light and dark | `shared` |
 | `src/web/data` | Requests to the server, lists, unsent thoughts, the sort card, ticks, projects, the "What's next" queue, the account's day, the date fields and the weekly reset | `shared` |
 | `src/web/features/<area>` | Screens | `shared`, `web/ui`, `web/data` |
 | `src/web/service-worker` | The worker at `/sw.js`, scope `/`, keeping one whole version of the app's files for offline opening. It never answers `/api` | `shared` only |
@@ -41,6 +41,7 @@ One server program sends the screens and answers their requests. There are no ot
 |---|---|
 | Everything that matters | PostgreSQL |
 | Unsent thoughts, last loaded lists | The device, kept apart by account (feature 010) |
+| Light or dark | The device, in `localStorage["taskapp-theme"]`, for every account on it. No key means follow the device. Signing out leaves it (feature 011) |
 | The app's files for offline opening | Cache Storage, one cache per whole version, no account data (ADR 0010) |
 | A half-filled card | Memory only. Leaving asks first |
 | Stuck, overdue, coming back, order, counts | Worked out when shown, never stored |
@@ -109,6 +110,16 @@ The live database uses the container's own `pg_dump` and `pg_restore`, so moving
 ## Offline files and versions
 
 Every server answer carries `taskapp-version`, read once at start from `dist/web/version.json` (`"dev"` when missing). `/sw.js`, `/version.json` and the manifest are sent `no-cache`. The worker stays at `/sw.js` with scope `/` (ADR 0010), serves only its own version's cache, and never answers `/api`. A newer answer tells a page to update the worker; a clean tab switches to the new version as a whole when it comes back to the front, while a tab with typed or unsaved work shows "A new version is ready" with Reload. The worker's off switch is a release that deletes its caches and unregisters; see [LIVE.md](../docs/LIVE.md).
+
+## The look
+
+`src/web/public/theme.js` runs in `<head>`, without `defer`, and sets light or dark before the first paint, so no screen flashes the other mode. `src/web/data/theme.ts` does the same once the app is running, and follows the switch and the device. Both know the storage key and the two browser bar colours, so a change to either goes in both.
+
+The full check guards the look in three ways:
+
+- "look tokens" and "look tokens, strict" fail on a raw colour, corner size or font size in any stylesheet but `tokens.css` (`scripts/check-tokens.mjs` and `scripts/check-look.ts`).
+- `src/web/ui/contrast.test.ts` works out text contrast from `tokens.css`, on each background and place colour, in light and dark.
+- `npm run test:look` compares five screens, on a phone and a desktop, in light and dark, with the pictures in `tests/browser/look-baselines/`. The browser runs inside the Playwright Docker image, locally and in CI, so both draw the same pixels. A changed picture needs the owner's yes, recorded in the feature's `validation.md`.
 
 ## Changes sent by a device
 
