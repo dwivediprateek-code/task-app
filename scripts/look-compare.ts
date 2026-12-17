@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { request } from "node:https";
 import { join } from "node:path";
 import { type Browser, type BrowserContext, chromium, type Page } from "@playwright/test";
+import { uuidv7 } from "uuidv7";
 
 const root = join(import.meta.dirname, "..");
 const out = join(root, "test-results/look-compare");
@@ -39,6 +40,84 @@ const catchThought = async (page: Page, words: string) => {
   const box = page.getByLabel("Catch a thought");
   await box.fill(words);
   await box.press("Enter");
+};
+
+/** The picture's tasks: its five places, projects, dates and words, filed through the requests. */
+const pictureTasks: { place: string; words: string; project?: string; dueInDays?: number }[] = [
+  {
+    place: "Computer",
+    words: "Draft the agenda for Thursday's review",
+    project: "Q1 planning",
+    dueInDays: 0,
+  },
+  { place: "Computer", words: "Compare three travel insurance quotes", project: "Japan trip" },
+  { place: "Computer", words: "Reply to Sam about the invoice" },
+  { place: "Calls", words: "Ring the plumber about the kitchen leak", project: "Kitchen repair" },
+  { place: "Calls", words: "Ask Meera for the venue quote", project: "Anniversary dinner" },
+  {
+    place: "Errands",
+    words: "Drop the passport forms at the post office",
+    project: "Japan trip",
+    dueInDays: 3,
+  },
+  { place: "Home", words: "Measure the study wall for shelves", project: "Study refit" },
+  { place: "Home", words: "Water the plants" },
+  { place: "Anywhere", words: "Read the design article" },
+  { place: "Anywhere", words: "Plan the weekend walk" },
+];
+
+const fileThePictureTasks = async (page: Page) => {
+  const projects = [
+    ...new Set(pictureTasks.flatMap((task) => (task.project ? [task.project] : []))),
+  ];
+  const input = {
+    projects: projects.map((name) => ({ name, id: uuidv7(), changeId: uuidv7() })),
+    tasks: pictureTasks.map((task) => ({
+      ...task,
+      id: uuidv7(),
+      sortId: uuidv7(),
+      editId: uuidv7(),
+    })),
+  };
+  // tsx wraps named functions in a helper that only exists in Node.
+  await page.evaluate("globalThis.__name = (fn) => fn");
+  await page.evaluate(async ({ projects, tasks }) => {
+    const get = (path: string) => fetch(path).then((answer) => answer.json());
+    const session = (await get("/api/session")) as { account: { id: string } };
+    const headers = { "content-type": "application/json", "taskapp-account": session.account.id };
+    const send = async (method: string, path: string, body: unknown) => {
+      const answer = await fetch(path, { method, headers, body: JSON.stringify(body) });
+      if (!answer.ok) throw new Error(`${method} ${path} answered ${answer.status}`);
+    };
+    const places = (await fetch("/api/places", { headers }).then((answer) => answer.json())) as {
+      id: string;
+      name: string;
+    }[];
+    for (const project of projects) {
+      await send("POST", "/api/projects", { ...project, doneWhen: "" });
+    }
+    for (const task of tasks) {
+      const placeId = places.find((place) => place.name === task.place)?.id;
+      await send("POST", "/api/tasks", { id: task.id, words: task.words, note: "" });
+      await send("POST", `/api/tasks/${task.id}/sort`, {
+        changeId: task.sortId,
+        words: task.words,
+        placeId,
+      });
+      const projectId = projects.find((project) => project.name === task.project)?.id;
+      let dueOn: string | undefined;
+      if (task.dueInDays !== undefined) {
+        const day = new Date();
+        day.setDate(day.getDate() + task.dueInDays);
+        dueOn = [day.getFullYear(), day.getMonth() + 1, day.getDate()]
+          .map((part) => String(part).padStart(2, "0"))
+          .join("-");
+      }
+      if (projectId || dueOn) {
+        await send("PATCH", `/api/tasks/${task.id}`, { changeId: task.editId, projectId, dueOn });
+      }
+    }
+  }, input);
 };
 
 const signUp = async (page: Page) => {
@@ -72,13 +151,54 @@ const screens: Screen[] = [
     },
   },
   {
+    id: "ready",
+    title: "Ready, with tasks in five places",
+    note: "The same tasks as the picture, with its ticked ones just ticked, so Undo still shows. On the phone the first place is open. The date line under the heading isn't in the app (the app's own words win).",
+    section: "chosen",
+    prepare: async (page, device) => {
+      await signUp(page);
+      await fileThePictureTasks(page);
+      for (const words of [
+        "Water the lemon tree",
+        "Ring the dentist",
+        "Read the lease",
+        "Book flights",
+        "Pay the invoice",
+      ]) {
+        await catchThought(page, words);
+      }
+      await page.getByRole("link", { name: "Unsorted (5)" }).waitFor();
+      await page.locator(".unsaved-strip").waitFor({ state: "detached" });
+      await page.goto("/ready");
+      await page.getByRole("link", { name: "Unsorted (5)" }).waitFor();
+      const ticks = ["Reply to Sam about the invoice"];
+      if (device === "desktop") ticks.push("Water the plants");
+      for (const words of ticks) {
+        await page.getByRole("checkbox", { name: `Tick ${words}` }).check();
+      }
+    },
+  },
+  {
     id: "ready-empty",
     title: "An empty Ready",
-    note: "The app's empty Ready keeps its own words. The picture has tasks in it, so compare the frame, not the content. Its heading and the underline on its button are still the old ones until task 7.",
+    note: "The app's empty Ready keeps its own words. The picture has tasks in it, so compare the frame and the style, not the content.",
     section: "chosen",
     prepare: async (page) => {
       await signUp(page);
       await page.getByRole("link", { name: "Unsorted (0)" }).waitFor();
+    },
+  },
+  {
+    id: "menu-no-badge",
+    title: "The menu, with nothing waiting in Unsorted",
+    note: "Asked for at milestone 1: no badge on Unsorted when its count is 0, and no resize grip on the catch box. The picture has five waiting, so it shows a 5.",
+    section: "chosen",
+    prepare: async (page) => {
+      await signUp(page);
+      await fileThePictureTasks(page);
+      await page.goto("/ready");
+      await page.getByRole("link", { name: "Unsorted (0)" }).waitFor();
+      await page.getByText("Reply to Sam about the invoice").first().waitFor({ state: "attached" });
     },
   },
 ];
