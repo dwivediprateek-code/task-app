@@ -8,6 +8,7 @@ import { savedAccountNow } from "../data/saved-copies.ts";
 import type { Account } from "../data/session.ts";
 import { useSettings } from "../data/settings.ts";
 import { sorting } from "../data/sorting.ts";
+import { useTheme } from "../data/theme.ts";
 import { ticking } from "../data/ticking.ts";
 import { useToday } from "../data/today.ts";
 import { unsaved } from "../data/unsaved.ts";
@@ -19,6 +20,8 @@ import { Button } from "../ui/button.tsx";
 import { CountPill } from "../ui/count-pill.tsx";
 import { useKeyboardOpen } from "../ui/keyboard-open.ts";
 import { OfflineLine } from "../ui/offline-line.tsx";
+import { ThemeSwitch } from "../ui/theme-switch.tsx";
+import { useMedia } from "../ui/use-media.ts";
 import { MoreIcon, ProjectsIcon, ReadyIcon, UnsortedIcon } from "./menu-icons.tsx";
 import { ShortcutDialog } from "./shortcut-dialog.tsx";
 import { useShortcutKeys } from "./shortcuts.ts";
@@ -47,6 +50,10 @@ export function AppLayout({
   const wasOnline = useRef(online);
   const [helpOpen, setHelpOpen] = useState(false);
   const keyboardOpen = useKeyboardOpen();
+  // AC-011.10: at the foot of the menu column on a desktop, beside the catch box on a phone.
+  const column = useMedia("(min-width: 720px)");
+  const { dark, toggle } = useTheme();
+  const modeSwitch = <ThemeSwitch dark={dark} onToggle={toggle} />;
 
   const showHelp = useCallback(() => setHelpOpen(true), []);
   useShortcutKeys({ onHelp: showHelp });
@@ -150,9 +157,11 @@ export function AppLayout({
           <MoreIcon />
           <span className="app-menu-word">More</span>
         </Link>
+        {column ? modeSwitch : null}
       </nav>
       <header className="app-top">
         <ThoughtBox unsaved={unsaved} />
+        {column ? null : modeSwitch}
         <UnsavedStrip unsaved={unsaved} />
         {!online ? (
           <OfflineLine

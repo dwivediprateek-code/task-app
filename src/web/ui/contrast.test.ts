@@ -84,6 +84,9 @@ function contrast(a: Rgb, b: Rgb): number {
 }
 
 const light = tokensIn(":root");
+/** AC-011.11: dark is the same names with other values, so it is the light map with dark over it. */
+const darkChosen = tokensIn(':root[data-theme="dark"]');
+const dark = new Map([...light, ...darkChosen]);
 const colour = (name: string) => resolve(`var(${name})`, light);
 const ratio = (text: string, background: string) => contrast(colour(text), colour(background));
 
@@ -158,5 +161,89 @@ describe("contrast in light (AC-011.4, N-002)", () => {
     const mixed = resolve("color-mix(in srgb, #000000 25%, #ffffff)", light);
     expect(mixed.map(Math.round)).toEqual([191, 191, 191]);
     expect(contrast([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5);
+  });
+});
+
+describe("contrast in dark (AC-011.11)", () => {
+  const of = (name: string) => resolve(`var(${name})`, dark);
+  const inDark = (text: string, background: string) => contrast(of(text), of(background));
+  /** A place's surface, as the stylesheets mix it: so much of its colour over the base. */
+  const washed = (place: string, kind: "card" | "tile"): Rgb => {
+    const scope = new Map([...dark, ["--place-fill", `var(--${place})`]]);
+    const share = scope.get(`--${kind}-wash`);
+    return resolve(`color-mix(in srgb, var(--place-fill) ${share}, var(--${kind}-base))`, scope);
+  };
+
+  it("is the same whether it was chosen or matched from the device", () => {
+    const start = tokensCss.indexOf("@media (prefers-color-scheme: dark)");
+    const block = tokensCss.slice(start);
+    const matched = new Map<string, string>();
+    for (const match of block
+      .slice(0, block.indexOf("\n  }"))
+      .matchAll(/(--[a-z0-9-]+):\s*([^;]+);/g)) {
+      matched.set(match[1] as string, (match[2] as string).replace(/\s+/g, " ").trim());
+    }
+    expect(Object.fromEntries(matched)).toEqual(Object.fromEntries(darkChosen));
+  });
+
+  it("holds the colours the spec names", () => {
+    expect(of("--bg")).toEqual(hexToRgb("#121417"));
+    expect(of("--text")).toEqual(hexToRgb("#e8eaed"));
+    expect(of("--surface")).toEqual(hexToRgb("#1a1d21"));
+  });
+
+  it.each(["--bg", "--surface", "--raised"])(
+    "text, quiet text and error words on %s are at least 4.5 to 1",
+    (background) => {
+      expect(inDark("--text", background)).toBeGreaterThanOrEqual(4.5);
+      expect(inDark("--text-quiet", background)).toBeGreaterThanOrEqual(4.5);
+      expect(inDark("--error", background)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it.each(placeColours)(
+    "a task's words and small words on a %s card are at least 4.5 to 1",
+    (place) => {
+      expect(contrast(of("--card-text"), washed(place, "card"))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(of("--card-small"), washed(place, "card"))).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it.each(placeColours)("the name %s takes on its own card is at least 4.5 to 1", (place) => {
+    expect(dark.get("--card-mark-wash")).toBe("100%");
+    expect(contrast(of(`--${place}`), washed(place, "card"))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(placeColours)("the count in a full %s pill is at least 4.5 to 1", (place) => {
+    expect(inDark("--card-pill-text", `--${place}`)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(placeColours)("a %s tile: its name washed, and in ink when chosen", (place) => {
+    expect(contrast(of("--tile-text"), washed(place, "tile"))).toBeGreaterThanOrEqual(4.5);
+    expect(inDark("--place-text", `--${place}`)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(placeColours)("the focus ring on a %s card is at least 3 to 1", (place) => {
+    expect(contrast(of("--focus"), washed(place, "card"))).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(placeColours)("the tick inside a ticked %s box is at least 3 to 1", (place) => {
+    expect(inDark("--card-tick-mark", `--${place}`)).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each([
+    ["a due date tag", "--tag-text", "--tag-fill"],
+    ["needs attention", "--attention-text", "--attention"],
+    ["complete", "--place-text", "--complete"],
+    ["current", "--place-text", "--yellow"],
+    ["a main button", "--on-ink", "--ink"],
+  ])("words on %s are at least 4.5 to 1", (_, text, background) => {
+    expect(inDark(text, background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("the focus ring is at least 3 to 1 against every background", () => {
+    for (const background of ["--bg", "--surface", "--raised"]) {
+      expect(inDark("--focus", background)).toBeGreaterThanOrEqual(3);
+    }
   });
 });

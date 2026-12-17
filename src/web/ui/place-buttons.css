@@ -12,7 +12,7 @@
   margin-top: var(--space-2);
 }
 
-/* AC-011.5: each place is a tile in its full colour, with its name in ink. */
+/* AC-011.5 and AC-011.11: a tile in its full colour in light, and a wash of it in dark. */
 .place-button {
   position: relative;
   display: flex;
@@ -22,8 +22,10 @@
   min-height: calc(var(--touch) + 1px);
   padding: 0 var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--place-fill);
-  color: var(--place-text);
+  background: color-mix(in srgb, var(--place-fill) var(--tile-wash), var(--tile-base));
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--place-fill) var(--tile-edge), var(--tile-base));
+  color: var(--tile-text);
   font-weight: 600;
   cursor: pointer;
 }
@@ -87,7 +89,9 @@
 /* The chosen one has a ring and a tick, so it isn't shown by colour alone. */
 .place-button[data-chosen="true"],
 .place-button[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2.5px var(--ink);
+  background: var(--place-fill);
+  box-shadow: inset 0 0 0 2.5px var(--tile-ring);
+  color: var(--place-text);
 }
 
 /* The radio is invisible, so the ring of focus is drawn on the tile that holds it. */
@@ -104,8 +108,8 @@
   height: 1.25rem;
   margin-left: auto;
   border-radius: 50%;
-  background: var(--ink);
-  color: var(--on-ink);
+  background: var(--place-tick-fill);
+  color: var(--place-tick-mark);
 }
 
 .place-tick svg {

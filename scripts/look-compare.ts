@@ -2,7 +2,7 @@
 // a description. This puts the mock-up's frame beside the real screen, on a phone (390 pixels) and
 // a desktop (1280 pixels), as one PNG per screen and device, in test-results/look-compare/.
 //
-//   npx tsx scripts/look-compare.ts [--screens menu,ready-empty] [--no-build]
+//   npx tsx scripts/look-compare.ts [--screens menu,ready-empty] [--dark] [--no-build]
 //
 // It builds the app, starts the browser tests' own server on port 4330 with a throwaway
 // database, and signs up fresh accounts. Don't run it while the browser tests are running.
@@ -19,6 +19,9 @@ const origin = "https://127.0.0.1:4330";
 const mockUp = `file://${join(root, "specs/product/design/new-look.html")}`;
 
 type Device = "phone" | "desktop";
+
+/** --dark puts the app in a dark device, beside the picture's "Dark mode" section. */
+const dark = process.argv.includes("--dark");
 
 const sizes: Record<Device, { width: number; height: number; scale: number }> = {
   phone: { width: 390, height: 844, scale: 2 },
@@ -390,7 +393,7 @@ async function pictureOf(browser: Browser, device: Device, screen: Screen): Prom
   });
   const frame = page
     .locator(
-      `#${screen.section} ${pictureDevice(device, screen) === "desktop" ? ".desk > .m" : ".phones .ph > .m"}`,
+      `#${dark ? `${screen.section}-dark` : screen.section} ${pictureDevice(device, screen) === "desktop" ? ".desk > .m" : ".phones .ph > .m"}`,
     )
     .nth(screen.phoneFrame ?? 0);
   await page.evaluate(() => document.fonts.ready);
@@ -409,6 +412,7 @@ async function appScreenOf(browser: Browser, device: Device, screen: Screen): Pr
     deviceScaleFactor: size.scale,
     isMobile: device === "phone",
     hasTouch: device === "phone",
+    colorScheme: dark ? "dark" : "light",
   });
   const page = await context.newPage();
   await screen.prepare(page, device);
@@ -451,7 +455,10 @@ async function sideBySide(
   <figure><figcaption>The app now</figcaption><img src="${img(app)}"></figure>
 </div>`);
   await page.waitForFunction(() => [...document.images].every((image) => image.complete));
-  await page.screenshot({ path: join(out, `${screen.id}-${device}.png`), fullPage: true });
+  await page.screenshot({
+    path: join(out, `${screen.id}-${device}${dark ? "-dark" : ""}.png`),
+    fullPage: true,
+  });
   await context.close();
 }
 
@@ -488,7 +495,7 @@ async function main() {
         const picture = await pictureOf(browser, device, screen);
         const app = await appScreenOf(browser, device, screen);
         await sideBySide(browser, device, screen, picture, app);
-        console.log(join(out, `${screen.id}-${device}.png`));
+        console.log(join(out, `${screen.id}-${device}${dark ? "-dark" : ""}.png`));
       }
     }
   } finally {

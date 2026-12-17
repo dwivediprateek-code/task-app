@@ -1,6 +1,6 @@
 /*
- * AC-011.4: each place is a card filled with its full colour. Stacked bands on a phone, columns
- * from 720 pixels. Words on the colour are --place-text (ink), never grey.
+ * AC-011.4 and AC-011.11: each place is a card, filled with its full colour in light and dark with
+ * a wash of it in dark. Stacked bands on a phone, columns from 720 pixels.
  */
 .ready h1 {
   margin: var(--space-1) 0 var(--space-3);
@@ -54,9 +54,14 @@
 
 .ready-place,
 .ready-band {
+  --tick-line: color-mix(in srgb, var(--place-fill) var(--card-tick-wash), var(--card-text));
+  --tick-fill: color-mix(in srgb, var(--place-fill) var(--card-tick-wash), var(--card-text));
+  --tick-mark: var(--card-tick-mark);
   border-radius: var(--radius-card);
-  background: var(--place-fill);
-  color: var(--place-text);
+  background: color-mix(in srgb, var(--place-fill) var(--card-wash), var(--card-base));
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--place-fill) var(--card-edge), var(--card-base));
+  color: var(--card-text);
 }
 
 .ready-place[data-colour="blue"],
@@ -101,8 +106,8 @@
 
 /* The count, in a white pill at the end of the place's name. */
 .ready-count {
-  --pill-bg: var(--raised);
-  --pill-text: var(--text);
+  --pill-bg: color-mix(in srgb, var(--place-fill) var(--card-pill-wash), var(--card-pill-base));
+  --pill-text: var(--card-pill-text);
   flex: none;
   margin-left: auto;
 }
@@ -119,6 +124,7 @@
 }
 
 .ready-place-name {
+  color: color-mix(in srgb, var(--place-fill) var(--card-mark-wash), var(--card-text));
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -208,7 +214,13 @@
   top: 0;
   right: 0;
   left: var(--tick-inset);
-  border-top: 1px solid color-mix(in srgb, var(--place-text) 14%, transparent);
+  border-top: 1px solid
+    color-mix(
+      in srgb,
+      color-mix(in srgb, var(--place-fill) var(--card-line-wash), var(--card-text))
+        var(--card-line-share),
+      transparent
+    );
 }
 
 :is(.ready-place, .ready-band) .ready-task-label {
@@ -224,7 +236,7 @@
 :is(.ready-place, .ready-band) .ready-words {
   padding: var(--space-3) 0;
   border-radius: var(--radius-control);
-  color: var(--place-text);
+  color: var(--card-text);
   font-size: var(--text-task);
   line-height: 1.35;
 }
@@ -248,7 +260,7 @@
 
 :is(.ready-place, .ready-band) .ready-meta > * {
   min-width: 0;
-  color: var(--place-text);
+  color: var(--card-small);
   font-size: var(--text-s);
 }
 

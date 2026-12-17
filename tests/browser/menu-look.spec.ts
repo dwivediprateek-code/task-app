@@ -99,7 +99,7 @@ test("AC-011.2 Tab reaches the menu, then the catch box, then the screen", async
   await expect(page.getByRole("link", { name: "Start sorting" })).toBeVisible();
 
   const stops: string[] = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
     await page.keyboard.press("Tab");
     stops.push(
       await page.evaluate(() => {
@@ -116,9 +116,11 @@ test("AC-011.2 Tab reaches the menu, then the catch box, then the screen", async
     );
   }
   const areas = stops.map((stop) => stop.split(":")[0]);
-  expect(areas.slice(0, 4)).toEqual(["menu", "menu", "menu", "menu"]);
-  expect(areas.slice(4, 6)).toEqual(["box", "box"]);
-  expect(areas[6]).toBe("screen");
+  // The light and dark switch is the last thing in the menu column (AC-011.10).
+  expect(areas.slice(0, 5)).toEqual(["menu", "menu", "menu", "menu", "menu"]);
+  expect(stops[4]).toBe("menu:Dark mode");
+  expect(areas.slice(5, 7)).toEqual(["box", "box"]);
+  expect(areas[7]).toBe("screen");
 });
 
 test("AC-011.2 and AC-011.3 the layout changes at 720 pixels", async ({ page }, testInfo) => {

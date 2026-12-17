@@ -60,7 +60,8 @@
   --aqua: #a9d3d0;
   --sand: #d4c69a;
 
-  /* What screens use: meanings, not colours. Dark values arrive in task 13. */
+  /* What screens use: meanings, not colours. The dark values are at the foot of this block. */
+  color-scheme: light;
   --bg: var(--palette-paper);
   --surface: var(--palette-wash);
   --raised: var(--palette-paper);
@@ -85,6 +86,39 @@
   /* A place sets --place-fill; its words always use --place-text, which is ink (AC-011.4). */
   --place-fill: var(--blue);
   --place-text: var(--palette-ink);
+
+  /*
+   * A place's card on Ready and its tile when sorting. Each is so much of the place's colour
+   * (--place-fill) over a base: all of it in light, a wash of it in dark (AC-011.11).
+   */
+  --card-wash: 100%;
+  --card-base: var(--palette-paper);
+  --card-edge: 100%;
+  --card-text: var(--palette-ink);
+  --card-small: var(--palette-ink);
+  /* How much of the place's colour its name takes. */
+  --card-mark-wash: 0%;
+  --card-pill-wash: 0%;
+  --card-pill-base: var(--palette-paper);
+  --card-pill-text: var(--palette-ink);
+  --card-line-wash: 0%;
+  --card-line-share: 14%;
+  --card-tick-wash: 0%;
+  --card-tick-mark: var(--palette-paper);
+  --tile-wash: 100%;
+  --tile-base: var(--palette-paper);
+  --tile-edge: 100%;
+  --tile-text: var(--palette-ink);
+  --tile-ring: var(--palette-ink);
+  /* The tick on a chosen tile sits on the full colour, so it is ink in both modes. */
+  --place-tick-fill: var(--palette-ink);
+  --place-tick-mark: var(--palette-paper);
+
+  /* The sun and moon switch. */
+  --switch-track: #e9ebef;
+  --switch-icon: #5b6170;
+  --switch-knob: #ffffff;
+  --switch-knob-icon: #c98a00;
 
   /* Spacing: 4, 8, 12, 16, 24 and 32 pixels. */
   --space-1: 0.25rem;
@@ -116,6 +150,92 @@
   --font:
     "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
     sans-serif;
+}
+
+/*
+ * AC-011.11: the dark look, once for a chosen Dark and once for a device that is dark before
+ * theme.js has run. contrast.test.ts fails if the two ever differ.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121417;
+  --surface: #1a1d21;
+  --raised: #262a30;
+  --text: #e8eaed;
+  --text-quiet: #9aa0a8;
+  --line: #2c3036;
+  --ink: #e8eaed;
+  --on-ink: #121417;
+  --focus: #e8eaed;
+  --error: #ff9d8f;
+  --shadow-raised: 0 1px 3px rgb(0 0 0 / 45%);
+  --shadow-over: 0 -6px 18px rgb(0 0 0 / 45%);
+  --scrim: rgb(0 0 0 / 65%);
+  --tag-fill: var(--coral);
+  --tag-text: var(--palette-ink);
+  --card-wash: 15%;
+  --card-base: #1a1d21;
+  --card-edge: 32%;
+  --card-text: #e8eaed;
+  --card-small: #c3c7cd;
+  --card-mark-wash: 100%;
+  --card-pill-wash: 100%;
+  --card-pill-text: var(--palette-ink);
+  --card-line-wash: 100%;
+  --card-line-share: 20%;
+  --card-tick-wash: 100%;
+  --card-tick-mark: #121417;
+  --tile-wash: 18%;
+  --tile-base: #1a1d21;
+  --tile-edge: 40%;
+  --tile-text: #e8eaed;
+  --tile-ring: #ffffff;
+  --switch-track: #2a2e35;
+  --switch-icon: #8b9199;
+  --switch-knob: #3a3f47;
+  --switch-knob-icon: #c2afda;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121417;
+    --surface: #1a1d21;
+    --raised: #262a30;
+    --text: #e8eaed;
+    --text-quiet: #9aa0a8;
+    --line: #2c3036;
+    --ink: #e8eaed;
+    --on-ink: #121417;
+    --focus: #e8eaed;
+    --error: #ff9d8f;
+    --shadow-raised: 0 1px 3px rgb(0 0 0 / 45%);
+    --shadow-over: 0 -6px 18px rgb(0 0 0 / 45%);
+    --scrim: rgb(0 0 0 / 65%);
+    --tag-fill: var(--coral);
+    --tag-text: var(--palette-ink);
+    --card-wash: 15%;
+    --card-base: #1a1d21;
+    --card-edge: 32%;
+    --card-text: #e8eaed;
+    --card-small: #c3c7cd;
+    --card-mark-wash: 100%;
+    --card-pill-wash: 100%;
+    --card-pill-text: var(--palette-ink);
+    --card-line-wash: 100%;
+    --card-line-share: 20%;
+    --card-tick-wash: 100%;
+    --card-tick-mark: #121417;
+    --tile-wash: 18%;
+    --tile-base: #1a1d21;
+    --tile-edge: 40%;
+    --tile-text: #e8eaed;
+    --tile-ring: #ffffff;
+    --switch-track: #2a2e35;
+    --switch-icon: #8b9199;
+    --switch-knob: #3a3f47;
+    --switch-knob-icon: #c2afda;
+  }
 }
 
 *,

@@ -143,6 +143,32 @@
     bottom: calc(var(--menu-bar) + 1px + env(safe-area-inset-bottom));
   }
 
+  /* AC-011.10: the switch shares the catch box's row. Everything else up here takes the whole width. */
+  .app-top {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-2);
+    align-items: start;
+  }
+
+  .app-top > * {
+    grid-column: 1 / -1;
+  }
+
+  .app-top > .thought-box {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .app-top > .theme-switch {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  /* A weekly reset step fills the screen, so it keeps the mode without showing the switch. */
+  .app-reset-step .app-top > .theme-switch {
+    display: none;
+  }
+
   /* R-010: a phone's reset has no catch box, and the step fills the screen with no menu. */
   .app-reset .thought-box,
   .app-reset .unsaved-strip {
@@ -159,6 +185,21 @@
   .app-sorting .app-main {
     max-width: none;
     padding: 0;
+  }
+}
+
+/* On the narrowest phones Add moves under the box, so the box keeps room for its words. */
+@media (max-width: 719px) {
+  .app-top .thought-input {
+    padding-inline: var(--space-3);
+  }
+}
+
+@media (max-width: 389px) {
+  .app-top > .thought-box .button {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    justify-self: start;
   }
 }
 
@@ -201,6 +242,17 @@
 
   .app-menu-count {
     margin-left: auto;
+  }
+
+  /* The switch sits at the foot of the column. */
+  .app-menu {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .app-menu .theme-switch {
+    margin-top: auto;
+    margin-left: var(--space-2);
   }
 
   .app-top {

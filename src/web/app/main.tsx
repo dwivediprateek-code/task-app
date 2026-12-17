@@ -13,6 +13,7 @@ import { deviceStore } from "../data/device-store.ts";
 import { takeLinkSecret } from "../data/password.ts";
 import { queryClient } from "../data/query-client.ts";
 import { loadSavedCopies, startSavedCopies } from "../data/saved-copies.ts";
+import { theme } from "../data/theme.ts";
 import { App } from "./app.tsx";
 
 const root = document.getElementById("root");
@@ -24,6 +25,9 @@ if (typeof navigator.storage?.persist === "function") {
   void navigator.storage.persist().catch(() => false);
 }
 void deviceStore.start();
+
+// AC-011.10: every screen, sign in included, follows the mode from here on.
+theme();
 
 // AC-007.5: take the reset link's secret out of the address before the router sees it.
 takeLinkSecret();
