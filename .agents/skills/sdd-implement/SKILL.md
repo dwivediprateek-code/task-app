@@ -24,7 +24,7 @@ description: Build an approved, planned feature task by task with small green co
 
 - a stop condition in `AGENTS.md` applies
 - the spec or plan turns out to be wrong. Say what you found, propose the spec change, and wait
-- the same check fails three times for reasons you can't explain
+- the same check fails three times for reasons you can't explain. First start the "Stuck" model from `docs/sdd/models.md` with `delegate_task`, `role: "review"`: give it the failing output and the files involved, and ask what is wrong, without editing. Make the fix yourself. If the check still fails, stop and ask
 - you want to build something the spec doesn't mention
 
 Never weaken, skip or delete a test to get a green check.
