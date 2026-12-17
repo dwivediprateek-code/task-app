@@ -132,8 +132,13 @@
   margin-left: var(--space-2);
 }
 
+/* The step's heading with Stop at its right, as on the sort card that is step 1. */
 .reset-step-top {
-  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
 }
 
 @media (max-width: 719px) {

@@ -10,6 +10,10 @@ What changed for the person using the app, newest first.
 - The day something was handed over reads "1 Dec", like every other date in the app.
 - Counts and dates keep their width as the numbers change, and an overdue tag that needs two lines breaks before the date.
 - If the first step of a weekly reset can't be saved on a phone, its message keeps the same margins as the rest of the screen.
+- On every step of the weekly reset, Stop sits beside the step's heading.
+- On a phone, the buttons at the bottom of sorting line up with the fields above them.
+- Dropdowns look like the other fields, on iPhone as well.
+- The list of keyboard shortcuts lines up, and the dash in "1–8" no longer looks like a key.
 
 ### New look, light and dark
 

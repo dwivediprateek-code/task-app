@@ -70,14 +70,14 @@ export function ResetStep({
   const step = reset.at;
   return (
     <section className="reset-step" aria-label={stepTitles[step - 1]}>
-      <p className="reset-step-top">
+      <header className="reset-step-top">
+        <h2 ref={heading} tabIndex={-1}>
+          {stepTitles[step - 1]}
+        </h2>
         <Button type="button" variant="quiet" onClick={() => void navigate("/reset")}>
           Stop
         </Button>
-      </p>
-      <h2 ref={heading} tabIndex={-1}>
-        {stepTitles[step - 1]}
-      </h2>
+      </header>
 
       {step === 1 ? <ResetStepOne view={view} sortCard={sortCard} /> : null}
       {step === 2 ? <ResetStepTwo view={view} reload={reload} /> : null}

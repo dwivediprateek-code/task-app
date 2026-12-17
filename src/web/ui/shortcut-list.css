@@ -16,7 +16,8 @@
   display: inline-flex;
   gap: 0.25rem;
   flex: none;
-  min-width: 4.5rem;
+  align-items: center;
+  min-width: 7.25rem;
 }
 
 .shortcut-keys kbd {
