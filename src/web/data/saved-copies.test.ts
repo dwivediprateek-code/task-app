@@ -463,6 +463,64 @@ describe("AC-010.7 saved copies stay private", () => {
     left.saved.stop();
   });
 
+  test("a screen that starts loading while an ended session is being cleared writes nothing back", async () => {
+    const memory = createMemoryStore();
+    const key = ["tasks", "ready", "a"];
+    await memory.putCopy({
+      account: "a",
+      key: JSON.stringify(key),
+      data: [{ id: "secret" }],
+      loadedAt: 20,
+      usedAt: 20,
+    });
+    await memory.setMeta("account", { id: "a", email: "a@example.com", timeZone: "UTC" });
+    await memory.setMeta("newestCopy", baseNow);
+    let clearing: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      clearing = resolve;
+    });
+    let finish: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const store: DeviceStore = {
+      ...memory,
+      async clearCopies() {
+        clearing();
+        await held;
+        await memory.clearCopies();
+      },
+    };
+    const h = setup({ store });
+    await h.saved.load();
+    h.saved.start();
+    h.client.setQueryData(["session"], null, { updatedAt: baseNow });
+    await started;
+    // The screen mounts now and its fetch starts: an update to the loaded copy, not an answer.
+    await h.client.invalidateQueries({ queryKey: key, refetchType: "none" });
+    finish();
+    await h.saved.idle();
+    await tick();
+    await h.saved.idle();
+    expect(await store.allCopies()).toEqual([]);
+    expect(await store.getMeta("account")).toBeUndefined();
+
+    // The same account signing in again is saved as before.
+    h.setNow(baseNow + 2000);
+    h.client.setQueryData(
+      ["session"],
+      { id: "a", email: "a@example.com" },
+      { updatedAt: baseNow + 1 },
+    );
+    h.client.setQueryData(key, [{ id: "again" }], { updatedAt: baseNow + 2 });
+    await vi.waitFor(async () => {
+      expect((await store.allCopies()).map((copy) => copy.key).sort()).toEqual(
+        ['["session"]', JSON.stringify(key)].sort(),
+      );
+    });
+    h.saved.stop();
+  });
+
   test("an ended session clears every copy and the saved account", async () => {
     const h = setup();
     h.setPage({ id: "a", email: "a@example.com" });

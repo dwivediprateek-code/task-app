@@ -134,7 +134,10 @@ export function createSavedCopies({
   let generation = 0;
   let unsubscribe: (() => void) | null = null;
   let stopListening: (() => void) | null = null;
-  /** After another tab signs out, nothing is saved until the server names an account again. */
+  /**
+   * After another tab signs out, or the server says the session ended, nothing is saved until the
+   * server names an account again (AC-010.7).
+   */
   let held = false;
 
   function cancelTimers(): void {
@@ -392,6 +395,9 @@ export function createSavedCopies({
     if (queryKey.length === 1 && queryKey[0] === "session") {
       const account = data as Account | null;
       if (account === null) {
+        // Held from now, not from when the clearing ends: a screen's query that starts loading
+        // meanwhile would otherwise look like a fresh answer and put its copy back.
+        held = true;
         const token = generation;
         void serial(async () => {
           if (token !== generation) return;
