@@ -32,6 +32,7 @@ step "types" npm run -s typecheck
 step "boundaries" npm run -s boundaries
 step "secrets" secrets
 step "ruled-out words" npm run -s words
+step "look tokens" npm run -s look
 [ "${1:-}" = --fast ] && exit 0
 
 step "database" bash scripts/db.sh up

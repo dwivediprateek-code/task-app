@@ -20,6 +20,7 @@
     "boundaries": "depcruise src tests --config .dependency-cruiser.cjs",
     "secrets": "secretlint --maskSecrets \"**/*\"",
     "words": "tsx scripts/check-words.ts",
+    "look": "tsx scripts/check-look.ts",
     "test": "vitest run",
     "test:browser": "playwright test",
     "check": "bash scripts/check.sh"
