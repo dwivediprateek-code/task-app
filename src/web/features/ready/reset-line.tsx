@@ -29,7 +29,7 @@ export function ResetLine({ accountId }: { accountId: string }) {
 
   return (
     <div className="ready-reset">
-      <Link className="ready-reset-link" to="/reset">
+      <Link className="button button-primary ready-reset-link" to="/reset">
         {line === "carry_on" ? "Carry on with your weekly reset" : "Time for your weekly reset"}
       </Link>
       <Button

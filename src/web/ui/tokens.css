@@ -73,6 +73,7 @@
   --attention: var(--coral);
   --error: var(--palette-error);
   --shadow-raised: 0 1px 3px rgb(27 41 56 / 12%);
+  --shadow-over: 0 -6px 18px rgb(27 41 56 / 12%);
   --scrim: rgb(27 41 56 / 55%);
 
   /* A place sets --place-fill; its words always use --place-text, which is ink (AC-011.4). */
