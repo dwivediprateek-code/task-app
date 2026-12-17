@@ -118,6 +118,13 @@ test.describe("on a device whose clock is in UTC", () => {
     await page.goto("/ready");
     await expect(page.getByRole("heading", { name: "Ready" })).toBeVisible();
     await waitForCopy(page, ["tasks", "ready", accountId]);
+    // Sign-up already saved Ready and UTC settings here, so wait until the device has learned
+    // the new zone before cutting the connection.
+    await waitForCopy(
+      page,
+      ["settings", accountId],
+      (data) => (data as { timeZone?: string } | undefined)?.timeZone === "Asia/Kolkata",
+    );
 
     await context.route("**/api/**", (route) => route.abort());
     await page.goto("/ready");
