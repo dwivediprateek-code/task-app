@@ -1,0 +1,47 @@
+/* AC-011.5: a two-part switch made of two real radio buttons, such as Who. */
+.segmented {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+
+.segmented-option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  /* One pixel over, as buttons do: Firefox can lay a 44-pixel box out a hair short. */
+  min-height: calc(var(--touch) + 1px);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.segmented-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segmented-option:has(input:checked) {
+  background: var(--raised);
+  box-shadow: var(--shadow-raised);
+  font-weight: 800;
+}
+
+.segmented-option:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}

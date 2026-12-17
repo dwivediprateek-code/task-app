@@ -1,0 +1,16 @@
+/* AC-011.7: one card for every grouped area, so no screen has a box of its own. */
+.card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.card-title {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 700;
+  line-height: 1.2;
+}

@@ -1,11 +1,56 @@
-/* The look in specs/product/screens.md. Use these names, never the raw values. */
-@import "@fontsource/overpass/400.css";
-@import "@fontsource/overpass/700.css";
-@import "@fontsource/overpass/800.css";
+/*
+ * The look in specs/product/screens.md (feature 011). This is the only stylesheet that may hold a
+ * raw colour, corner size or font size (scripts/check-look.ts). Use these names everywhere else.
+ */
+
+/* D-121: Latin only, WOFF2 only, served by the app so nothing goes to a font company. */
+/* AC-011.1: sign in used to show a fallback font because "swap" paints the system font until the
+   file arrives on a cold visit. "block" holds the words back instead (for up to 3 seconds), and
+   index.html asks for all four weights (48 KB) before the screen is drawn, so nothing jumps. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("../../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("../../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 800;
+  font-display: block;
+  src: url("../../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff2")
+    format("woff2");
+}
 
 :root {
-  --ink: #1b2938;
-  --paper: #ffffff;
+  /* Raw palette: ink, paper, wash and line, then the eight place colours. */
+  --palette-ink: #1b2938;
+  --palette-paper: #ffffff;
+  --palette-wash: #f4f5f7;
+  --palette-line: #e4e6ea;
+  --palette-quiet: #5b6673;
+  --palette-error: #a3271c;
   --blue: #9abbe0;
   --green: #93c6a5;
   --yellow: #f6d06f;
@@ -14,7 +59,185 @@
   --pink: #e3a6c4;
   --aqua: #a9d3d0;
   --sand: #d4c69a;
+
+  /* What screens use: meanings, not colours. The dark values are at the foot of this block. */
+  color-scheme: light;
+  --bg: var(--palette-paper);
+  --surface: var(--palette-wash);
+  --raised: var(--palette-paper);
+  --text: var(--palette-ink);
+  --text-quiet: var(--palette-quiet);
+  --line: var(--palette-line);
+  --ink: var(--palette-ink);
+  --on-ink: var(--palette-paper);
+  --focus: var(--palette-ink);
+  --attention: var(--coral);
+  --attention-text: var(--palette-ink);
+  --complete: var(--green);
+  --error: var(--palette-error);
+  /* Error words on a full-strength colour, such as the yellow current row. The same in both modes. */
+  --error-on-place: var(--palette-error);
+  --shadow-raised: 0 1px 3px rgb(27 41 56 / 12%);
+  --shadow-over: 0 -6px 18px rgb(27 41 56 / 12%);
+  --scrim: rgb(27 41 56 / 55%);
+
+  /* A due or overdue date on Ready (D-132). */
+  --tag-fill: var(--palette-ink);
+  --tag-text: var(--palette-paper);
+
+  /* A place sets --place-fill; its words always use --place-text, which is ink (AC-011.4). */
+  --place-fill: var(--blue);
+  --place-text: var(--palette-ink);
+
+  /*
+   * A place's card on Ready and its tile when sorting. Each is so much of the place's colour
+   * (--place-fill) over a base: all of it in light, a wash of it in dark (AC-011.11).
+   */
+  --card-wash: 100%;
+  --card-base: var(--palette-paper);
+  --card-edge: 100%;
+  --card-text: var(--palette-ink);
+  --card-small: var(--palette-ink);
+  /* How much of the place's colour its name takes. */
+  --card-mark-wash: 0%;
+  --card-pill-wash: 0%;
+  --card-pill-base: var(--palette-paper);
+  --card-pill-text: var(--palette-ink);
+  --card-line-wash: 0%;
+  --card-line-share: 14%;
+  --card-tick-wash: 0%;
+  --card-tick-mark: var(--palette-paper);
+  --tile-wash: 100%;
+  --tile-base: var(--palette-paper);
+  --tile-edge: 100%;
+  --tile-text: var(--palette-ink);
+  --tile-ring: var(--palette-ink);
+  /* The tick on a chosen tile sits on the full colour, so it is ink in both modes. */
+  --place-tick-fill: var(--palette-ink);
+  --place-tick-mark: var(--palette-paper);
+
+  /* The sun and moon switch. */
+  --switch-track: #e9ebef;
+  --switch-icon: #5b6170;
+  --switch-knob: #ffffff;
+  --switch-knob-icon: #c98a00;
+
+  /* Spacing: 4, 8, 12, 16, 24 and 32 pixels. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  /* Corners. */
+  --radius-key: 4px;
+  --radius-tag: 6px;
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-round: 999px;
+
+  /* Type. The body stays 16 pixels, so iPhones don't zoom into a focused field. */
+  --text-xs: 0.6875rem;
+  --text-s: 0.8125rem;
+  /* A task's words on its place card, a little smaller than the body, as in the picture. */
+  --text-task: 0.9375rem;
+  --text-m: 1rem;
+  --text-l: 1.125rem;
+  --text-xl: 1.625rem;
+  --text-xxl: 1.875rem;
+
   --touch: 44px;
+  --tick-size: 22px;
+  --font:
+    "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+}
+
+/*
+ * AC-011.11: the dark look, once for a chosen Dark and once for a device that is dark before
+ * theme.js has run. contrast.test.ts fails if the two ever differ.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121417;
+  --surface: #1a1d21;
+  --raised: #262a30;
+  --text: #e8eaed;
+  --text-quiet: #9aa0a8;
+  --line: #2c3036;
+  --ink: #e8eaed;
+  --on-ink: #121417;
+  --focus: #e8eaed;
+  --error: #ff9d8f;
+  --shadow-raised: 0 1px 3px rgb(0 0 0 / 45%);
+  --shadow-over: 0 -6px 18px rgb(0 0 0 / 45%);
+  --scrim: rgb(0 0 0 / 65%);
+  --tag-fill: var(--coral);
+  --tag-text: var(--palette-ink);
+  --card-wash: 15%;
+  --card-base: #1a1d21;
+  --card-edge: 32%;
+  --card-text: #e8eaed;
+  --card-small: #c3c7cd;
+  --card-mark-wash: 100%;
+  --card-pill-wash: 100%;
+  --card-pill-text: var(--palette-ink);
+  --card-line-wash: 100%;
+  --card-line-share: 20%;
+  --card-tick-wash: 100%;
+  --card-tick-mark: #121417;
+  --tile-wash: 18%;
+  --tile-base: #1a1d21;
+  --tile-edge: 40%;
+  --tile-text: #e8eaed;
+  --tile-ring: #ffffff;
+  --switch-track: #2a2e35;
+  --switch-icon: #8b9199;
+  --switch-knob: #3a3f47;
+  --switch-knob-icon: #c2afda;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121417;
+    --surface: #1a1d21;
+    --raised: #262a30;
+    --text: #e8eaed;
+    --text-quiet: #9aa0a8;
+    --line: #2c3036;
+    --ink: #e8eaed;
+    --on-ink: #121417;
+    --focus: #e8eaed;
+    --error: #ff9d8f;
+    --shadow-raised: 0 1px 3px rgb(0 0 0 / 45%);
+    --shadow-over: 0 -6px 18px rgb(0 0 0 / 45%);
+    --scrim: rgb(0 0 0 / 65%);
+    --tag-fill: var(--coral);
+    --tag-text: var(--palette-ink);
+    --card-wash: 15%;
+    --card-base: #1a1d21;
+    --card-edge: 32%;
+    --card-text: #e8eaed;
+    --card-small: #c3c7cd;
+    --card-mark-wash: 100%;
+    --card-pill-wash: 100%;
+    --card-pill-text: var(--palette-ink);
+    --card-line-wash: 100%;
+    --card-line-share: 20%;
+    --card-tick-wash: 100%;
+    --card-tick-mark: #121417;
+    --tile-wash: 18%;
+    --tile-base: #1a1d21;
+    --tile-edge: 40%;
+    --tile-text: #e8eaed;
+    --tile-ring: #ffffff;
+    --switch-track: #2a2e35;
+    --switch-icon: #8b9199;
+    --switch-knob: #3a3f47;
+    --switch-knob-icon: #c2afda;
+  }
 }
 
 *,
@@ -25,15 +248,23 @@
 
 body {
   margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font:
-    400 1rem / 1.4 "Overpass",
-    system-ui,
-    sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  /* 24 pixels: a whole number, so a 44-pixel target below a line of text still measures 44. */
+  font: 400 var(--text-m) / 1.5 var(--font);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Form controls don't inherit the page font unless told to. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }

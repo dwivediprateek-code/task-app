@@ -1,6 +1,6 @@
 .reset {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 .reset h1,
@@ -10,35 +10,49 @@
 
 .reset-columns {
   display: grid;
-  gap: 2rem;
+  gap: var(--space-6);
 }
 
 .reset-current {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   align-content: start;
 }
 
-.reset-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.reset-list {
   display: grid;
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.reset-list p {
+  margin: 0;
+}
+
+.reset-start {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* The five steps share the outlined card of rows (ui/rows.css). */
+.reset .reset-steps {
+  margin: 0;
 }
 
 .reset-step-row {
   display: grid;
   grid-template-columns: 1.5rem minmax(0, 1fr) auto;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: baseline;
-  padding: 0.5rem;
-  border-radius: 0.5rem;
+  padding: var(--space-3);
 }
 
+/* Yellow marks the step you are on, and it says "Now" in bold, so it isn't colour alone. */
 .reset-step-now {
-  background: var(--paper-shade, #f2f0e8);
-  outline: 2px solid var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--yellow);
+  color: var(--place-text);
 }
 
 .reset-step-number {
@@ -50,46 +64,35 @@
 }
 
 .reset-step-mark {
-  font-size: 0.9rem;
+  font-size: var(--text-s);
 }
 
 .reset-place,
 .reset-hint,
 .reset-back {
   margin: 0;
-  color: var(--ink-soft, #4a4a4a);
+  color: var(--text-quiet);
 }
 
 .reset-actions,
 .reset-step-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
   align-items: center;
 }
 
 .reset-step-actions {
-  margin-top: 1.5rem;
+  margin-top: var(--space-5);
 }
 
 .reset-step-body {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
-.reset-problem {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: start;
-  padding: 0.75rem;
-  border: 2px solid var(--alert, #a4262c);
-  border-radius: 0.5rem;
-}
-
-.reset-ready {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
+.reset .reset-problem {
+  margin: 0;
 }
 
 .reset-step-now .reset-step-mark,
@@ -117,20 +120,16 @@
   }
 }
 
-.reset-filed a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* A little above the 44-pixel touch size, so rounding on a high-density screen stays above it. */
+.reset-filed .button,
+.reset-back .button,
+.reset .button {
   min-height: 48px;
   min-width: 48px;
 }
 
-.reset-back a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  min-width: 48px;
+.reset-filed .button {
+  margin-left: var(--space-2);
 }
 
 .reset-step-top {
@@ -146,7 +145,7 @@
   .app-reset-step .reset,
   .app-reset-step .reset-current,
   .app-reset-step .reset-step,
-  .app-reset-step .reset-step-body {
+  .app-reset-step .reset-current > .reset-step-body {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -165,29 +164,32 @@
     flex: 1;
     min-height: 0;
   }
+
+  /* The screen has no margin of its own here, so each part keeps one, with room for focus rings. */
+  .app-reset-step .reset-back,
+  .app-reset-step .reset-filed,
+  .app-reset-step .reset-problem {
+    padding-inline: var(--space-4);
+  }
+
+  .app-reset-step .reset-back {
+    padding-top: var(--space-3);
+  }
+
+  .app-reset-step .reset-step,
+  .app-reset-step .reset-finish {
+    padding: var(--space-2) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+  }
 }
 
-/* A little above the 44-pixel touch size, so rounding on a high-density screen stays above it. */
-.reset .button {
-  min-height: 48px;
+.reset .reset-week-tasks {
+  margin: var(--space-1) 0 var(--space-3);
 }
 
-.reset-week-tasks {
-  list-style: none;
-  margin: 0.25rem 0 0.75rem;
-  padding: 0;
-  display: grid;
-  gap: 0.35rem;
-}
-
-.reset-week-task a {
-  display: flex;
+.reset-week-link {
   flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
   min-height: 48px;
-  padding-block: 0.35rem;
-  color: var(--ink);
 }
 
 .reset-week-title {
@@ -197,11 +199,16 @@
 .reset-week-words {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.35rem 0.75rem;
-  color: var(--ink-soft, #4a4a4a);
-  font-size: 0.9rem;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-quiet);
+  font-size: var(--text-s);
+  font-weight: 400;
+}
+
+.reset-week-words:empty {
+  display: none;
 }
 
 .reset-ahead-day h4 {
-  margin: 0.5rem 0 0;
+  margin: var(--space-2) 0 0;
 }

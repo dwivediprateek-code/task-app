@@ -6,12 +6,11 @@
   "src/web/data/saved-copies.ts": 494,
   "src/web/data/sort-session.ts": 981,
   "src/web/data/unsaved-thoughts.ts": 505,
-  "src/web/features/projects/project-page.tsx": 550,
-  "src/web/features/ready/ready.tsx": 362,
-  "src/web/features/reset/reset.tsx": 460,
+  "src/web/features/projects/project-page.tsx": 511,
+  "src/web/features/reset/reset.tsx": 453,
   "src/web/features/reset/step-four.tsx": 405,
   "src/web/features/reset/step-three.tsx": 384,
   "src/web/features/settings/places-settings.tsx": 756,
-  "src/web/features/sorting/sorting.tsx": 723,
-  "src/web/features/task/task-page.tsx": 795
+  "src/web/features/sorting/sorting.tsx": 721,
+  "src/web/features/task/task-page.tsx": 772
 }

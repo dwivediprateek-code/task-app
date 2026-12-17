@@ -82,8 +82,8 @@ export function StepForm({
       {who ? (
         <fieldset className="step-who">
           <legend className="field-label">Who</legend>
-          <div className="step-who-list">
-            <label className="step-who-option">
+          <div className="segmented">
+            <label className="segmented-option">
               <input
                 type="radio"
                 name="step-who"
@@ -92,7 +92,7 @@ export function StepForm({
               />
               <span>Me</span>
             </label>
-            <label className="step-who-option">
+            <label className="segmented-option">
               <input
                 type="radio"
                 name="step-who"

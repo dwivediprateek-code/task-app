@@ -1,27 +1,29 @@
+/* AC-011.4: the reset line is the same card as the rest, with a main and a quiet button. */
 .ready-reset {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  gap: var(--space-2) var(--space-3);
   align-items: center;
-  margin: 0 0 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--ink);
-  border-radius: 0.5rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
 }
 
-.ready-reset-link {
-  display: inline-flex;
-  align-items: center;
+.ready-reset .ready-reset-link {
   min-height: 48px;
-  font-weight: 700;
-  color: var(--ink);
+  padding-block: var(--space-2);
+  text-align: center;
 }
 
 .ready-reset-problem {
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  gap: var(--space-2) var(--space-3);
   align-items: center;
 }
 

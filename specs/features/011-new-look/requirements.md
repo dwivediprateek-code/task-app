@@ -1,6 +1,6 @@
 # 011 New look
 
-Status: Approved
+Status: Done
 Implements: R-011 (look, layout and light or dark), N-002, N-001 (font loading)
 Devices: phone, desktop
 
@@ -45,7 +45,7 @@ As someone who gave up on other to-do apps, I want this one to look calm and che
 - **Given** ready tasks in several places
 - **When** I open Ready
 - **Then** each place is a card filled with its full colour, with its name in bold and its count in a white pill: columns on a desktop, stacked bands on a phone with one open, as now
-- **And** each task has a round tick box about 22 pixels across inside a tap area of at least 44 by 44, its words, and its project and date words in ink, not grey, so every text on colour meets 4.5 to 1
+- **And** each task has a round tick box about 22 pixels across inside a tap area of at least 44 by 44, its words, its project in ink, not grey, and a due or overdue date as a small ink tag with white words, so every text on colour meets 4.5 to 1
 - **And** a ticked task shows a filled ink circle with a white tick and struck-through words, as well as the words it shows now, within 150 ms of the tap or key
 - **And** on a phone the cards keep a 16 pixel margin from the screen's edges
 - **And** five places fit side by side at 1280 pixels beside the menu, and more scroll sideways, by keyboard too (AC-002.7)
@@ -56,7 +56,7 @@ As someone who gave up on other to-do apps, I want this one to look calm and che
 - **Given** loose ends to sort
 - **When** a card opens
 - **Then** it shows a thin progress bar beside the words it shows now ("4 more after this"), the thought, the First step box, Who as a two-part switch, and the places as tiles in their full colours
-- **And** the chosen place has an ink ring and a tick mark and is announced as pressed, so it isn't shown by colour alone
+- **And** the chosen place has an ink ring and a tick mark and is announced as selected, so it isn't shown by colour alone
 - **And** "File it", Skip and More actions sit in a bar at the foot of the card. On a phone the bar stays at the bottom of the screen within thumb reach, with "File it" the widest. On a desktop the card is one column, at most about 40 characters of input wide, with the bar under it
 - **And** a missing field, saving, failed, already sorted and all sorted keep their words and show in the new style, with coral and words for anything that needs attention
 

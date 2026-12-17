@@ -1186,3 +1186,77 @@ After the spec is frozen, change notes go here too.
 - **Later:** Merged after features 007 to 010 on 2026-12-17. Since 010 (AC-010.6), a lost connection or a server error makes the whole reset wait for a connection, so "Not saved" with "Try again" now covers saves the server refuses. The finish screen's next reset day follows the reset day setting from 009 again, instead of a week after the one counted.
 - **Date:** 2026-12-15
 - **Affects:** feature 006, AC-006.1 to AC-006.4, AC-006.6 to AC-006.9, AC-006.11 to AC-006.13, AC-006.15
+
+## D-128 · UX · Cheap
+
+- **Question:** When does the phone's bottom menu bar step aside? The plan for feature 011 said "while a text field has focus".
+- **Answer:** While a text field has focus and a keyboard has taken part of the screen, measured from the browser's visible height. With a hardware keyboard, or after the keyboard closes, the bar stays.
+- **Decided by:** Default
+- **Why:** The catch box keeps focus after a thought is added (AC-001.5), so hiding on focus alone takes the menu away. Tried it: 7 of the 8 tests in `thoughts.spec.ts` failed on a phone. AC-011.3 asks only that the bar never covers anything while the keyboard is open.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.3
+
+## D-129 · Design · Cheap
+
+- **Question:** The picture's lightest grey (unselected phone menu words, the catch box placeholder) is about 3.7 to 1 on its background, under N-002's 4.5. What grey is used?
+- **Answer:** `#5B6673` as the quiet text colour, which passes 4.5 to 1. The picture's paler grey isn't used.
+- **Decided by:** Owner accepted the recommendation ("go", at milestone 1)
+- **Why:** N-002 wins over the picture; the difference is hard to see.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, screens
+
+## D-130 · UX · Cheap
+
+- **Question:** AC-011.5 said the chosen place tile is "announced as pressed", but the tiles are radio buttons, announced as selected, and existing tests rely on that. Which wins?
+- **Answer:** Keep the radio buttons. AC-011.5 now says "announced as selected".
+- **Decided by:** Owner accepted the recommendation ("go", at milestone 1)
+- **Why:** Same meaning for a screen reader user, no behaviour change, and no test churn.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.5
+
+## D-131 · Design · Cheap
+
+- **Question:** On Ready the picture shows a due date as a dark chip with white words, and fades a ticked task's words to half strength. AC-011.4 says project and date words are ink and every text on colour meets 4.5 to 1. Which is drawn?
+- **Answer:** The spec. Date words are plain ink under the task (overdue stays bold and says "overdue"), and a ticked task's words are struck through in full-strength ink.
+- **Decided by:** Default, to show the owner at milestone 2
+- **Why:** Where the two differ the spec wins (plan 011, stop points), and half-strength words on a place colour fall under 4.5 to 1. Either is a small change if the owner prefers otherwise.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.4
+
+## D-132 · Design · Cheap
+
+**Changes D-131 for dates only.**
+
+- **Question:** On Ready, is a due or overdue date plain ink words or the picture's dark tag?
+- **Answer:** The picture's tag: ink background, white words, small rounded corners, as in "Due today". It keeps its words ("due today", "overdue"), so colour is not the only signal. A ticked task's words stay struck through in full-strength ink (D-131).
+- **Decided by:** Owner accepted the recommendation ("go", at milestone 2)
+- **Why:** The tag is far above 4.5 to 1, stands out when scanning, and keeps project and date on one line in desktop columns. AC-011.4's "ink, not grey" was there to rule out grey text, not tags.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.4
+
+## D-133 · UX · Cheap
+
+- **Question:** "What's next for…?" sticks to the bottom of the screen and slid up over the reset line's "Not this week". How is that fixed?
+- **Answer:** It never rises above the reset line, and is never taller than the room under it, down to a floor of 10rem. When there is less room it scrolls inside, as it already did past 60% of the screen. It can still slide over tasks and the empty Ready's card, as feature 004 designed.
+- **Decided by:** Default
+- **Why:** The smallest change that keeps both the line's buttons and the question's answers reachable, with no words changed and the question still in view above the menu.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.4, AC-004.6, AC-006.9
+
+## D-134 · Tooling · Cheap
+
+- **Question:** Main gave feature 011 the kit's token check after this branch had already built its own, `scripts/check-look.ts`. Which one runs?
+- **Answer:** Both, as two quick steps. The kit's check is "look tokens", with no baseline, because every stylesheet already passes it. The branch's check stays as "look tokens, strict".
+- **Decided by:** Default
+- **Why:** The branch's check catches what the kit's misses (the `font` shorthand, a raw value after a token, values over several lines), both take under a second, and removing it would mean deleting files without asking. Drop either later in one line.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.12
+
+## D-135 · Tooling · Cheap
+
+- **Question:** AC-011.8 asks that a place name of 40 characters still reads well, but the app allows 20 (AC-009.2). How is it tested?
+- **Answer:** The hard-cases test stretches one place's name to 40 characters in the browser, as the places answer arrives. The limit stays 20.
+- **Decided by:** Default
+- **Why:** It holds the look to the harder case as written, without changing a business rule.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.8

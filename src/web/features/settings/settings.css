@@ -1,6 +1,7 @@
 .settings {
   display: grid;
-  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
   justify-items: start;
 }
 
@@ -11,18 +12,23 @@
 }
 
 .settings h1 {
-  margin: 0.5rem 0 0.5rem;
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
-  letter-spacing: -0.02em;
+  margin-bottom: 0;
 }
 
 .settings h2 {
-  margin: 0.5rem 0 0;
-  font-size: 1.1rem;
+  margin: 0;
 }
 
 .settings p {
   margin: 0;
+}
+
+/* AC-011.7: each section is the shared card (ui/card.css), in one readable column. */
+.settings-card {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  justify-self: stretch;
+  max-width: 36rem;
 }
 
 .settings-email {
@@ -31,60 +37,59 @@
 }
 
 .sign-out-asking {
+  position: static;
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   max-width: 26rem;
-  margin: 0.5rem 0;
-  padding: 1rem;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow-raised);
 }
 
 .settings-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .settings-change-password {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
+  justify-items: start;
   width: 100%;
   max-width: 26rem;
 }
 
 .change-password-form {
   display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--paper);
-  color: var(--ink);
+  gap: var(--space-3);
+  justify-self: stretch;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  color: var(--text);
 }
 
 .settings-status {
   font-weight: 700;
 }
 
-.settings-problem {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
+.settings-change-password .settings-status:empty {
+  /* Kept in the page for screen readers, without leaving a gap. */
+  margin-top: calc(-1 * var(--space-3));
 }
 
-.settings-problem p {
-  color: #a3271c;
-  font-weight: 700;
+.settings .settings-problem {
+  margin: 0;
 }
 
 .settings-section-body {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   justify-items: start;
   width: 100%;
   max-width: 26rem;
@@ -103,5 +108,5 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }

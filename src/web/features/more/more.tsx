@@ -3,6 +3,7 @@ import { messages } from "../../../shared/messages.ts";
 import { useConnection } from "../../data/connection.ts";
 import { useCounts } from "../../data/use-counts.ts";
 import { Button } from "../../ui/button.tsx";
+import "../../ui/count-pill.css";
 import "./more.css";
 
 const lists = [
@@ -52,12 +53,14 @@ export function More({ accountId }: { accountId: string }) {
         {lists.map((list) => (
           <li key={list.to}>
             <Link
-              className="more-link"
+              className="more-link link-row"
               to={list.to}
               aria-current={cameFrom === list.to ? "page" : undefined}
             >
               <span>{list.label}</span>
-              <span className="more-count">{counts.data ? counts.data[list.key] : "—"}</span>
+              <span className="count-pill more-count link-row-end">
+                {counts.data ? counts.data[list.key] : "—"}
+              </span>
             </Link>
           </li>
         ))}
@@ -66,7 +69,7 @@ export function More({ accountId }: { accountId: string }) {
       <ul className="more-list more-settings">
         <li>
           <Link
-            className="more-link"
+            className="more-link link-row"
             to="/reset"
             aria-current={cameFrom === "/reset" ? "page" : undefined}
           >
@@ -75,7 +78,7 @@ export function More({ accountId }: { accountId: string }) {
         </li>
         <li>
           <Link
-            className="more-link"
+            className="more-link link-row"
             to="/settings"
             aria-current={cameFrom === "/settings" ? "page" : undefined}
           >

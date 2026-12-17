@@ -1,5 +1,16 @@
+import { addDays } from "../../src/shared/day.ts";
 import { expect, test } from "./app-test.ts";
-import { accountIdOn, catchByRequest, fileByRequest, placesOn, signUpByHand } from "./setup.ts";
+import {
+  accountIdOn,
+  addStepByRequest,
+  catchByRequest,
+  createProjectByRequest,
+  fileByRequest,
+  placesOn,
+  setDates,
+  signUpByHand,
+  todayOn,
+} from "./setup.ts";
 
 test("AC-002.7 places with tasks are columns in the person's order, and empty ones are hidden", async ({
   page,
@@ -126,6 +137,74 @@ test("AC-002.8 a phone stacks places with counts, keeps one open, and remembers 
   );
 });
 
+test("AC-011.4 on a phone the place cards keep a 16 pixel margin from the screen's edges", async ({
+  page,
+}, testInfo) => {
+  if (!testInfo.project.name.startsWith("phone")) return;
+  await signUpByHand(page);
+  const places = await placesOn(page);
+  for (const place of places.slice(0, 5)) {
+    await fileByRequest(page, { original: `In ${place.name}`, placeId: place.id });
+  }
+  await page.goto("/ready");
+  const bands = page.locator(".ready-band");
+  await expect(bands).toHaveCount(5);
+  const width = page.viewportSize()?.width ?? 0;
+  for (const band of await bands.all()) {
+    const box = await band.boundingBox();
+    expect(Math.round(box?.x ?? 0)).toBe(16);
+    expect(Math.round((box?.x ?? 0) + (box?.width ?? 0))).toBe(width - 16);
+  }
+});
+
+test("AC-011.4 five places fit side by side at 1280 beside the menu, and a sixth scrolls", async ({
+  page,
+}, testInfo) => {
+  if (!testInfo.project.name.startsWith("desktop")) return;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signUpByHand(page);
+  const places = await placesOn(page);
+  for (const place of places.slice(0, 5)) {
+    await fileByRequest(page, { original: `In ${place.name}`, placeId: place.id });
+  }
+  await page.goto("/ready");
+  const columns = page.locator(".ready-place");
+  await expect(columns).toHaveCount(5);
+
+  const menu = await page.getByRole("navigation", { name: "Main" }).boundingBox();
+  const scroller = page.getByLabel("Ready by place");
+  const outer = await scroller.boundingBox();
+  expect(outer?.x).toBeGreaterThanOrEqual((menu?.x ?? 0) + (menu?.width ?? 0));
+  const boxes = await columns.evaluateAll((elements) =>
+    elements.map((element) => element.getBoundingClientRect().toJSON()),
+  );
+  expect(new Set(boxes.map((box) => Math.round(box.top))).size).toBe(1);
+  expect(boxes[0].left).toBeGreaterThanOrEqual(outer?.x ?? 0);
+  expect(boxes[4].right).toBeLessThanOrEqual((outer?.x ?? 0) + (outer?.width ?? 0) + 0.5);
+  expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+
+  // A sixth place doesn't squeeze the others: the row scrolls sideways, from the keyboard too.
+  const accountId = await accountIdOn(page);
+  const sixth = await page.evaluate(async (accountId) => {
+    const answer = await fetch("/api/places", {
+      method: "POST",
+      headers: { "content-type": "application/json", "taskapp-account": accountId },
+      body: JSON.stringify({ id: crypto.randomUUID(), name: "Garden", colour: "pink" }),
+    });
+    if (!answer.ok) throw new Error(`adding a place answered ${answer.status}`);
+    return ((await answer.json()) as { id: string }).id;
+  }, accountId);
+  await fileByRequest(page, { original: "In the garden", placeId: sixth });
+  await page.reload();
+  await expect(columns).toHaveCount(6);
+  expect(Math.round((await columns.first().boundingBox())?.width ?? 0)).toBe(
+    Math.round(boxes[0].width),
+  );
+  await scroller.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+});
+
 test("AC-002.10 nothing ready shows the most useful next move, and a failed load offers Try again", async ({
   page,
   expectAccessible,
@@ -226,4 +305,42 @@ test("AC-002.11 another device's new thought appears within 60 seconds without m
   await expect(page.getByText("From the other device")).toBeVisible();
   await expect(box).toHaveValue("Half typed, still here");
   await expect(box).toBeFocused();
+});
+
+test("AC-011.4 a due or overdue date is a small ink tag, on the project's line where it fits", async ({
+  page,
+}, testInfo) => {
+  if (testInfo.project.name.startsWith("desktop")) {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+  await signUpByHand(page);
+  const [place] = await placesOn(page);
+  if (!place) throw new Error("the default places are missing");
+  const project = await createProjectByRequest(page, "Trip");
+  const today = await todayOn(page);
+  const due = await addStepByRequest(page, project.id, "Renew the passport", place.id);
+  await setDates(page, due.id, { dueOn: today });
+  const late = await addStepByRequest(page, project.id, "Book the hotel", place.id);
+  await setDates(page, late.id, { dueOn: addDays(today, -3) });
+  await page.goto("/ready");
+
+  const row = (id: string) => page.locator(`[data-ready-task="${id}"]`);
+  for (const task of [due, late]) {
+    const tag = row(task.id).locator(".date-words");
+    await expect(tag).toHaveCSS("background-color", "rgb(27, 41, 56)");
+    await expect(tag).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(tag).toHaveCSS("border-radius", "6px");
+    const name = row(task.id).locator(".ready-project");
+    await expect(name).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(name).toHaveCSS("color", "rgb(27, 41, 56)");
+  }
+  // D-132: the app's own words stay, so colour isn't the only signal.
+  await expect(row(due.id).locator(".date-words")).toHaveText("due today");
+  await expect(row(late.id).locator(".date-words")).toContainText("overdue");
+
+  const name = await row(due.id).locator(".ready-project").boundingBox();
+  const tag = await row(due.id).locator(".date-words").boundingBox();
+  if (!name || !tag) throw new Error("the project or the tag isn't drawn");
+  expect(Math.abs(name.y + name.height / 2 - (tag.y + tag.height / 2))).toBeLessThan(2);
+  expect(tag.x).toBeGreaterThan(name.x + name.width);
 });

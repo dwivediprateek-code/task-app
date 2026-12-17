@@ -1,8 +1,8 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { useLocation } from "react-router";
 import { dueMark } from "../../../shared/dates.ts";
 import { messages } from "../../../shared/messages.ts";
-import { hiddenInLater, leftProject, orderProjects } from "../../../shared/projects.ts";
+import { hiddenInLater, leftProject } from "../../../shared/projects.ts";
 import { compareReady, groupByPlace } from "../../../shared/ready.ts";
 import { useConnection } from "../../data/connection.ts";
 import type { ReadyItem } from "../../data/tasks.ts";
@@ -18,10 +18,11 @@ import { useUnsorted } from "../../data/use-unsorted.ts";
 import { whatsNext } from "../../data/whats-next.ts";
 import { Button } from "../../ui/button.tsx";
 import { DueWords } from "../../ui/date-words.tsx";
-import { ProjectRow } from "../../ui/project-row.tsx";
 import { TickRow } from "../../ui/tick-row.tsx";
+import "../../ui/count-pill.css";
 import { useFocusOnce } from "../../ui/use-focus-once.ts";
 import { useMedia } from "../../ui/use-media.ts";
+import { ReadyEmpty } from "./ready-empty.tsx";
 import { ResetLine } from "./reset-line.tsx";
 import { WhatsNext } from "./whats-next.tsx";
 import "./ready.css";
@@ -94,12 +95,14 @@ function Tasks({
             done={shownDone}
             entry={entry}
             under={
-              <>
-                {task.projectName ? (
-                  <span className="ready-project">{task.projectName}</span>
-                ) : null}
-                <DueWords dueOn={task.dueOn} today={today} />
-              </>
+              task.projectName || task.dueOn ? (
+                <span className="ready-meta">
+                  {task.projectName ? (
+                    <span className="ready-project">{task.projectName}</span>
+                  ) : null}
+                  <DueWords dueOn={task.dueOn} today={today} />
+                </span>
+              ) : null
             }
             onFocus={() => {
               focusMemory.current = { taskId: task.id, ids };
@@ -227,136 +230,110 @@ export function Ready({ accountId, unsaved }: { accountId: string; unsaved: Unsa
         {announcement}
       </p>
 
-      {loading && !ready.data ? <p role="status">Loading what's ready…</p> : null}
+      {/* "What's next for…?" sticks to the bottom of this box, so it can never slide up over the
+          reset line and its buttons. */}
+      <div className="ready-below">
+        {loading && !ready.data ? <p role="status">Loading what's ready…</p> : null}
 
-      {online && ready.isError && ready.data ? (
-        <p className="ready-stale" role="status">
-          This list may be out of date.
-        </p>
-      ) : null}
+        {online && ready.isError && ready.data ? (
+          <p className="ready-stale" role="status">
+            This list may be out of date.
+          </p>
+        ) : null}
 
-      {ready.isError && !ready.data ? (
-        !online ? (
-          <div className="ready-problem">
-            <p role="status">{messages.notSavedOnDevice}</p>
-            <Button type="button" onClick={() => void ready.refetch()}>
-              Try again
-            </Button>
-          </div>
-        ) : (
-          <div className="ready-problem" role="alert">
-            <p>Couldn't load what's ready.</p>
-            <Button type="button" onClick={() => void ready.refetch()}>
-              Try again
-            </Button>
-          </div>
-        )
-      ) : null}
+        {ready.isError && !ready.data ? (
+          !online ? (
+            <div className="ready-problem">
+              <p role="status">{messages.notSavedOnDevice}</p>
+              <Button type="button" onClick={() => void ready.refetch()}>
+                Try again
+              </Button>
+            </div>
+          ) : (
+            <div className="ready-problem" role="alert">
+              <p>Couldn't load what's ready.</p>
+              <Button type="button" onClick={() => void ready.refetch()}>
+                Try again
+              </Button>
+            </div>
+          )
+        ) : null}
 
-      {ready.data && places.data && nothing ? (
-        <>
-          <div className="ready-empty">
-            <p>Nothing is ready</p>
-            {loose > 0 ? (
-              // AC-002.10: sorting is the most useful next move when there are loose ends.
-              <Link className="ready-start" to="/sort">
-                Start sorting
-              </Link>
-            ) : (
-              <>
-                <p>Add whatever is on your mind</p>
-                <Link className="ready-start" to="/unsorted">
-                  Catch a thought
-                </Link>
-              </>
-            )}
-          </div>
-          {active.length > 0 ? (
-            // AC-004.7: with nothing ready, the projects that need a next step lead the way.
-            // A label rather than aria-labelledby: Firefox's screen-reader tree crashes on the
-            // IDREF when this section appears with nothing else on the page.
-            <section className="ready-projects" aria-label="Projects">
-              <h2>Projects</h2>
-              <ul className="projects-items">
-                {orderProjects(active).map((project) => (
-                  <ProjectRow key={project.id} project={project} />
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </>
-      ) : null}
+        {ready.data && places.data && nothing ? <ReadyEmpty loose={loose} active={active} /> : null}
 
-      {groups.length > 0 && wide ? (
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: AC-002.7 scrolls sideways by keyboard.
-        <section className="ready-columns" aria-label="Ready by place" tabIndex={0}>
-          {groups.map((group) => (
-            <section className="ready-place" key={group.place.id}>
-              <h2 className="ready-place-heading">
-                <span
-                  className="place-swatch"
-                  data-colour={group.place.colour}
-                  aria-hidden="true"
-                />
-                <span>{group.place.name}</span>
-                <span className="ready-count">
-                  {group.tasks.filter((task) => !done.has(task.id)).length}
-                </span>
-              </h2>
-              <Tasks tasks={group.tasks} focusMemory={focusMemory} announce={setAnnouncement} />
-            </section>
-          ))}
-        </section>
-      ) : null}
-
-      {groups.length > 0 && !wide ? (
-        <div className="ready-bands">
-          {groups.map((group) => {
-            const isOpen = group.place.id === shownOpen;
-            return (
-              <section className="ready-band" key={group.place.id}>
-                <h2 className="ready-band-heading">
-                  <button
-                    className="ready-band-button"
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-disabled={isOpen}
-                    onClick={() => choose(group.place.id)}
-                  >
-                    <span
-                      className="place-swatch"
-                      data-colour={group.place.colour}
-                      aria-hidden="true"
-                    />
-                    <span>{group.place.name}</span>
-                    <span className="ready-mark">
-                      {dueMark(
-                        group.tasks
-                          .filter((task) => !done.has(task.id))
-                          .map((task) => ({ dueOn: task.dueOn })),
-                        today,
-                      )}
-                    </span>
-                    <span className="ready-count">
-                      {group.tasks.filter((task) => !done.has(task.id)).length}
-                    </span>
-                  </button>
+        {groups.length > 0 && wide ? (
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: AC-002.7 scrolls sideways by keyboard.
+          <section className="ready-columns" aria-label="Ready by place" tabIndex={0}>
+            {groups.map((group) => (
+              <section
+                className="ready-place"
+                data-colour={group.place.colour}
+                key={group.place.id}
+              >
+                <h2 className="ready-place-heading">
+                  <span className="ready-place-name">{group.place.name}</span>
+                  <span className="count-pill ready-count">
+                    {group.tasks.filter((task) => !done.has(task.id)).length}
+                  </span>
                 </h2>
-                {isOpen ? (
-                  <Tasks tasks={group.tasks} focusMemory={focusMemory} announce={setAnnouncement} />
-                ) : null}
+                <Tasks tasks={group.tasks} focusMemory={focusMemory} announce={setAnnouncement} />
               </section>
-            );
-          })}
-        </div>
-      ) : null}
+            ))}
+          </section>
+        ) : null}
 
-      <WhatsNext
-        accountId={accountId}
-        places={places.data ?? []}
-        onPlacesGone={() => void places.refetch()}
-        announce={setAnnouncement}
-      />
+        {groups.length > 0 && !wide ? (
+          <div className="ready-bands">
+            {groups.map((group) => {
+              const isOpen = group.place.id === shownOpen;
+              return (
+                <section
+                  className="ready-band"
+                  data-colour={group.place.colour}
+                  key={group.place.id}
+                >
+                  <h2 className="ready-band-heading">
+                    <button
+                      className="ready-band-button"
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-disabled={isOpen}
+                      onClick={() => choose(group.place.id)}
+                    >
+                      <span className="ready-place-name">{group.place.name}</span>
+                      <span className="ready-mark">
+                        {dueMark(
+                          group.tasks
+                            .filter((task) => !done.has(task.id))
+                            .map((task) => ({ dueOn: task.dueOn })),
+                          today,
+                        )}
+                      </span>
+                      <span className="count-pill ready-count">
+                        {group.tasks.filter((task) => !done.has(task.id)).length}
+                      </span>
+                    </button>
+                  </h2>
+                  {isOpen ? (
+                    <Tasks
+                      tasks={group.tasks}
+                      focusMemory={focusMemory}
+                      announce={setAnnouncement}
+                    />
+                  ) : null}
+                </section>
+              );
+            })}
+          </div>
+        ) : null}
+
+        <WhatsNext
+          accountId={accountId}
+          places={places.data ?? []}
+          onPlacesGone={() => void places.refetch()}
+          announce={setAnnouncement}
+        />
+      </div>
     </section>
   );
 }

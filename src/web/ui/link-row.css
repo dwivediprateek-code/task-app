@@ -1,0 +1,26 @@
+/* AC-011.6: a row that opens something is one target across its whole width, never an underlined link. */
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link-row-end {
+  margin-left: auto;
+}
+
+@media (hover: hover) {
+  .link-row:hover {
+    background: var(--surface);
+  }
+}
+
+.link-row:active {
+  background: color-mix(in srgb, var(--ink) 12%, var(--raised));
+}

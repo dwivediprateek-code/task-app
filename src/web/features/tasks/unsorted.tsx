@@ -23,7 +23,7 @@ const SavedThought = memo(function SavedThought({
 
   return (
     <li className="thought" data-unsorted-task={thought.id}>
-      <Link className="thought-words" to={`/tasks/${thought.id}`}>
+      <Link className="thought-words row-link" to={`/tasks/${thought.id}`}>
         {thought.words}
       </Link>
       {thought.hasNote ? (
@@ -69,7 +69,7 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
       <h1>Unsorted</h1>
 
       {saved.length > 0 ? (
-        <Link className="unsorted-start" to="/sort">
+        <Link className="button button-primary unsorted-start" to="/sort">
           Start sorting
         </Link>
       ) : null}
@@ -103,7 +103,7 @@ export function Unsorted({ accountId, unsaved }: TasksProps) {
       <ul className="thoughts">
         {waiting.map((thought) => (
           <li className="thought" key={thought.id}>
-            <span className="thought-words">{thought.words}</span>
+            <span className="thought-words row-link">{thought.words}</span>
             <span className="thought-state">Waiting to send</span>
           </li>
         ))}

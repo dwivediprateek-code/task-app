@@ -87,32 +87,44 @@ export function Settings({
         </section>
       ) : null}
 
-      <h2>Places</h2>
-      <PlacesSettings accountId={account.id} />
+      <section className="card settings-card">
+        <h2>Places</h2>
+        <PlacesSettings accountId={account.id} />
+      </section>
 
-      <h2>Weekly reset</h2>
-      <ResetDaySettings accountId={account.id} />
-      {finished ? <p className="settings-reset">{finished}</p> : null}
+      <section className="card settings-card">
+        <h2>Weekly reset</h2>
+        <ResetDaySettings accountId={account.id} />
+        {finished ? <p className="settings-reset">{finished}</p> : null}
+      </section>
 
-      <h2>Time zone</h2>
-      <TimeZoneSettings accountId={account.id} />
+      <section className="card settings-card">
+        <h2>Time zone</h2>
+        <TimeZoneSettings accountId={account.id} />
+      </section>
 
-      <h2>Account</h2>
-      <p className="settings-email">{account.email}</p>
-      <ChangePassword email={account.email} />
+      <section className="card settings-card">
+        <h2>Account</h2>
+        <p className="settings-email">{account.email}</p>
+        <ChangePassword email={account.email} />
+      </section>
 
-      <h2>{messages.homeScreenTitle}</h2>
-      <HomeScreenSettings />
+      <section className="card settings-card">
+        <h2>{messages.homeScreenTitle}</h2>
+        <HomeScreenSettings />
+      </section>
 
-      <h2>Keyboard shortcuts</h2>
-      <ShortcutSwitch
-        enabled={shortcutsOn}
-        onChange={(on) => {
-          setShortcutsEnabled(on);
-          setShortcutsOn(on);
-        }}
-      />
-      <ShortcutList />
+      <section className="card settings-card">
+        <h2>Keyboard shortcuts</h2>
+        <ShortcutSwitch
+          enabled={shortcutsOn}
+          onChange={(on) => {
+            setShortcutsEnabled(on);
+            setShortcutsOn(on);
+          }}
+        />
+        <ShortcutList />
+      </section>
 
       {asking ? (
         <dialog className="sign-out-asking" open aria-labelledby="sign-out-question">

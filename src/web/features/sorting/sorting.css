@@ -1,46 +1,105 @@
+/*
+ * AC-011.5: the sort card. On a phone it fills the screen with its buttons as a bar at the foot;
+ * from 720 pixels it is one narrow column, about 40 characters of input wide, with the bar under it.
+ */
 .sorting {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
 .sort-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-3);
 }
 
 .sort-top h1 {
-  margin: 0.5rem 0;
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  margin: var(--space-1) 0;
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.1;
   letter-spacing: -0.02em;
+}
+
+.sort-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* What just happened: green when it's complete, coral when it needs attention, always in words. */
+.sort-notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--complete);
+  color: var(--place-text);
+  font-weight: 600;
+}
+
+.sort-notice[data-attention] {
+  background: var(--attention);
+  color: var(--attention-text);
+}
+
+.sort-notice:empty {
+  display: none;
 }
 
 .sort-card {
   display: grid;
-  gap: 1rem;
-  padding: 1rem;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--bg);
 }
 
 .sort-body {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
   align-content: start;
 }
 
-.sort-original {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
+.sort-progress {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.sort-progress-track {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.sort-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
 }
 
 .sort-left {
   margin: 0;
-  font-size: 0.9rem;
+  color: var(--text-quiet);
+  font-size: var(--text-s);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.sort-original {
+  margin: 0;
+  font-size: var(--text-l);
   font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .sort-note {
@@ -49,39 +108,86 @@
 
 .sort-words {
   width: 100%;
-  min-height: var(--touch);
-  padding: 0.6rem 0.65rem;
+  min-height: calc(var(--touch) + 2px);
+  padding: var(--space-2) var(--space-3);
   border: 2px solid var(--ink);
-  border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
   /* At least 16 pixels, so iPhones don't zoom when it is focused. */
   font: inherit;
-  font-size: 1rem;
-  line-height: 1.35;
+  font-size: var(--text-m);
+  line-height: 1.5;
   resize: none;
 }
 
-.sort-words[aria-invalid="true"] {
-  border-color: #a3271c;
+/* A field that needs attention: a coral edge outside its ink border, and words in ink on coral. */
+.sort-card [aria-invalid="true"]:is(.sort-words, .field-input) {
+  box-shadow: 0 0 0 3px var(--attention);
 }
 
-.sort-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  justify-content: flex-end;
+.sort-card .field-error {
+  justify-self: start;
+  width: fit-content;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--attention);
+  color: var(--attention-text);
+}
+
+.sort-card .place-field .field-error {
+  margin-top: var(--space-2);
+}
+
+.sort-who {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sort-who legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+.sort-project {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* AC-005.2: the dates stay folded away until asked for, so the card fits a phone's keyboard. */
+.sort-dates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.sort-dates > .button {
+  border-radius: var(--radius-round);
+}
+
+.sort-date-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
 .sort-problem {
   display: grid;
   justify-items: start;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
-  color: #a3271c;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--attention);
+  color: var(--attention-text);
   font-weight: 700;
 }
 
@@ -89,13 +195,57 @@
   margin: 0;
 }
 
+.sort-skip-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+}
+
+.sort-skip-step p {
+  margin: 0;
+  color: var(--text-quiet);
+  font-size: var(--text-s);
+}
+
+.sort-more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sort-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.sort-actions .button {
+  flex: 0 1 auto;
+  min-width: var(--touch);
+  padding: 0 var(--space-3);
+}
+
+/* "File it" takes whatever the other two leave, so it is the widest. */
+.sort-actions .sort-file {
+  flex: 1 0 36%;
+}
+
 .sort-ending {
   display: grid;
   justify-items: start;
-  gap: 0.75rem;
-  padding: 1rem;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.sort-ending[data-complete] {
+  background: var(--complete);
+  color: var(--place-text);
 }
 
 .sort-ending p {
@@ -103,60 +253,57 @@
   font-weight: 700;
 }
 
+.sort-ending p:empty {
+  display: none;
+}
+
 .sort-ending-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-2);
   align-items: center;
 }
 
 .sort-ready {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--touch);
-  padding: 0 0.5rem;
-  color: var(--ink);
-  font-weight: 700;
+  justify-self: start;
 }
 
 .sort-stale {
   margin: 0;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid var(--yellow);
-  border-radius: 6px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
   background: var(--yellow);
+  color: var(--place-text);
   font-weight: 700;
 }
 
 @media (min-width: 720px) {
-  .sort-card {
-    grid-template-columns: minmax(0, 1fr) 18rem;
-    align-items: end;
+  .sorting {
+    max-width: 27.5rem;
   }
 
+  /* Project and "Add a date" share a row, as in the picture, so the bar fits a laptop window. */
   .sort-body {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+  }
+
+  .sort-body > * {
+    grid-column: 1 / -1;
+  }
+
+  .sort-body > .sort-project {
     grid-column: 1;
   }
 
-  .sort-actions {
+  .sort-body > .sort-dates {
     grid-column: 2;
+    align-self: end;
   }
-}
 
-.sort-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.sort-notice {
-  margin: 0;
-  font-weight: 700;
-}
-
-.sort-notice:empty {
-  display: none;
+  .sort-body > .sort-dates:has(.sort-date-fields) {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 719px) {
@@ -179,14 +326,16 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
-    padding: 0 1rem;
+    gap: var(--space-2);
   }
 
-  .app-sorting .sort-top,
-  .app-sorting .sort-notice,
-  .app-sorting .sort-problem {
+  .app-sorting .sorting > :not(.sort-card) {
     flex: none;
+    margin-inline: var(--space-4);
+  }
+
+  .app-sorting .sort-top {
+    padding-top: var(--space-2);
   }
 
   .app-sorting .sort-card {
@@ -194,102 +343,41 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0;
     padding: 0;
     border: 0;
     border-radius: 0;
   }
 
+  /* The scrolling part keeps the screen's margin inside itself, so focus rings aren't cut off. */
   .app-sorting .sort-body {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding-bottom: 0.5rem;
+    padding: var(--space-1) var(--space-4) var(--space-3);
+    gap: var(--space-3);
+  }
+
+  .app-sorting .sort-more-actions {
+    flex: none;
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--line);
   }
 
   .app-sorting .sort-actions {
     flex: none;
-    padding: 0.5rem 0 calc(0.5rem + env(safe-area-inset-bottom));
-    border-top: 1px solid #d8dde3;
-    background: var(--paper);
+    padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+
+  .app-sorting .sort-actions .button {
+    min-height: 50px;
   }
 }
 
-.sort-who {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.sort-who-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.35rem;
-}
-
-.sort-who-option {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: var(--touch);
-  padding: 0 0.75rem;
-  border: 1px solid var(--ink);
-  border-radius: 6px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.sort-who-option input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  min-width: var(--touch);
-  min-height: var(--touch);
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.sort-who-option:has(input:checked) {
-  outline: 3px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.sort-more-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid #d8dde3;
-}
-
-/* AC-005.2: the dates stay folded away until asked for, so the card fits a phone's keyboard. */
-.sort-dates {
-  display: grid;
-  gap: 0.5rem;
-  justify-items: start;
-}
-
-.sort-date-fields {
-  display: grid;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.5rem;
-  border: 1px dashed #d8dde3;
-  border-radius: 6px;
-}
-
-.sort-skip-step {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  align-items: center;
-}
-
-.sort-skip-step p {
-  margin: 0;
-  font-size: 0.9rem;
+@media (max-width: 359px) {
+  .app-sorting .sort-actions .button {
+    padding: 0 var(--space-2);
+    font-size: var(--text-s);
+  }
 }

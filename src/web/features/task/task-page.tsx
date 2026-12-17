@@ -32,6 +32,7 @@ import { PlacePicker } from "../../ui/place-picker.tsx";
 import { ProjectSelect } from "../../ui/project-select.tsx";
 import { useMedia } from "../../ui/use-media.ts";
 import { WithWhomDialog } from "../../ui/with-whom-dialog.tsx";
+import { SiblingLinks } from "./task-siblings.tsx";
 import "./task-page.css";
 
 const listPath: Record<TaskState, string> = {
@@ -91,38 +92,6 @@ function errorWords(fields: Record<string, string>): Record<string, string> {
     }
   }
   return words;
-}
-
-function SiblingLinks({
-  title,
-  items,
-  currentId,
-  from,
-}: {
-  title: string;
-  items: readonly { id: string; words: string }[];
-  currentId: string;
-  from?: string | undefined;
-}) {
-  return (
-    <aside className="task-siblings" aria-label={`${title} tasks`}>
-      <h2>{title}</h2>
-      <ul>
-        {items.map((item) => (
-          <li key={item.id}>
-            <Link
-              to={`/tasks/${item.id}`}
-              state={from ? { from } : undefined}
-              aria-current={item.id === currentId ? "page" : undefined}
-              data-task-link={item.id}
-            >
-              {item.words}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </aside>
-  );
 }
 
 function ReadySiblings({ accountId, task }: { accountId: string; task: TaskDetail }) {
@@ -650,7 +619,11 @@ function TaskForm({
             {problem}
           </p>
         ) : null}
-        {cameBack ? <Link to="/unsorted">Go to Unsorted</Link> : null}
+        {cameBack ? (
+          <Link className="button button-quiet task-link" to="/unsorted">
+            Go to Unsorted
+          </Link>
+        ) : null}
         {notice ? <p role="status">{notice}</p> : null}
       </div>
 
@@ -774,7 +747,11 @@ export function TaskPage({ accountId }: { accountId: string }) {
     return (
       <section className="task-missing">
         <h1>{missing ? "Task not found" : "Couldn't load the task."}</h1>
-        {missing ? <Link to="/ready">Go to Ready</Link> : null}
+        {missing ? (
+          <Link className="button button-quiet" to="/ready">
+            Go to Ready
+          </Link>
+        ) : null}
         {!missing ? (
           <Button type="button" onClick={() => void task.refetch()}>
             Try again

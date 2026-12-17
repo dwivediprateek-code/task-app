@@ -29,7 +29,7 @@ function Row({ task, from }: { task: WeekTask; from: string }) {
   const state = stateWords(task);
   return (
     <li className="reset-week-task">
-      <Link to={`/tasks/${task.id}`} state={{ from }}>
+      <Link className="row-link reset-week-link" to={`/tasks/${task.id}`} state={{ from }}>
         <span className="reset-week-title">{task.words}</span>
         <span className="reset-week-words">
           {state ? <span className="reset-week-state">{state}</span> : null}

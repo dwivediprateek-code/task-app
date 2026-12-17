@@ -1,15 +1,19 @@
+/* AC-011.4: "What's next for…?" is the same card, raised because it slides over the tasks. */
 .whats-next {
   position: sticky;
   bottom: 0;
   z-index: 3;
-  max-height: 60vh;
+  max-width: 32rem;
+  /* Never taller than the room under the reset line, but always tall enough to use. */
+  max-height: min(60vh, max(10rem, var(--whats-next-room, 60vh)));
   overflow: auto;
-  margin-top: 1rem;
-  padding: 1rem;
-  border: 2px solid var(--ink);
-  border-radius: 8px 8px 0 0;
-  background: var(--paper);
-  box-shadow: 0 -6px 18px rgb(0 0 0 / 12%);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-over);
 }
 
 /* AC-004.6: it can slide over a task, so it ignores presses until it has been there a moment. */
@@ -18,28 +22,30 @@
 }
 
 .whats-next h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.1rem;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-l);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .whats-next .step-form {
-  margin: 0.5rem 0;
+  margin: var(--space-2) 0;
 }
 
 .whats-next-answers {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .whats-next-problem {
   display: grid;
   justify-items: start;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  padding: 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 2px solid var(--error);
+  border-radius: var(--radius-control);
 }
 
 .whats-next-problem p {

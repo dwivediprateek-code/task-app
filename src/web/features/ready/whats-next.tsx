@@ -12,6 +12,7 @@ import { ChoiceDialog } from "../../ui/choice-dialog.tsx";
 import { isTyping } from "../../ui/is-typing.ts";
 import type { PlaceOption } from "../../ui/place-buttons.tsx";
 import { StepForm, type StepProblems } from "../../ui/step-form.tsx";
+import { useRoomBelow } from "./use-room-below.ts";
 import "./whats-next.css";
 
 function inside(box: RefObject<HTMLElement | null>, active: Element | null): boolean {
@@ -54,6 +55,8 @@ export function WhatsNext({
   const [choiceProblem, setChoiceProblem] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [armed, setArmed] = useState(false);
+
+  useRoomBelow(box, projectId !== null && !blocked);
 
   // AC-004.6: the project list is the truth about whether the project is still stuck.
   useEffect(() => {

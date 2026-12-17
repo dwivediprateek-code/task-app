@@ -1,0 +1,62 @@
+/* AC-011.10: the picture's sliding switch. The pill is 40 pixels tall, inside a 45 pixel target. */
+.theme-switch {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 72px;
+  /* One pixel over, as buttons do: Firefox can lay a 44-pixel box out a hair short. */
+  height: calc(var(--touch) + 1px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: transparent;
+  cursor: pointer;
+}
+
+.theme-switch-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 72px;
+  height: 40px;
+  padding: 0 11px;
+  border-radius: var(--radius-round);
+  background: var(--switch-track);
+  color: var(--switch-icon);
+}
+
+.theme-switch svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-switch-knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--switch-knob);
+  color: var(--switch-knob-icon);
+  box-shadow: var(--shadow-raised);
+  transition: transform 250ms ease-out;
+}
+
+.theme-switch[aria-pressed="true"] .theme-switch-knob {
+  transform: translateX(32px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch-knob {
+    transition: none;
+  }
+}

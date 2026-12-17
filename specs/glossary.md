@@ -43,6 +43,7 @@ One name per thing, everywhere. The meanings are in the [product spec](product/s
 | Unsent thought | `UnsavedThoughts` | kept in the browser's own storage, for one account, until sent or discarded (feature 010) | queue, outbox |
 | Saved copy | `savedCopies`, `keptKeys` | the browser's own database, labelled with one account (feature 010) | cache, snapshot |
 | Offline line | `OfflineLine` | never stored | banner, stale notice |
+| Light or dark | `Theme`, `themeKey` | `localStorage["taskapp-theme"]`, per device (feature 011) | appearance, colour scheme |
 | App version | `appVersion`, `taskapp-version` header | the app's files on the device, one whole version at a time | build, release (that's the live copy) |
 | Own address | `isOwnAddress` | | origin, allowlist |
 | Live copy | `live` | never stored | production, prod, real app |
