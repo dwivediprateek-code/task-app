@@ -167,9 +167,13 @@
 
   /* The screen has no margin of its own here, so each part keeps one, with room for focus rings. */
   .app-reset-step .reset-back,
-  .app-reset-step .reset-filed,
-  .app-reset-step .reset-problem {
+  .app-reset-step .reset-filed {
     padding-inline: var(--space-4);
+  }
+
+  /* A box has padding of its own, so its screen margin goes outside it. */
+  .app-reset-step .reset-current > .reset-problem {
+    margin-inline: var(--space-4);
   }
 
   .app-reset-step .reset-back {

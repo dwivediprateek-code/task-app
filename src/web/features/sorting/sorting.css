@@ -92,6 +92,7 @@
   font-size: var(--text-s);
   font-weight: 600;
   line-height: 1.3;
+  font-variant-numeric: tabular-nums;
 }
 
 .sort-original {

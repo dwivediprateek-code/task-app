@@ -1,6 +1,6 @@
 .places-settings {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   width: 100%;
   max-width: 34rem;
 }
@@ -10,13 +10,13 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .place-row {
   position: relative;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-control);
   background: var(--raised);
@@ -164,15 +164,15 @@
 
 .place-row-editor {
   display: grid;
-  gap: 0.75rem;
-  padding: 0.5rem 0.25rem 0.5rem;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-1) var(--space-2);
   border-top: 1px solid var(--line);
 }
 
 .place-rename-form,
 .place-add-form {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .place-add-form {
@@ -185,7 +185,7 @@
 .place-row-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .colour-picker {
@@ -193,22 +193,22 @@
   padding: 0;
   border: 0;
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .colour-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .colour-choice {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   min-height: 45px;
   min-width: 45px;
-  padding: 0.5rem 0.75rem;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--ink);
   border-radius: var(--radius-control);
   color: var(--place-text);
@@ -243,5 +243,5 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
