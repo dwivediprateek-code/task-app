@@ -65,6 +65,22 @@ test("AC-011.2 a desktop has the menu as a column, with the catch box across the
   await expectAccessible();
 });
 
+test("AC-011.2 and AC-011.3 Unsorted shows its count only when something is waiting", async ({
+  page,
+}) => {
+  await signUpByHand(page);
+  const menu = page.getByRole("navigation", { name: "Main" });
+  // Still called "Unsorted (0)" for a screen reader, with no badge for the eye.
+  await expect(menu.getByRole("link", { name: "Unsorted (0)" })).toBeVisible();
+  await expect(menu.locator(".count-pill")).toHaveCount(0);
+
+  const box = page.getByLabel("Catch a thought");
+  await box.fill("Water the plants");
+  await box.press("Enter");
+  await expect(menu.getByRole("link", { name: "Unsorted (1)" })).toBeVisible();
+  await expect(menu.locator(".count-pill")).toHaveText("1");
+});
+
 test("AC-011.2 Tab reaches the menu, then the catch box, then the screen", async ({
   page,
 }, testInfo) => {

@@ -125,9 +125,10 @@ export function AppLayout({
         <Link to="/unsorted" aria-current={at.pathname === "/unsorted" ? "page" : undefined}>
           <UnsortedIcon />
           <span className="app-menu-word">Unsorted</span>
-          {/* The link is still called "Unsorted (5)"; the pill is the same number, for the eye. */}
+          {/* The link is still called "Unsorted (5)"; the pill is the same number, for the eye,
+              and there is none when nothing is waiting. */}
           <span className="visually-hidden"> ({count})</span>
-          <CountPill count={count} className="app-menu-count" />
+          {count > 0 ? <CountPill count={count} className="app-menu-count" /> : null}
         </Link>
         <Link
           to="/projects"
