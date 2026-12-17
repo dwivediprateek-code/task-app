@@ -236,6 +236,7 @@ describe("contrast in dark (AC-011.11)", () => {
     ["needs attention", "--attention-text", "--attention"],
     ["complete", "--place-text", "--complete"],
     ["current", "--place-text", "--yellow"],
+    ["a stuck project that is current", "--error-on-place", "--yellow"],
     ["a main button", "--on-ink", "--ink"],
   ])("words on %s are at least 4.5 to 1", (_, text, background) => {
     expect(inDark(text, background)).toBeGreaterThanOrEqual(4.5);

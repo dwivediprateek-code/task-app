@@ -38,3 +38,8 @@
   color: var(--error);
   font-weight: 700;
 }
+
+/* The current row stays full yellow in dark, so its error words stay the dark red. */
+.project-link[aria-current="page"] .project-line-stuck {
+  color: var(--error-on-place);
+}
