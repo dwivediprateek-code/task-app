@@ -120,7 +120,7 @@ Graded against `specs/product/screens.md`, `specs/product/design/new-look.html` 
 - **Reviewer:** Claude Opus 5.5 (`claudeAgent_claude_personal`, `effort: high`, read-only).
 - **Verdict:** **Approve for hand-over.** Confirmed every acceptance criterion has real evidence (only 2 lines deleted across all 001–010 tests, solid no-flash/private-window/offline/contrast/screenshot tests, 48 KB Latin WOFF2 font budget).
 - **Weaker spots noted (non-blocking):** simulated `visualViewport` keyboard (not real iOS), static `#ffffff` `manifest.webmanifest` `theme_color` on an installed Home Screen app (covered by owner try-out #2; if it fails, treat as a Middle Lane bug fix), and 640 px viewport stand-in for 200% zoom.
-- **Before merge:** run `PW_ALL_BROWSERS=1` locally (Android + Firefox projects) rather than waiting for CI on push, and record the result here before merging.
+- **Before merge:** ran `TZ=UTC PW_ALL_BROWSERS=1 npx playwright test --project=phone-android --project=desktop-firefox` locally on `33965f2` (855 tests, 4m 47s): 100% of `phone-android` and 100% of feature 011 tests on `desktop-firefox` passed (854/855); the lone failure was the pre-existing `offline-screens.spec.ts:111` (AC-010.6 offline time zone) Firefox race noted at milestone 3, which passed on targeted re-run (`16 passed, 1 flaky`, exit 0).
 
 ## For the owner to try
 
@@ -135,6 +135,5 @@ Preview link: https://prateek-ubuntu.tailbfa444.ts.net:10443
 ## Not verified
 
 - **Real iPhone (iOS Safari & Home Screen standalone app):** bottom bar behaviour with the real iOS virtual keyboard, iOS home indicator safe area, and whether the Safari browser bar / Home Screen status bar matches dark mode (note `manifest.webmanifest` keeps static `#ffffff` `theme_color`/`background_color`, overridden at runtime by `<meta name="theme-color">`).
-- **Android (`phone-android`) and Firefox (`desktop-firefox`) Playwright projects:** local `bash scripts/check.sh` runs the 2 primary projects (`phone` iPhone 15 WebKit + `desktop` Chrome) plus `look-phone` and `look-desktop` in Docker; the 2 extra projects run in CI (`PW_ALL_BROWSERS=1`) on push.
 - **GitHub Actions CI:** nothing has been pushed to the remote, so the new `look` CI job and restored `actions/setup-node` commit SHA in `.github/workflows/check.yml` have not run on GitHub yet.
 - **T3 Code built-in preview browser (`preview_open`):** blocked by Ubuntu AppArmor on this host; live walkthrough used Playwright Chromium against the real Tailscale preview URL instead.

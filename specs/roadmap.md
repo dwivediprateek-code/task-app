@@ -23,7 +23,7 @@ Built one at a time, in this order. Each ends with something the owner tries on 
 |---|---|---|
 | 009-places-and-settings | Make places your own, and change your time zone and reset day | Done |
 | 010-offline-and-home-screen | Catch a thought with no connection, read your lists offline, and open it from the Home Screen | Done |
-| 011-new-look | Enjoy a calmer, more colourful app, with the menu at your thumb on a phone, in light or dark | Validated |
+| 011-new-look | Enjoy a calmer, more colourful app, with the menu at your thumb on a phone, in light or dark | Done |
 
 ## Dates that matter
 
