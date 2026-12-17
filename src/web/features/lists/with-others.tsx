@@ -1,8 +1,9 @@
+import { shortDay } from "../../../shared/dates.ts";
 import { taskChanges } from "../../data/changes.ts";
 import type { ListItem } from "../../data/tasks.ts";
 import { useToday } from "../../data/today.ts";
 import { dueText } from "../../ui/date-words.tsx";
-import { dayWords, type ListAction, ListScreen } from "./list-screen.tsx";
+import { type ListAction, ListScreen } from "./list-screen.tsx";
 
 export function WithOthers({ accountId }: { accountId: string }) {
   const today = useToday();
@@ -35,7 +36,7 @@ export function WithOthers({ accountId }: { accountId: string }) {
       empty="Nothing is with anyone."
       emptyLink={{ to: "/unsorted", label: "Go to Unsorted" }}
       metaFor={(task) => {
-        const waiting = `${task.withWhom ?? ""} · waiting since ${dayWords(task.handedOverOn)}`;
+        const waiting = `${task.withWhom ?? ""} · waiting since ${task.handedOverOn ? shortDay(task.handedOverOn, today) : ""}`;
         const due = dueText(task.dueOn, today, { allowOverdue: true });
         return due ? `${waiting} · ${due}` : waiting;
       }}

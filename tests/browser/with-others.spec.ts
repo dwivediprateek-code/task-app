@@ -1,5 +1,13 @@
 import { expect, test } from "./app-test.ts";
-import { catchByRequest, moveByRequest, signUpByHand } from "./setup.ts";
+import {
+  catchByRequest,
+  createProjectByRequest,
+  editTaskByRequest,
+  moveByRequest,
+  setDates,
+  signUpByHand,
+  todayOn,
+} from "./setup.ts";
 
 async function handOver(page: import("@playwright/test").Page, words: string, withWhom: string) {
   const id = await catchByRequest(page, words);
@@ -97,4 +105,26 @@ test("AC-003.4 an action another device got to first says so and reloads", async
   await expect(page.getByText("That task changed elsewhere.")).toBeVisible();
   await expect(page.getByText("Already handled")).toBeVisible();
   await page.unroute("**/api/tasks/*/move");
+});
+
+test("the day something was handed over reads day first, like every other date", async ({
+  page,
+}) => {
+  await signUpByHand(page);
+  const project = await createProjectByRequest(page, "Kitchen repair");
+  const id = await handOver(page, "Quote for the tiles", "Sam");
+  await editTaskByRequest(page, id, { projectId: project.id });
+  // The first of this month: always in this year, so no year is added.
+  const today = await todayOn(page);
+  await setDates(page, id, { handedOverOn: `${today.slice(0, 8)}01` });
+  const month = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(
+    new Date(`${today}T00:00:00Z`),
+  );
+
+  await page.goto("/with-others");
+  await expect(page.getByText(`Sam · waiting since 1 ${month}`, { exact: true })).toBeVisible();
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByText(`With Sam since 1 ${month}`, { exact: true })).toBeVisible();
+  await page.goto(`/projects/${project.id}`);
+  await expect(page.getByText(`With Sam since 1 ${month}`, { exact: true })).toBeVisible();
 });

@@ -53,15 +53,6 @@ const listTitle: Record<TaskState, string> = {
   trashed: "Trash",
 };
 
-function plainDayWords(day: string | null): string {
-  if (!day) return "";
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00.000Z`));
-}
-
 /** Only the date fields that have something to say, so no empty error is ever shown. */
 function dateErrorsOf(fields: { dueOn?: string; bringBackOn?: string }): DateErrors {
   return {
@@ -588,7 +579,7 @@ function TaskForm({
         {task.state === "with_others" && task.withWhom ? (
           <p className="task-with-whom">
             With {task.withWhom}
-            {task.handedOverOn ? ` since ${plainDayWords(task.handedOverOn)}` : ""}
+            {task.handedOverOn ? ` since ${shortDay(task.handedOverOn, today)}` : ""}
           </p>
         ) : null}
         {fieldErrors["withWhom"] ? (

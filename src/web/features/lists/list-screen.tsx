@@ -38,15 +38,6 @@ type Choosing = {
   counts: { tasks: number; done: number };
 } | null;
 
-export function dayWords(iso: string | null): string {
-  if (!iso) return "";
-  return new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(iso));
-}
-
 function daysWords(days: number | null): string {
   if (days === null) return "";
   if (days === 0) return "Less than a day left";
