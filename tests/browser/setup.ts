@@ -25,8 +25,6 @@ export async function signUpByHand(
 export async function openSettings(page: Page): Promise<void> {
   await page.getByRole("link", { name: "More" }).click();
   await expect(page.getByRole("heading", { name: "More" })).toBeVisible();
-  // The lists move up when "Loading counts…" goes, so a tap before then can land between links.
-  await expect(page.getByText("Loading counts…")).toHaveCount(0);
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 }

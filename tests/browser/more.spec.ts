@@ -29,8 +29,6 @@ test("Settings lives in More, so the menu keeps Ready, Unsorted, Projects and Mo
   await expect(menu.getByRole("link", { name: "Settings" })).toHaveCount(0);
 
   await use(menu.getByRole("link", { name: "More" }));
-  // The lists move up when "Loading counts…" goes, so tap only once it has.
-  await expect(page.getByText("Loading counts…")).toHaveCount(0);
   await use(page.getByRole("link", { name: "Settings" }));
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("link", { name: "More" })).toHaveAttribute("aria-current", "page");
@@ -90,4 +88,26 @@ test("AC-003.9 the list you came from is marked, and Back returns there", async 
   );
   await page.goBack();
   await expect(page.getByRole("heading", { name: "With others" })).toBeVisible();
+});
+
+test("the lists stay where they are when the counts arrive", async ({ page }) => {
+  await signUpByHand(page);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/tasks/counts", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/more");
+  const settings = page.getByRole("link", { name: "Settings" });
+  await expect(page.getByRole("link", { name: "With others —" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Loading counts…" })).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  const before = await settings.boundingBox();
+
+  release();
+  await expect(page.getByRole("link", { name: "With others 0" })).toBeVisible();
+  expect((await settings.boundingBox())?.y).toBe(before?.y);
 });

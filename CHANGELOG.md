@@ -4,6 +4,13 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+### Small finishing touches
+
+- More no longer jumps up a line when its counts arrive.
+- The day something was handed over reads "1 Dec", like every other date in the app.
+- Counts and dates keep their width as the numbers change, and an overdue tag that needs two lines breaks before the date.
+- If the first step of a weekly reset can't be saved on a phone, its message keeps the same margins as the rest of the screen.
+
 ### New look, light and dark
 
 - Every screen has a new look: one font, white and ink, your places as full-colour cards and tiles, and round tick boxes.
