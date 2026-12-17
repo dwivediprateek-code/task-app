@@ -244,6 +244,70 @@ const screens: Screen[] = [
       await page.getByText("Reply to Sam about the invoice").first().waitFor({ state: "attached" });
     },
   },
+  {
+    id: "unsorted",
+    title: "Unsorted, with five loose ends",
+    note: "There is no picture of this screen. The app is beside the closest frame, the chosen Ready, so compare the menu, type, cards and buttons only.",
+    section: "chosen",
+    prepare: async (page) => {
+      await signUp(page);
+      for (const words of [
+        "Water the lemon tree",
+        "Ring the dentist",
+        "Read the lease",
+        "Book flights",
+        "Pay the invoice",
+      ]) {
+        await catchThought(page, words);
+      }
+      await page.getByRole("link", { name: "Unsorted (5)" }).waitFor();
+      await page.locator(".unsaved-strip").waitFor({ state: "detached" });
+      await page.goto("/unsorted");
+      await page.getByRole("link", { name: "Ring the dentist" }).waitFor();
+    },
+  },
+  {
+    id: "more",
+    title: "More",
+    note: "There is no picture of this screen. The app is beside the closest frame, the chosen Ready, so compare the menu, type, cards and count pills only.",
+    section: "chosen",
+    prepare: async (page) => {
+      await signUp(page);
+      await fileThePictureTasks(page);
+      await page.goto("/more");
+      await page.getByRole("link", { name: "Later 0" }).waitFor();
+    },
+  },
+  {
+    id: "projects",
+    title: "Projects",
+    note: "There is no picture of this screen. The app is beside the closest frame, the chosen Ready. A phone shows the list; a desktop shows the list with one project open beside it, as before.",
+    section: "chosen",
+    prepare: async (page, device) => {
+      await signUp(page);
+      await fileThePictureTasks(page);
+      await page.goto("/projects");
+      const project = page.getByRole("link", { name: /Japan trip/ });
+      await project.waitFor();
+      if (device === "desktop") {
+        await project.click();
+        await page.getByRole("heading", { name: "Japan trip" }).waitFor();
+        await page.getByText("Compare three travel insurance quotes").waitFor();
+      }
+    },
+  },
+  {
+    id: "settings",
+    title: "Settings",
+    note: "There is no picture of this screen. The app is beside the closest frame, the chosen Ready, so compare the menu, type, cards, fields and buttons only. Each section is a card (AC-011.7).",
+    section: "chosen",
+    prepare: async (page) => {
+      await signUp(page);
+      await page.goto("/settings");
+      await page.getByText("Loading places…").waitFor({ state: "detached" });
+      await page.getByRole("button", { name: "Edit Anywhere" }).waitFor();
+    },
+  },
 ];
 
 function answers(): Promise<boolean> {
