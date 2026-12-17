@@ -1,5 +1,7 @@
 .field {
   display: grid;
+  /* A field is as wide as its screen allows, not as wide as the browser's default input. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 

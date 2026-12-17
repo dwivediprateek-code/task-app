@@ -16,7 +16,10 @@ import { useUnsorted } from "../data/use-unsorted.ts";
 import { ThoughtBox } from "../features/tasks/thought-box.tsx";
 import { UnsavedStrip } from "../features/tasks/unsaved-strip.tsx";
 import { Button } from "../ui/button.tsx";
+import { CountPill } from "../ui/count-pill.tsx";
+import { useKeyboardOpen } from "../ui/keyboard-open.ts";
 import { OfflineLine } from "../ui/offline-line.tsx";
+import { MoreIcon, ProjectsIcon, ReadyIcon, UnsortedIcon } from "./menu-icons.tsx";
 import { ShortcutDialog } from "./shortcut-dialog.tsx";
 import { useShortcutKeys } from "./shortcuts.ts";
 
@@ -43,6 +46,7 @@ export function AppLayout({
   const [loadedAt, setLoadedAt] = useState<number | null>(null);
   const wasOnline = useRef(online);
   const [helpOpen, setHelpOpen] = useState(false);
+  const keyboardOpen = useKeyboardOpen();
 
   const showHelp = useCallback(() => setHelpOpen(true), []);
   useShortcutKeys({ onHelp: showHelp });
@@ -110,38 +114,44 @@ export function AppLayout({
         at.pathname === "/sort" || at.pathname === "/reset/step" ? " app-sorting" : ""
       }${at.pathname.startsWith("/reset") ? " app-reset" : ""}${
         at.pathname === "/reset/step" ? " app-reset-step" : ""
-      }`}
+      }${keyboardOpen ? " app-keyboard" : ""}`}
     >
+      {/* D-122: the menu comes first in the page, so on a desktop Tab reaches it before the box. */}
+      <nav className="app-menu" aria-label="Main">
+        <Link to="/ready" aria-current={at.pathname === "/ready" ? "page" : undefined}>
+          <ReadyIcon />
+          <span className="app-menu-word">Ready</span>
+        </Link>
+        <Link to="/unsorted" aria-current={at.pathname === "/unsorted" ? "page" : undefined}>
+          <UnsortedIcon />
+          <span className="app-menu-word">Unsorted</span>
+          {/* The link is still called "Unsorted (5)"; the pill is the same number, for the eye. */}
+          <span className="visually-hidden"> ({count})</span>
+          <CountPill count={count} className="app-menu-count" />
+        </Link>
+        <Link
+          to="/projects"
+          aria-current={at.pathname.startsWith("/projects") ? "page" : undefined}
+        >
+          <ProjectsIcon />
+          <span className="app-menu-word">Projects</span>
+        </Link>
+        <Link
+          to={
+            ["/with-others", "/later", "/coming-back", "/done", "/trash", "/settings"].includes(
+              at.pathname,
+            )
+              ? `/more?from=${encodeURIComponent(at.pathname)}`
+              : "/more"
+          }
+          aria-current={at.pathname === "/more" || at.pathname === "/settings" ? "page" : undefined}
+        >
+          <MoreIcon />
+          <span className="app-menu-word">More</span>
+        </Link>
+      </nav>
       <header className="app-top">
         <ThoughtBox unsaved={unsaved} />
-        <nav className="app-menu" aria-label="Main">
-          <Link to="/ready" aria-current={at.pathname === "/ready" ? "page" : undefined}>
-            Ready
-          </Link>
-          <Link to="/unsorted" aria-current={at.pathname === "/unsorted" ? "page" : undefined}>
-            Unsorted ({count})
-          </Link>
-          <Link
-            to="/projects"
-            aria-current={at.pathname.startsWith("/projects") ? "page" : undefined}
-          >
-            Projects
-          </Link>
-          <Link
-            to={
-              ["/with-others", "/later", "/coming-back", "/done", "/trash", "/settings"].includes(
-                at.pathname,
-              )
-                ? `/more?from=${encodeURIComponent(at.pathname)}`
-                : "/more"
-            }
-            aria-current={
-              at.pathname === "/more" || at.pathname === "/settings" ? "page" : undefined
-            }
-          >
-            More
-          </Link>
-        </nav>
         <UnsavedStrip unsaved={unsaved} />
         {!online ? (
           <OfflineLine

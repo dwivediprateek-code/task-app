@@ -93,6 +93,7 @@
   --radius-round: 999px;
 
   /* Type. The body stays 16 pixels, so iPhones don't zoom into a focused field. */
+  --text-xs: 0.6875rem;
   --text-s: 0.8125rem;
   --text-m: 1rem;
   --text-l: 1.125rem;
@@ -119,7 +120,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 400 var(--text-m) / 1.45 var(--font);
+  /* 24 pixels: a whole number, so a 44-pixel target below a line of text still measures 44. */
+  font: 400 var(--text-m) / 1.5 var(--font);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

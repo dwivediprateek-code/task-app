@@ -1186,3 +1186,12 @@ After the spec is frozen, change notes go here too.
 - **Later:** Merged after features 007 to 010 on 2026-12-17. Since 010 (AC-010.6), a lost connection or a server error makes the whole reset wait for a connection, so "Not saved" with "Try again" now covers saves the server refuses. The finish screen's next reset day follows the reset day setting from 009 again, instead of a week after the one counted.
 - **Date:** 2026-12-15
 - **Affects:** feature 006, AC-006.1 to AC-006.4, AC-006.6 to AC-006.9, AC-006.11 to AC-006.13, AC-006.15
+
+## D-128 · UX · Cheap
+
+- **Question:** When does the phone's bottom menu bar step aside? The plan for feature 011 said "while a text field has focus".
+- **Answer:** While a text field has focus and a keyboard has taken part of the screen, measured from the browser's visible height. With a hardware keyboard, or after the keyboard closes, the bar stays.
+- **Decided by:** Default
+- **Why:** The catch box keeps focus after a thought is added (AC-001.5), so hiding on focus alone takes the menu away. Tried it: 7 of the 8 tests in `thoughts.spec.ts` failed on a phone. AC-011.3 asks only that the bar never covers anything while the keyboard is open.
+- **Date:** 2026-12-17
+- **Affects:** feature 011, AC-011.3

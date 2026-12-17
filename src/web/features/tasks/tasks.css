@@ -10,38 +10,58 @@
   border: 0;
 }
 
+/* AC-011.2: the catch box is a quiet wash across the top, with Add beside it. */
 .thought-box {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
   align-items: start;
 }
 
 .thought-input {
-  grid-column: 1 / -1;
+  grid-column: 1;
   width: 100%;
-  min-height: var(--touch);
-  padding: 0.6rem 0.65rem;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  background: var(--paper);
-  color: var(--ink);
+  min-height: calc(var(--touch) + 2px);
+  padding: 0.7rem var(--space-4);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
   /* At least 16 pixels, so iPhones don't zoom when it is focused. */
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--text-m);
   line-height: 1.35;
   resize: vertical;
 }
 
+.thought-input::placeholder {
+  color: var(--text-quiet);
+  opacity: 1;
+}
+
 .thought-box .button {
   grid-column: 2;
-  grid-row: 2;
+  grid-row: 1;
+  min-height: calc(var(--touch) + 2px);
+}
+
+@media (min-width: 720px) {
+  .thought-input,
+  .thought-box .button {
+    min-height: 52px;
+  }
+
+  .thought-input {
+    padding-block: 0.9rem;
+  }
 }
 
 .thought-hint {
   grid-column: 1 / -1;
   margin: 0;
-  font-size: 0.9rem;
+  color: var(--text-quiet);
+  font-size: var(--text-s);
+  line-height: 1.25rem;
 }
 
 .thought-hint-touch {
@@ -65,10 +85,10 @@
 .thought-problem {
   grid-column: 1 / -1;
   margin: 0;
-  padding: 0.5rem 0.65rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
-  color: #a3271c;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--error);
+  border-radius: var(--radius-control);
+  color: var(--error);
   font-weight: 700;
 }
 

@@ -21,8 +21,9 @@
   appearance: none;
   position: relative;
   flex: none;
-  width: var(--touch);
-  height: var(--touch);
+  /* One pixel over, as buttons do: Firefox can lay a 44-pixel box out a hair short. */
+  width: calc(var(--touch) + 1px);
+  height: calc(var(--touch) + 1px);
   min-width: var(--touch);
   margin: 0;
   border-radius: var(--radius-control);
