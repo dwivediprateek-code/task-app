@@ -32,12 +32,14 @@ Send the owner the stack, the roadmap, the one-way doors and everything you need
 
 Verify each tool's current setup in its own docs.
 
-1. Formatter, strict linter, strict type checking, test runner, architecture boundary check, secret scan and dependency audit.
-2. **Design System starter & visual guardrails (before Feature 001):**
-   - Full `tokens.css` (or stack equivalent) matching the approved look from `specs/product/screens.md`: colour palette for light and dark, type scale, spacing scale, corner radii, elevation, focus ring and reduced-motion rules.
-   - Shared app shell, core UI primitives (buttons, fields, rows, cards, dialogs) and a dev-only **Component Gallery** route showing every primitive and state at phone and desktop widths.
-   - Automated **CSS token check** (fails if any stylesheet outside the token file uses raw colours, corner radii or font sizes) and **contrast check** (WCAG AA 4.5:1 for all text on backgrounds in light and dark).
-   - **Playwright visual snapshot baselines** for key screens (phone and desktop, light and dark), updated only with the owner's approval recorded in `validation.md`.
+1. Formatter, strict linter (including Biome `noExcessiveLinesPerFile` capped at ~350 lines on `src/` excluding tests and `noExcessiveCognitiveComplexity` at 15 for new projects), strict type checking, test runner, architecture boundary check, secret scan and dependency audit.
+2. **Design System starter, live `/design` gallery & visual guardrails (before Feature 001):**
+   - Read `docs/sdd/design-craft.md`, `docs/sdd/react-rules.md` and `specs/product/design-system.md`.
+   - Full three-layer `tokens.css` (primitive → semantic → component, light and dark, type scale, 4/8px spacing, radii, elevation, focus ring, reduced-motion).
+   - Shared app shell and locked core UI primitives in `src/web/ui/` (prefer battle-tested headless accessible libraries like Radix UI / Base UI / React Aria for dialogs, menus, switches and popovers) plus a dev-only **`/design` Component Gallery** route showing every primitive in every state (default, hover, focus, active, disabled, loading, empty, error) on phone and desktop, light and dark.
+   - Automated **CSS token check** (`node scripts/check-tokens.mjs --dir src` wired into `--fast`) and **WCAG AA contrast check** (≥4.5:1 in light and dark).
+   - **Playwright visual snapshot baselines** for `/design` and the shell (phone and desktop, light and dark), updated only with the owner's approval recorded in `validation.md`.
+   - **Live Design Approval gate:** open the preview link on phone and desktop, verify the live shell and `/design` gallery, and get the owner's `go` on the real running look before starting Feature 001 (`Status: Approved` in `specs/product/design-system.md`).
 3. **Tiered browser & unit tests:**
    - Pin `TZ=UTC` inside the test runner scripts so local machine time zones never flake date tests.
    - Playwright runs **2 primary engines locally** (phone with touch + desktop with keyboard and mouse) with `retries: 1` (and logs flaky tests so they get fixed instead of throwing away a full run). Run the full 4-browser compatibility matrix when `PW_ALL_BROWSERS=1` or `CI=true`.

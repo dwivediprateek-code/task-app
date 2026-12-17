@@ -28,7 +28,7 @@ Send the owner:
 
 1. The brief itself, not a link to it.
 2. **3–5 questions**, in the format in `docs/sdd/recommendation-format.md`. Pick the ones where their taste or knowledge of the users matters most, or a wrong guess costs most.
-3. **Visual direction mockups:** two or three real styled alternatives (typography, colour, light/dark, spacing density — not bare wireframes), each on phone and desktop. Show them in the chat with `html_preview` and `html_render` if available.
+3. **Visual direction mockups:** read `docs/sdd/design-craft.md` first, then show **three** distinct, timeless styled HTML alternatives (typography, light & dark palette, spacing density — zero banned AI tells, no bare wireframes), each on phone and desktop. Show them in the chat with `html_preview` and `html_render` if available.
 
 A "go" accepts your picks. If they accept everything without comment, don't ask more to fill time. Carry on, and use step 5 to make the big choices visible.
 
@@ -45,7 +45,7 @@ In `specs/product/`:
 
 - `spec.md` from `docs/sdd/templates/product-spec.md`, with `Status: In review`
 - `journeys.md` (one Mermaid flow per journey), `screens.md` (purpose, contents, actions and states, on phone and on desktop), `data-model.md` (Mermaid ER diagram, fields, states, IDs), `permissions.md` (role × action)
-- `specs/product/design/`: visual direction samples (2–3 real HTML alternatives with typography, colour palette for light and dark, spacing density, and component feel — not grayscale-only) rendered at phone and desktop widths, plus the chosen look recorded in `screens.md` as concrete tokens and layout rules
+- `specs/product/design/`: visual direction samples (3 distinct timeless HTML alternatives at phone and desktop widths, light and dark) plus `specs/product/design-system.md` from `docs/sdd/templates/design-system.md` recording the chosen tokens, typography, iconography, motion and primitive rules
 
 The spec needs one success measure with a number and a date, and a way to collect it that fits the privacy rules.
 
