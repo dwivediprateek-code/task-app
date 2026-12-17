@@ -4,7 +4,7 @@ Status: Agreed
 
 Builds [requirements.md](requirements.md). The picture is [new-look.html](../../product/design/new-look.html): sections "B+A" (light), "Dark mode" and "Light and dark toggle" (the sliding switch, option A). Tokens are in [screens](../../product/screens.md). Read D-120 to D-125 in the [decision log](../../interview/decision-log.md) first: D-125 explains why the last look drifted, and this plan exists to stop that happening again.
 
-**Builder:** "Build, risky" in [models](../../../docs/sdd/models.md) (`claude-sonnet-5-5` on `antigravity`, `thought_level: high`), because the plan touches offline use (the font and `theme.js` in the worker's files, the mode kept offline) and the sign-in screens. The independent review is Gemini 4 Neon, with GLM-5.3 as its backup. Start from `main` at 847ce63 or later: the weekly reset fixes there changed `sorting.tsx`, `sorting.css`, `place-picker.tsx`, the reset steps and `tests/browser/app-test.ts`.
+**Builder:** "Build, risky" in [models](../../../docs/sdd/models.md) (`claude-sonnet-5-5` on `claudeAgent_claude_personal`, `effort: high`), because the plan touches offline use (the font and `theme.js` in the worker's files, the mode kept offline) and the sign-in screens. The check and independent review are Gemini 4 Neon; because it touches the sign-in screens, GLM-5.3-Flash reviews too. Start from `main` at 847ce63 or later: the weekly reset fixes there changed `sorting.tsx`, `sorting.css`, `place-picker.tsx`, the reset steps and `tests/browser/app-test.ts`.
 
 ## Approach
 
