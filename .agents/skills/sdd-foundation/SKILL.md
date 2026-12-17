@@ -32,13 +32,13 @@ Send the owner the stack, the roadmap, the one-way doors and everything you need
 
 Verify each tool's current setup in its own docs.
 
-1. Formatter, strict linter (including Biome `noExcessiveLinesPerFile` capped at ~350 lines on `src/` excluding tests and `noExcessiveCognitiveComplexity` at 15 for new projects), strict type checking, test runner, architecture boundary check, secret scan and dependency audit.
+1. Formatter, strict linter (including Biome `noExcessiveCognitiveComplexity` at 15 for new projects), a file size check (`node scripts/check-file-size.mjs --dir src --max 350`, tests excluded), strict type checking, test runner, architecture boundary check, secret scan and dependency audit.
 2. **Design System starter, live `/design` gallery & visual guardrails (before Feature 001):**
    - Read `docs/sdd/design-craft.md`, `docs/sdd/react-rules.md` and `specs/product/design-system.md`.
    - Full three-layer `tokens.css` (primitive → semantic → component, light and dark, type scale, 4/8px spacing, radii, elevation, focus ring, reduced-motion).
    - Shared app shell and locked core UI primitives in `src/web/ui/` (prefer battle-tested headless accessible libraries like Radix UI / Base UI / React Aria for dialogs, menus, switches and popovers) plus a dev-only **`/design` Component Gallery** route showing every primitive in every state (default, hover, focus, active, disabled, loading, empty, error) on phone and desktop, light and dark.
-   - Automated **CSS token check** (`node scripts/check-tokens.mjs --dir src` wired into `--fast`) and **WCAG AA contrast check** (≥4.5:1 in light and dark).
-   - **Playwright visual snapshot baselines** for `/design` and the shell (phone and desktop, light and dark), updated only with the owner's approval recorded in `validation.md`.
+   - Automated **CSS token check** (`node scripts/check-tokens.mjs --dir src` wired into `--fast`, like the file size check) and **WCAG AA contrast check** (≥4.5:1 in light and dark). When adding these to an existing product, write a baseline with `--baseline scripts/baselines/<check>.json --write-baseline` and commit it: old problems pass, new ones fail, and the numbers only go down.
+   - **Playwright screenshot tests** for `/design` and the shell (phone and desktop, light and dark). Run them on one engine (Chromium, with phone emulation for the phone) in their own two projects, which every other browser project ignores. Run and update them only inside the official Playwright Docker image pinned to the installed Playwright version, both locally and in their own CI job outside the shards, so the pixels match everywhere. A baseline is updated only with the owner's approval recorded in `validation.md`.
    - **Live Design Approval gate:** open the preview link on phone and desktop, verify the live shell and `/design` gallery, and get the owner's `go` on the real running look before starting Feature 001 (`Status: Approved` in `specs/product/design-system.md`).
 3. **Tiered browser & unit tests:**
    - Pin `TZ=UTC` inside the test runner scripts so local machine time zones never flake date tests.

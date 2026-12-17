@@ -2,6 +2,8 @@
 
 Model-agnostic design standard read by every agent (Claude, OpenCode, Antigravity) whenever a product is designed, built, reviewed or polished. Adapted from Anthropic's `frontend-design` (Apache-2.0) and `impeccable` craft principles.
 
+Section 1 is the default. Where `specs/product/design-system.md` records an approved direction, that direction wins. The bans in section 2 always apply.
+
 ## 1. Timeless principles (what ages well for 5+ years)
 
 - **Subject-grounded identity:** Visual choices come from the product's world and daily use, never a generic SaaS template.
@@ -34,15 +36,15 @@ Use these explicit lenses when a working screen feels "90% there":
 
 ## 4. 10-point Visual Craft Scorecard (for `sdd-validate`)
 
-Grade real phone and desktop screenshots (light and dark) side-by-side against `specs/product/screens.md` and the approved design reference. Mark each row **Pass**, **Polish** (minor, non-blocking) or **Fail** (blocks merge; send to Builder):
+Grade real phone and desktop screenshots (light and dark) side-by-side against `specs/product/screens.md` and the approved design reference. Mark each row **Pass**, **Polish** (minor, doesn't block) or **Fail**. Only rows marked *(blocks)* can fail, because a screenshot or a check can show them. A *(taste)* row is at most **Polish**: list it for the owner and for `sdd-polish`, and it blocks only if the owner says so. This stops review loops over taste.
 
-1. **First-impression calm & clarity** — primary action and hierarchy obvious in <2 seconds, zero clutter.
-2. **Token & colour discipline** — zero raw colours, quiet chrome, colour signals meaning.
-3. **Optical typography & alignment** — crisp scale, clean baselines, `tabular-nums`, no awkward wrapping.
-4. **Spacing rhythm & density** — consistent 4/8px cadence, clean outer margins, no cramped edges.
-5. **Touch & ergonomic craft** — ≥44×44px hitboxes without bloated visuals, thumb-zone primary CTA on phone, iOS safe area clear.
-6. **Tactile feel & zero layout shift** — clear hover/press/focus rings, optimistic transitions, no jump while loading.
-7. **Light & dark parity** — both modes look intentionally designed (not inverted), ≥4.5:1 text contrast.
-8. **Empty, loading & error states** — designed states with plain copy and one obvious button to move forward.
-9. **Cross-screen consistency** — matches the Foundation `/design` gallery and sibling screens.
-10. **Timeless / anti-slop check** — zero banned AI tells, zero raw browser defaults; would still look sharp in 5 years.
+1. **First-impression calm & clarity** *(taste)* — primary action and hierarchy obvious in <2 seconds, zero clutter.
+2. **Token & colour discipline** *(blocks)* — zero raw colours, quiet chrome, colour signals meaning.
+3. **Optical typography & alignment** *(taste)* — crisp scale, clean baselines, `tabular-nums`, no awkward wrapping.
+4. **Spacing rhythm & density** *(taste)* — consistent 4/8px cadence, clean outer margins, no cramped edges.
+5. **Touch & ergonomic craft** *(blocks)* — ≥44×44px hitboxes without bloated visuals, thumb-zone primary CTA on phone, iOS safe area clear.
+6. **Tactile feel & zero layout shift** *(blocks)* — clear hover/press/focus rings, optimistic transitions, no jump while loading.
+7. **Light & dark parity** *(blocks)* — both modes look intentionally designed (not inverted), ≥4.5:1 text contrast.
+8. **Empty, loading & error states** *(blocks)* — designed states with plain copy and one obvious button to move forward.
+9. **Cross-screen consistency** *(taste)* — matches the Foundation `/design` gallery and sibling screens.
+10. **Anti-slop check** *(blocks)* — no banned tell from section 2 and no raw browser default. Whether it will still look sharp in 5 years is a taste note, not a block.

@@ -78,8 +78,9 @@ Edit skills in `.agents/skills/` and rules in `docs/sdd/` only. To sync kit upda
 
 `bash scripts/check.sh` is the one command that the agents, the hooks and CI run, in three speeds:
 
-- `--fast` (~10s, pre-commit): spec gate, formatting, lint, types, boundaries, secrets and token checks.
+- `--fast` (~10s, pre-commit): spec gate, formatting, lint, types, boundaries, secrets, token and file size checks.
 - `--feature <tests>` (~30–60s, per task while building): `--fast` plus only the test files for the current task.
 - Full (end of build, validation and CI): everything, with 2 primary browsers locally and all 4 in parallel CI shards.
 - Formatting, design-system checks (tokens, contrast, visual snapshots), types, tests and security checks arrive with the foundation, because they depend on the tech. Until then `feat/` branches fail.
+- **Baselines.** An existing product adopts the token and file size checks with a baseline in `scripts/baselines/`. Old problems pass, new ones fail, and the numbers only go down. Raising one needs your yes.
 - The gate reads status lines in files. It stops accidents, not an agent that edits the status, so glance at spec changes when you review.

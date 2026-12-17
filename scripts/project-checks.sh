@@ -33,6 +33,23 @@ step "types" npm run -s typecheck
 step "boundaries" npm run -s boundaries
 step "secrets" secrets
 step "ruled-out words" npm run -s words
+
+# Ratchet checks: today's problems are recorded in scripts/baselines/, new ones fail, and the numbers
+# only go down. Raising a baseline needs the owner's yes. When a file gets better, show the command
+# that locks the gain in.
+ratchet_step() { # name command...
+  local name="$1" out status=0; shift
+  out="$("$@" 2>&1)" || status=$?
+  if [ "$status" = 0 ]; then
+    echo "  ok    $name"
+    case "$out" in *"better than the baseline"*) echo "        ${out#*; }" ;; esac
+  else
+    echo "  FAIL  $name"; echo "$out"
+  fi
+  return "$status"
+}
+ratchet_step "look tokens" node scripts/check-tokens.mjs --dir src/web --baseline scripts/baselines/tokens.json
+ratchet_step "file size" node scripts/check-file-size.mjs --dir src --max 350 --baseline scripts/baselines/file-size.json
 [ "${1:-}" = --fast ] && exit 0
 
 if [ "${1:-}" = --feature ]; then
