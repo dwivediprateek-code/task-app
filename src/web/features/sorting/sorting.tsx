@@ -63,6 +63,10 @@ export function Sorting({
   );
   const card = snapshot.card;
   const cardTaskId = card?.taskId ?? null;
+  // AC-011.5: the bar is how far through this run of cards we are. The words beside it say it too.
+  const run = useRef(0);
+  run.current = card ? Math.max(run.current, snapshot.left + 1) : 0;
+  const progress = run.current > 0 ? ((run.current - snapshot.left) / run.current) * 100 : 0;
   // AC-005.2: the fields stay open while either has something in it, and the next card starts closed.
   const showDates =
     snapshot.datesOpen ||
@@ -259,7 +263,7 @@ export function Sorting({
       <section className="sorting">
         <h1>Sort</h1>
         <p role="status">{messages.sortingNeedsConnection}</p>
-        <Link className="sort-ready" to="/ready">
+        <Link className="button button-quiet sort-ready" to="/ready">
           Go to Ready
         </Link>
       </section>
@@ -292,7 +296,14 @@ export function Sorting({
         </div>
       </header>
 
-      <p className="sort-notice" role="status" aria-live="polite">
+      <p
+        className="sort-notice"
+        role="status"
+        aria-live="polite"
+        data-attention={
+          snapshot.notice === "already-sorted" || snapshot.notice === "undo-changed" || undefined
+        }
+      >
         {notice}
         {snapshot.notice === "filed" && snapshot.left > 0
           ? ` ${snapshot.left} more after this.`
@@ -317,10 +328,15 @@ export function Sorting({
           }}
         >
           <div className="sort-body">
+            <div className="sort-progress">
+              <span className="sort-progress-track" aria-hidden="true">
+                <span className="sort-progress-fill" style={{ width: `${progress}%` }} />
+              </span>
+              <p className="sort-left">
+                {snapshot.left === 0 ? "The last one" : `${snapshot.left} more after this`}
+              </p>
+            </div>
             <p className="sort-original">{card.original}</p>
-            <p className="sort-left">
-              {snapshot.left === 0 ? "The last one" : `${snapshot.left} more after this`}
-            </p>
 
             {card.hasNote ? (
               <div className="sort-note">
@@ -372,8 +388,8 @@ export function Sorting({
 
             <fieldset className="sort-who">
               <legend className="field-label">Who</legend>
-              <div className="sort-who-list">
-                <label className="sort-who-option">
+              <div className="segmented">
+                <label className="segmented-option">
                   <input
                     type="radio"
                     name="who"
@@ -382,7 +398,7 @@ export function Sorting({
                   />
                   <span>Me</span>
                 </label>
-                <label className="sort-who-option">
+                <label className="segmented-option">
                   <input
                     type="radio"
                     name="who"
@@ -590,6 +606,9 @@ export function Sorting({
           ) : null}
 
           <div className="sort-actions">
+            <Button type="button" variant="quiet" onClick={skip} disabled={snapshot.saving}>
+              Skip
+            </Button>
             <Button
               type="button"
               variant="quiet"
@@ -599,10 +618,7 @@ export function Sorting({
             >
               More actions
             </Button>
-            <Button type="button" variant="quiet" onClick={skip} disabled={snapshot.saving}>
-              Skip
-            </Button>
-            <Button type="submit" disabled={snapshot.saving}>
+            <Button type="submit" className="sort-file" disabled={snapshot.saving}>
               {snapshot.saving ? messages.saving : "File it"}
             </Button>
           </div>
@@ -610,7 +626,10 @@ export function Sorting({
       ) : null}
 
       {!card && snapshot.ending ? (
-        <div className="sort-ending">
+        <div
+          className="sort-ending"
+          data-complete={(snapshot.waiting === 0 && snapshot.skipped === 0) || undefined}
+        >
           {snapshot.waiting > 0 ? (
             <p>
               {snapshot.waiting === 1
@@ -644,7 +663,7 @@ export function Sorting({
                 Skip this step
               </Button>
             ) : (
-              <Link className="sort-ready" to="/ready">
+              <Link className="button button-quiet sort-ready" to="/ready">
                 Go to Ready
               </Link>
             )}

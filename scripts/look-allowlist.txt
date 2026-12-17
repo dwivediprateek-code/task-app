@@ -7,7 +7,6 @@ src/web/features/projects/projects.css
 src/web/features/reset/reset.css
 src/web/features/settings/places-settings.css
 src/web/features/settings/settings.css
-src/web/features/sorting/sorting.css
 src/web/features/task/task-page.css
 src/web/features/tasks/tasks.css
 src/web/ui/ask-dialog.css

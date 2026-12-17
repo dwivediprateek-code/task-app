@@ -71,6 +71,8 @@
   --on-ink: var(--palette-paper);
   --focus: var(--palette-ink);
   --attention: var(--coral);
+  --attention-text: var(--palette-ink);
+  --complete: var(--green);
   --error: var(--palette-error);
   --shadow-raised: 0 1px 3px rgb(27 41 56 / 12%);
   --shadow-over: 0 -6px 18px rgb(27 41 56 / 12%);

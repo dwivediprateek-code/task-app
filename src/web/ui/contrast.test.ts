@@ -137,6 +137,13 @@ describe("contrast in light (AC-011.4, N-002)", () => {
     expect(ratio("--tag-text", "--tag-fill")).toBeGreaterThanOrEqual(4.5);
   });
 
+  it.each([
+    ["needs attention", "--attention-text", "--attention"],
+    ["complete", "--place-text", "--complete"],
+  ])("words on what %s are at least 4.5 to 1", (_, text, background) => {
+    expect(ratio(text, background)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("main buttons: white on ink is at least 4.5 to 1", () => {
     expect(ratio("--on-ink", "--ink")).toBeGreaterThanOrEqual(4.5);
   });
