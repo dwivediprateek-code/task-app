@@ -72,7 +72,7 @@
 }
 
 a.row-link:active {
-  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
+  background: color-mix(in srgb, var(--ink) 12%, var(--raised));
 }
 
 /*
@@ -132,5 +132,5 @@ a.row-link:active {
 }
 
 .row-area:has(> a:active) {
-  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
+  background: color-mix(in srgb, var(--ink) 12%, var(--raised));
 }

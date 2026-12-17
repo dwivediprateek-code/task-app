@@ -76,7 +76,7 @@
 }
 
 .project-tasks .ready-words:active {
-  background: color-mix(in srgb, var(--ink) 10%, var(--bg));
+  background: color-mix(in srgb, var(--ink) 12%, var(--raised));
 }
 
 .project-done {

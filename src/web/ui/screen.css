@@ -35,7 +35,9 @@
   .list-row-problem,
   .more-problem,
   .projects-problem,
-  .reset-problem
+  .reset-problem,
+  .account-problem,
+  .settings-problem
 ) {
   display: grid;
   justify-items: start;

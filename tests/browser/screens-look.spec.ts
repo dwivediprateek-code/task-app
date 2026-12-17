@@ -1,6 +1,6 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./app-test.ts";
-import { fileByRequest, placesOn, signUpByHand } from "./setup.ts";
+import { aResetAt, fileByRequest, placesOn, signUpByHand, waitForHeading } from "./setup.ts";
 
 /** AC-011.6: no link is the browser's blue, and only a link inside a sentence is underlined. */
 async function expectPlainLinks(page: Page) {
@@ -107,4 +107,79 @@ test("AC-011.6 Sign in on its own, on Choose a new password, is a quiet button",
   await page.goto("/new-password");
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveClass(/button-quiet/);
   await expectPlainLinks(page);
+});
+
+/** AC-011.7: an error is ink on coral, in a box with room around its words. */
+async function expectAttentionBox(box: Locator) {
+  await expect(box).toHaveCSS("background-color", "rgb(240, 143, 120)");
+  await expect(box).toHaveCSS("padding", "12px");
+}
+
+test("AC-011.7 AC-011.11 a wrong password on Sign in is said in the coral box", async ({
+  page,
+}) => {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("nobody@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("not the password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const box = page.locator(".account-problem");
+  await expect(box).toBeVisible();
+  await expectAttentionBox(box);
+});
+
+test("AC-011.7 AC-011.11 a sign out that fails is said in the coral box", async ({ page }) => {
+  await signUpByHand(page);
+  await page.goto("/settings");
+  await page.route("**/api/session", (route) =>
+    route.request().method() === "DELETE" ? route.abort() : route.continue(),
+  );
+  await page.getByRole("button", { name: "Sign out" }).click();
+  const box = page.locator(".settings-problem[role=alert]");
+  await expect(box).toBeVisible();
+  await expectAttentionBox(box);
+});
+
+test("AC-011.7 AC-011.11 a task on a phone in the dark has no slab behind it", async ({
+  page,
+  hasTouch,
+}) => {
+  if (!hasTouch) return;
+  await page.emulateMedia({ colorScheme: "dark" });
+  await signUpByHand(page);
+  const place = (await placesOn(page))[0];
+  if (!place) throw new Error("the default places are missing");
+  const task = await fileByRequest(page, { original: "Water the plants", placeId: place.id });
+  await page.goto(`/tasks/${task.id}`);
+  await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(18, 20, 23)");
+  await expect(page.locator(".task-panel")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
+test("AC-011.6 AC-011.7 a reset step on a phone keeps the screen's margins and scrolls as one", async ({
+  page,
+  hasTouch,
+}) => {
+  if (!hasTouch) return;
+  await signUpByHand(page);
+  await aResetAt(page, 3);
+  await page.goto("/reset/step");
+  await waitForHeading(page, "Give every project a next step");
+  await expect(page.getByRole("button", { name: "Add step" })).toBeVisible();
+
+  const width = page.viewportSize()?.width ?? 0;
+  for (const part of [
+    page.getByRole("link", { name: "Back" }),
+    page.getByRole("heading", { name: "Give every project a next step", level: 2 }),
+  ]) {
+    const box = await part.boundingBox();
+    if (!box) throw new Error(`${part} isn't on the screen`);
+    expect.soft(box.x, `${part} from the left`).toBeGreaterThanOrEqual(12);
+    expect.soft(box.x + box.width, `${part} from the right`).toBeLessThanOrEqual(width - 12);
+  }
+
+  // The form is not a scroll box of its own: the whole step scrolls.
+  const clipped = await page
+    .locator(".reset-step-body")
+    .evaluate((body) => body.scrollHeight - body.clientHeight);
+  expect(clipped, "pixels of step 3 hidden inside its body").toBeLessThanOrEqual(1);
 });

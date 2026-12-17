@@ -145,7 +145,7 @@
   .app-reset-step .reset,
   .app-reset-step .reset-current,
   .app-reset-step .reset-step,
-  .app-reset-step .reset-step-body {
+  .app-reset-step .reset-current > .reset-step-body {
     flex: 1;
     min-height: 0;
     display: flex;
@@ -163,6 +163,22 @@
   .app-reset-step .reset-step-body .sorting {
     flex: 1;
     min-height: 0;
+  }
+
+  /* The screen has no margin of its own here, so each part keeps one, with room for focus rings. */
+  .app-reset-step .reset-back,
+  .app-reset-step .reset-filed,
+  .app-reset-step .reset-problem {
+    padding-inline: var(--space-4);
+  }
+
+  .app-reset-step .reset-back {
+    padding-top: var(--space-3);
+  }
+
+  .app-reset-step .reset-step,
+  .app-reset-step .reset-finish {
+    padding: var(--space-2) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
   }
 }
 

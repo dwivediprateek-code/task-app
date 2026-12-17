@@ -127,3 +127,43 @@ test("AC-011.6 Projects rows and a project's tasks have no underlines", async ({
   await expectWholeRow(link, link.locator(".."));
   await expectPlainLinks(page);
 });
+
+/** The red, green and blue of a computed colour, whether it reads as rgb() or color(srgb). */
+function channels(colour: string): number[] {
+  const numbers = (colour.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  return colour.startsWith("color(srgb") ? numbers.map((n) => n * 255) : numbers;
+}
+
+test("AC-011.6 AC-011.11 a pressed row in the dark stands out from the row and from hover", async ({
+  page,
+  hasTouch,
+}) => {
+  // Pressed with the mouse, so the press can be held while its colour is read.
+  if (hasTouch) return;
+  await page.emulateMedia({ colorScheme: "dark" });
+  await signUpByHand(page);
+  await page.goto("/more");
+  await expect(page.getByText("Loading counts…")).toHaveCount(0);
+
+  const row = page.locator(".link-row", { hasText: "Settings" });
+  await row.hover();
+  await expect(row).toHaveCSS("background-color", "rgb(26, 29, 33)");
+  await page.mouse.down();
+  for (const [name, other] of [
+    ["the resting row", [38, 42, 48]],
+    ["the hovered row", [26, 29, 33]],
+  ] as const) {
+    await expect
+      .poll(
+        async () => {
+          const pressed = channels(await row.evaluate((e) => getComputedStyle(e).backgroundColor));
+          return Math.min(...other.map((value, i) => Math.abs((pressed[i] ?? value) - value)));
+        },
+        { message: `the pressed row against ${name}` },
+      )
+      .toBeGreaterThanOrEqual(15);
+  }
+  // Let go away from the row, so the press doesn't open Settings.
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+});
