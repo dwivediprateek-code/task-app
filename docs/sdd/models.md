@@ -8,16 +8,16 @@ Checked against T3 Code's `orchestrator_capabilities` on 2026-12-17, and tested 
 | Work | Steps | Provider instance | Model | Options |
 |---|---|---|---|---|
 | Think and judge | `spec-interview`, `sdd-foundation`, `spec-feature`, `sdd-plan`, the final verdict in `sdd-validate` | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
-| Build, simple | `sdd-implement`, `sdd-quickfix` | `opencode` | `opencode-go/deepseek-v4.1-flash` | `variant: high` |
+| Build, simple | `sdd-implement`, `sdd-quickfix` | `opencode` | `opencode-go/deepseek-v4.1-flash` | `variant: low` |
 | Build, risky | `sdd-implement` for a risky feature (below) | `claudeAgent_claude_personal` | `claude-sonnet-5-5` | `effort: high` |
-| Check | `sdd-validate`, and `sdd-replan` after it in the same thread | `antigravity` | `gemini-4-neon` | `thought_level: high` |
-| Independent review | `spec-review`, the plan review in `sdd-plan`, the review inside `sdd-validate` | `antigravity` | `gemini-4-neon` | `thought_level: high` |
+| Check | `sdd-validate` (read-only on product code; delegates fixes to Builder), and `sdd-replan` after it in the same thread | `antigravity` | `gemini-4-neon` | `thought_level: high` |
+| Independent review | `spec-review`, the plan review in `sdd-plan`, code + visual review inside `sdd-validate` (direct when `sdd-validate` runs on Neon; delegated to Neon if on backup) | `antigravity` | `gemini-4-neon` | `thought_level: high` |
 | Stuck | Diagnosis only, when `sdd-implement` is stuck (below) | `antigravity` | `gemini-4-neon` | `thought_level: xhigh` |
 | Chores | Helper tasks: status, what's next, unmerged branches, merging a branch that merges cleanly, updating the live copy | `antigravity` | `gemini-4-hydrogen` | `thought_level: medium` |
 | Backup review | When Neon fails or is out of quota | `opencode` | `opencode-go/glm-5.3-flash` | `variant: high` |
 | Last-resort review | When both reviewers above fail | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
 
-A feature is **risky** if its requirements or plan touch saving, retrying, syncing, offline use, two devices, sign-in, personal data or deleting data. If unsure, it is risky.
+A feature is **risky** if its requirements or plan touch saving, retrying, syncing, offline use, two devices, sign-in, personal data, deleting data, **multi-step workflows / state machines**, or **cross-feature shared state**. If unsure, it is risky.
 
 ## Backups
 
@@ -41,7 +41,8 @@ A feature is **risky** if its requirements or plan touch saving, retrying, synci
   - Argon is untested, isn't listed for personal Google plans, and through OpenCode its provider keeps data for 55 days.
   - The free models change often and their privacy terms vary.
 - The reviewer must be a different model family from both the writer of the spec and the builder of the code. A second account with the same model does not count. If Gemini built any of a feature, Gemini can't review it.
-- **Neon only explains when stuck.** It reads the failure and the code and says what is wrong; it doesn't edit. The builder makes the fix, so Neon can still review it.
+- **Neon never edits product code** — not during `sdd-validate` and not during `Stuck`. In `sdd-validate`, Neon runs checks, walks the app, reviews code and visuals, and delegates any product-code fixes back to the feature's Builder (`Build, risky` or `Build, simple`), then re-checks the fix. That keeps *"Claude and DeepSeek write, Google checks"* airtight and avoids Neon delegating to Neon.
+- **One feature per build thread.** Never reuse a finished `sdd-implement` thread for the next feature.
 - If the reviewer fails, use the backup reviewer without asking, and say in the report which one did the review. The last-resort review is the same family as the spec writer, so its report says "not independent".
 - **Neon's reviews come first on Google quota.** Checks, diagnosis and chores share that quota. If Antigravity refuses for quota, move those to their backups and keep Neon for review.
 - **Features that touch sign-in, payments, personal data or deleting data are reviewed by both Neon and GLM-5.3-Flash, and wait for Neon.** A review without Neon is not enough to merge them.

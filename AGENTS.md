@@ -69,7 +69,9 @@ These files appear as the workflow creates them. Read only what the task needs: 
 
 ## Commands
 
-- `bash scripts/check.sh`: the one check command. Hooks and CI run the same thing
+- `bash scripts/check.sh`: full check (end of build, validation, CI; 2 primary browsers locally, all 4 with `PW_ALL_BROWSERS=1` or in CI)
+- `bash scripts/check.sh --fast`: static checks only — lint, types, boundaries, secrets, ruled-out words (~10s, pre-commit)
+- `bash scripts/check.sh --feature <test-paths...>`: `--fast` plus only the named Vitest and/or Playwright test files (per-task during build)
 - `bash scripts/spec-gate.sh`: only the spec gate
 - `bash scripts/next-step.sh`: what the workflow needs next
 - `bash scripts/preview-link.sh on <port>`: a private link to a local server, for the owner's own devices. Use this script instead of calling `tailscale serve`, which can replace other apps' links

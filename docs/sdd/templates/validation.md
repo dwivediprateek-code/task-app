@@ -28,6 +28,10 @@ Earlier features checked again after this change.
 
 Model used, findings, and what was done about each.
 
+## Visual & UX critique
+
+Screenshots compared side-by-side against `specs/product/screens.md` and the approved design reference (phone and desktop, light and dark). Findings on hierarchy, spacing rhythm, clutter, contrast, tap ergonomics and feel, and what was fixed.
+
 ## For the owner to try
 
 The preview link, then at most five steps. Say which are for the phone and which for the desktop, and what they should see.

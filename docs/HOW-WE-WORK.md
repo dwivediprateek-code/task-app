@@ -73,8 +73,10 @@ Edit skills in `.agents/skills/` only. If a new skill doesn't show up under `$`,
 
 ## What the checks do and don't cover
 
-`bash scripts/check.sh` is the one command that the agents, the hooks and CI run.
+`bash scripts/check.sh` is the one command that the agents, the hooks and CI run, in three speeds:
 
-- From day one it runs the spec gate.
-- Formatting, types, tests and security checks arrive with the foundation, because they depend on the tech. Until then `feat/` branches fail.
+- `--fast` (~10s, pre-commit): spec gate, formatting, lint, types, boundaries, secrets and token checks.
+- `--feature <tests>` (~30–60s, per task while building): `--fast` plus only the test files for the current task.
+- Full (end of build, validation and CI): everything, with 2 primary browsers locally and all 4 in parallel CI shards.
+- Formatting, design-system checks (tokens, contrast, visual snapshots), types, tests and security checks arrive with the foundation, because they depend on the tech. Until then `feat/` branches fail.
 - The gate reads status lines in files. It stops accidents, not an agent that edits the status, so glance at spec changes when you review.
