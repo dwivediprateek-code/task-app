@@ -1,6 +1,6 @@
 # 011 New look
 
-Status: Implementing
+Status: Validated
 Implements: R-011 (look, layout and light or dark), N-002, N-001 (font loading)
 Devices: phone, desktop
 
