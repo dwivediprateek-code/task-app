@@ -552,6 +552,9 @@ test("AC-005.1 to AC-005.12 a whole journey with dates", async ({ page, use }) =
   await todayOn(page);
   await page.goto("/unsorted");
   await expect(page.getByText("Ask about the fence")).toBeVisible();
+  // The list opens from the saved copy, which can be from before the first was filed. Sorting
+  // from that copy opens the filed thought first, and Go to Ready never shows.
+  await expect(page.getByText("Renew the passport")).toHaveCount(0);
 
   // Sort it again, then tick it in Ready and undo the tick.
   await use(page.getByRole("link", { name: "Start sorting" }));
