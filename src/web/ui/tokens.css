@@ -1,11 +1,56 @@
-/* The look in specs/product/screens.md. Use these names, never the raw values. */
-@import "@fontsource/overpass/400.css";
-@import "@fontsource/overpass/700.css";
-@import "@fontsource/overpass/800.css";
+/*
+ * The look in specs/product/screens.md (feature 011). This is the only stylesheet that may hold a
+ * raw colour, corner size or font size (scripts/check-look.ts). Use these names everywhere else.
+ */
+
+/* D-121: Latin only, WOFF2 only, served by the app so nothing goes to a font company. */
+/* AC-011.1: sign in used to show a fallback font because "swap" paints the system font until the
+   file arrives on a cold visit. "block" holds the words back instead (for up to 3 seconds), and
+   index.html asks for all four weights (48 KB) before the screen is drawn, so nothing jumps. */
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("../../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: block;
+  src: url("../../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: block;
+  src: url("../../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 800;
+  font-display: block;
+  src: url("../../../node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff2")
+    format("woff2");
+}
 
 :root {
-  --ink: #1b2938;
-  --paper: #ffffff;
+  /* Raw palette: ink, paper, wash and line, then the eight place colours. */
+  --palette-ink: #1b2938;
+  --palette-paper: #ffffff;
+  --palette-wash: #f4f5f7;
+  --palette-line: #e4e6ea;
+  --palette-quiet: #5b6673;
+  --palette-error: #a3271c;
   --blue: #9abbe0;
   --green: #93c6a5;
   --yellow: #f6d06f;
@@ -14,7 +59,54 @@
   --pink: #e3a6c4;
   --aqua: #a9d3d0;
   --sand: #d4c69a;
+
+  /* What screens use: meanings, not colours. Dark values arrive in task 13. */
+  --bg: var(--palette-paper);
+  --surface: var(--palette-wash);
+  --raised: var(--palette-paper);
+  --text: var(--palette-ink);
+  --text-quiet: var(--palette-quiet);
+  --line: var(--palette-line);
+  --ink: var(--palette-ink);
+  --on-ink: var(--palette-paper);
+  --focus: var(--palette-ink);
+  --attention: var(--coral);
+  --error: var(--palette-error);
+  --shadow-raised: 0 1px 3px rgb(27 41 56 / 12%);
+  --scrim: rgb(27 41 56 / 55%);
+
+  /* A place sets --place-fill; its words always use --place-text, which is ink (AC-011.4). */
+  --place-fill: var(--blue);
+  --place-text: var(--palette-ink);
+
+  /* Spacing: 4, 8, 12, 16, 24 and 32 pixels. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  /* Corners. */
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-round: 999px;
+
+  /* Type. The body stays 16 pixels, so iPhones don't zoom into a focused field. */
+  --text-s: 0.8125rem;
+  --text-m: 1rem;
+  --text-l: 1.125rem;
+  --text-xl: 1.625rem;
+  --text-xxl: 1.875rem;
+
   --touch: 44px;
+  --tick-size: 22px;
+  --font:
+    "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+
+  /* The old names stay until task 12, so screens that aren't converted yet don't break. */
+  --paper: var(--palette-paper);
 }
 
 *,
@@ -25,15 +117,22 @@
 
 body {
   margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font:
-    400 1rem / 1.4 "Overpass",
-    system-ui,
-    sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 var(--text-m) / 1.45 var(--font);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Form controls don't inherit the page font unless told to. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
