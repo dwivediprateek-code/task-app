@@ -1,5 +1,5 @@
 .ready-task {
-  border-bottom: 1px solid #d8dde3;
+  border-bottom: 1px solid var(--row-line, var(--line));
   /* AC-002.10: 2,000 rows stay quick without taking them out of the page's find. */
   content-visibility: auto;
   contain-intrinsic-size: auto 3.5rem;
@@ -7,25 +7,65 @@
 
 .ready-task-label {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-1);
   align-items: start;
   min-height: var(--touch);
-  padding: 0.4rem 0;
+  padding: var(--space-1) 0;
 }
 
+/*
+ * AC-011.4: a round mark of about 22 pixels, drawn inside a 44 pixel native checkbox, so the
+ * tap area is big and the mark is small. Ticked is a filled circle with a white tick.
+ */
 .ready-tick {
+  appearance: none;
+  position: relative;
   flex: none;
   width: var(--touch);
   height: var(--touch);
   min-width: var(--touch);
   margin: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ready-tick::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--tick-size);
+  height: var(--tick-size);
+  border: 2px solid var(--tick-line, var(--ink));
+  border-radius: 50%;
+  background: var(--tick-empty, transparent);
+  transform: translate(-50%, -50%);
+}
+
+.ready-tick:checked::before {
+  border-color: var(--tick-fill, var(--ink));
+  background: var(--tick-fill, var(--ink));
+}
+
+.ready-tick:checked::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 11px;
+  border: solid var(--tick-mark, var(--on-ink));
+  border-width: 0 2.5px 2.5px 0;
+  transform: translate(-50%, -62%) rotate(45deg);
 }
 
 .ready-words {
   display: inline-flex;
   align-items: center;
   min-height: calc(var(--touch) + 2px);
-  color: var(--ink);
+  color: var(--text);
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
 
@@ -35,8 +75,10 @@
   min-width: 0;
 }
 
+/* AC-011.4: small words on a place colour are ink, never grey. */
 .ready-project {
-  font-size: 0.9rem;
+  color: var(--text);
+  font-size: var(--text-s);
 }
 
 .ready-task-done .ready-words {
@@ -46,13 +88,13 @@
 .ready-tick-state {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: center;
-  padding: 0 0 0.5rem calc(var(--touch) + 0.5rem);
+  padding: 0 0 var(--space-2) calc(var(--touch) + var(--space-1));
 }
 
 .ready-not-saved {
-  color: #a3271c;
+  color: var(--text);
   font-weight: 700;
 }
 

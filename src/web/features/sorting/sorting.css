@@ -247,7 +247,8 @@
   width: 100%;
   height: 100%;
   min-width: var(--touch);
-  min-height: var(--touch);
+  /* One pixel over, as buttons do: Firefox can lay a 44-pixel box out a hair short. */
+  min-height: calc(var(--touch) + 1px);
   margin: 0;
   opacity: 0;
   cursor: pointer;

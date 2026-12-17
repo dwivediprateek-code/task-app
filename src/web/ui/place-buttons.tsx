@@ -60,7 +60,9 @@ export function PlaceButtons({
             <span className="place-name">{place.name}</span>
             {value === place.id ? (
               <span className="place-tick" aria-hidden="true">
-                ✓
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M6 12.5l4 4L18 8" />
+                </svg>
               </span>
             ) : null}
           </label>
