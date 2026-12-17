@@ -203,7 +203,9 @@ export function NewPassword({
             {messages.tryAgain}
           </Button>
           <p className="account-switch">
-            <Link to="/sign-in">Sign in</Link>
+            <Link className="button button-quiet" to="/sign-in">
+              Sign in
+            </Link>
           </p>
         </div>
       </main>
@@ -219,7 +221,9 @@ export function NewPassword({
             {messages.linkEnded}
           </p>
           <p className="account-switch">
-            <Link to="/sign-in">Sign in</Link>
+            <Link className="button button-quiet" to="/sign-in">
+              Sign in
+            </Link>
           </p>
         </div>
       </main>
@@ -261,7 +265,9 @@ export function NewPassword({
               {messages.tryAgain}
             </Button>
             <p className="account-switch">
-              <Link to="/sign-in">Sign in</Link>
+              <Link className="button button-quiet" to="/sign-in">
+                Sign in
+              </Link>
             </p>
           </div>
         ) : (

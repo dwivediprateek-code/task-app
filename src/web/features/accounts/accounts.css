@@ -1,15 +1,14 @@
 .account-form {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
   width: min(100% - 2rem, 26rem);
   margin: 0 auto;
-  padding: 2rem 0 3rem;
+  padding: var(--space-6) 0;
 }
 
 .account-form h1 {
   margin: 0;
-  font-size: clamp(1.75rem, 6vw, 2.25rem);
-  letter-spacing: -0.02em;
 }
 
 .account-form p {
@@ -17,18 +16,15 @@
 }
 
 .account-notice {
-  padding: 0.75rem;
-  border-left: 4px solid var(--ink);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
   background: var(--yellow);
+  color: var(--place-text);
   font-weight: 700;
 }
 
-.account-problem {
-  padding: 0.75rem;
-  border: 2px solid #a3271c;
-  border-radius: 6px;
-  color: #a3271c;
-  font-weight: 700;
+.account-form .account-problem {
+  margin: 0;
 }
 
 /* Firefox can render a 44px flex field fractionally short on the auth pages. */
@@ -37,20 +33,21 @@
 }
 
 .account-switch {
-  margin-top: 0.5rem;
+  margin-top: var(--space-2);
 }
 
 .account-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
-.account-switch a {
+/* AC-011.6: "New here? Create an account" is a link inside a sentence, so it keeps its underline. */
+.account-switch a:not(.button) {
   display: inline-flex;
   align-items: center;
   min-height: var(--touch);
-  color: var(--ink);
+  color: var(--text);
   font-weight: 700;
 }

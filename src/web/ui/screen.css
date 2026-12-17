@@ -6,7 +6,7 @@
   color: var(--text);
 }
 
-.app-main h1 {
+:is(.app-main, .auth, .waiting) h1 {
   margin: var(--space-1) 0 var(--space-3);
   font-size: var(--text-xl);
   font-weight: 800;
@@ -22,7 +22,7 @@
 }
 
 @media (min-width: 720px) {
-  .app-main h1 {
+  :is(.app-main, .auth, .waiting) h1 {
     margin: 0 0 var(--space-5);
     font-size: var(--text-xxl);
   }
@@ -54,7 +54,8 @@
     .list-row-problem,
     .more-problem,
     .projects-problem,
-    .reset-problem
+    .reset-problem,
+    .account-problem
   )
   p {
   margin: 0;
