@@ -7,13 +7,13 @@ Checked against T3 Code's `orchestrator_capabilities` on 2026-12-17, and tested 
 
 | Work | Steps | Provider instance | Model | Options |
 |---|---|---|---|---|
-| Think and judge | `spec-interview`, `sdd-foundation`, `spec-feature`, `sdd-plan`, the final verdict in `sdd-validate` for risky features | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
+| Think and judge | `spec-interview`, `sdd-foundation`, `spec-feature`, `sdd-plan`, the final verdict in `sdd-validate` (risky features, `commercial-mvp` gear) | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
 | Build, simple | `sdd-implement`, `sdd-quickfix`, non-risky `sdd-bugfix` | `opencode` | `opencode-go/deepseek-v4.1-flash` | `variant: low` |
 | Build, risky | `sdd-implement` for a risky feature (below), risky `sdd-bugfix`, `sdd-polish` | `claudeAgent_claude_personal` | `claude-sonnet-5-5` | `effort: high` |
-| Check | `sdd-validate` (read-only on product code; delegates fixes to Builder), and `sdd-replan` after it in the same thread | `antigravity` | `gemini-4-neon` | `thought_level: high` |
-| Independent review | `spec-review`, the plan review in `sdd-plan`, code + visual review inside `sdd-validate` (direct when `sdd-validate` runs on Neon; delegated to Neon if on backup) | `antigravity` | `gemini-4-neon` | `thought_level: high` |
+| Check | `sdd-validate` (read-only on product code; delegates fixes to Builder), and the merge in `sdd-replan` after it in the same thread | `antigravity` | `gemini-4-neon` | `thought_level: high` |
+| Independent review | `spec-review`, the plan review in `sdd-plan` (risky features), code + visual review inside `sdd-validate` (direct when `sdd-validate` runs on Neon; delegated to Neon if on backup) | `antigravity` | `gemini-4-neon` | `thought_level: high` |
 | Stuck | Diagnosis only, when `sdd-implement` is stuck (below) | `antigravity` | `gemini-4-neon` | `thought_level: xhigh` |
-| Chores | Helper tasks: status, what's next, unmerged branches, merging a branch that merges cleanly, updating the live copy | `antigravity` | `gemini-4-hydrogen` | `thought_level: medium` |
+| Chores | Helper tasks: the records step of `sdd-replan`, status, what's next, unmerged branches, merging a branch that merges cleanly, updating the live copy | `antigravity` | `gemini-4-hydrogen` | `thought_level: medium` |
 | Backup review | When Neon fails or is out of quota | `opencode` | `opencode-go/glm-5.3-flash` | `variant: high` |
 | Last-resort review | When both reviewers above fail | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
 
@@ -45,7 +45,7 @@ A feature is **risky** if its requirements or plan touch saving, retrying, synci
 - **One feature per build thread.** Never reuse a finished `sdd-implement` thread for the next feature.
 - If the reviewer fails, use the backup reviewer without asking, and say in the report which one did the review. The last-resort review is the same family as the spec writer, so its report says "not independent".
 - **Neon's reviews come first on Google quota.** Checks, diagnosis and chores share that quota. If Antigravity refuses for quota, move those to their backups and keep Neon for review.
-- **Features that touch sign-in, payments, personal data or deleting data are reviewed by both Neon and GLM-5.3-Flash, and wait for Neon.** A review without Neon is not enough to merge them.
+- **Features that change how sign-in, payments, personal data or deleting data behave always wait for Neon.** At the `commercial-mvp` gear GLM-5.3-Flash reviews them too. A change only to how those screens look doesn't count. A review without Neon is not enough to merge them.
 - If the builder fails the same check three times, or drifts from the plan, stop and recommend its backup.
 - **Hydrogen does chores only.** If a merge has conflicts, hand it to the Check model. Treat Hydrogen's reports as drafts: check anything it claims before acting on it.
 - If a step's thread lacks a tool the step needs (such as `delegate_task` for the review, or the preview tools), stop and say so. Don't carry on in a way the skill doesn't describe; rerun the step on its backup.

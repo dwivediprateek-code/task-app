@@ -4,6 +4,8 @@
 
 **Audience.** People who have tried several to-do apps and gave up. In version 1 that is one person, the owner.
 
+**Gear:** `commercial-mvp` (see [stages](../docs/sdd/stages.md)). Set on 2026-12-18 to keep the checks the product already had, because accounts are separate and it may be sold. `personal-mvp` would match version 1's single user and drop the second reviewer, the Opus verdict, screenshot tests and the 4-browser CI; that is the owner's call.
+
 **Stage.** An MVP that one real person will rely on every day. This sets the rigor:
 
 | Area | Level | Why |

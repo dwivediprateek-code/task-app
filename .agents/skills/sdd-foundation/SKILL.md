@@ -12,7 +12,7 @@ Do part A, stop for one approval, then do all of part B yourself. Work on a `cho
 
 Write these from the frozen spec. Leave out anything that doesn't apply.
 
-- `specs/mission.md`: purpose, audience, stage, definition of done for v1
+- `specs/mission.md`: purpose, audience, the gear (`Gear: prototype`, `personal-mvp` or `commercial-mvp`, from `docs/sdd/stages.md`, chosen with the data model and logged in the decision log), definition of done for v1
 - `specs/tech-stack.md`: each choice with why, what was rejected, and a pinned version you have checked exists
 - `specs/architecture.md`: system context, modules, dependency direction, where state lives, third-party boundaries, one Mermaid diagram
 - `specs/conventions.md`: naming, folder layout, and error, logging and testing patterns, each with a good and a bad example
@@ -30,7 +30,7 @@ Send the owner the stack, the roadmap, the one-way doors and everything you need
 
 ## B. Tooling, done by you
 
-Verify each tool's current setup in its own docs.
+Verify each tool's current setup in its own docs. Set up only what `docs/sdd/stages.md` turns on for the chosen gear, plus everything it marks as never dropped.
 
 1. Formatter, strict linter (including Biome `noExcessiveCognitiveComplexity` at 15 for new projects), a file size check (`node scripts/check-file-size.mjs --dir src --max 350`, tests excluded), strict type checking, test runner, architecture boundary check, secret scan and dependency audit.
 2. **Design System starter, live `/design` gallery & visual guardrails (before Feature 001):**
@@ -43,7 +43,7 @@ Verify each tool's current setup in its own docs.
 3. **Tiered browser & unit tests:**
    - Pin `TZ=UTC` inside the test runner scripts so local machine time zones never flake date tests.
    - Playwright runs **2 primary engines locally** (phone with touch + desktop with keyboard and mouse) with `retries: 1` (and logs flaky tests so they get fixed instead of throwing away a full run). Run the full 4-browser compatibility matrix when `PW_ALL_BROWSERS=1` or `CI=true`.
-4. `scripts/project-checks.sh` supports three tiers and exits non-zero on any failure (`scripts/check.sh` passes flags straight to it):
+4. `scripts/project-checks.sh` supports three tiers and exits non-zero on any failure (`scripts/check.sh` passes flags straight to it). Each step prints one line when it passes. When it fails, it prints the failing test names and the last 40 lines, and saves the full log in `test-results/check-logs/`, so agents never read a whole log. Use a quiet test reporter locally (Playwright `dot`):
    - `--fast` (~10s, pre-commit): format, lint, types, boundaries, secrets, token/word checks — no DB, browser or network.
    - `--feature <test-paths...>` (~30–60s, per-task in `sdd-implement`): `--fast` plus only the unit, server and browser test files listed.
    - default (full): everything, full Vitest + Playwright suite (2 engines locally, all 4 in CI) and dependency audit.
