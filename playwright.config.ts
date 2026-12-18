@@ -66,7 +66,8 @@ export default defineConfig({
   forbidOnly: true,
   // Retry transient load flakes instead of throwing away a whole suite; flakes are still reported.
   retries: process.env["CI"] ? 2 : 1,
-  reporter: [["list"]],
+  // Quiet locally so agent threads stay small; CI keeps the full list.
+  reporter: process.env["CI"] ? [["list"]] : [["dot"]],
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, scale: "css" } },
   snapshotPathTemplate: "{testDir}/look-baselines/{projectName}/{arg}{ext}",
   // A picture that isn't there is a failure. New ones are made on purpose, with --update-snapshots.

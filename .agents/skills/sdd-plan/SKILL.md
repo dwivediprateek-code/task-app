@@ -19,7 +19,7 @@ The builder may be a smaller model that never saw this chat, so the plan must st
    - where the implementer must stop and ask
 4. Create `validation.md` from its template, with empty results for every criterion and device.
 5. If planning shows the spec is wrong or incomplete, stop and fix the spec first.
-6. **Plan review.** Start the independent reviewer from `docs/sdd/models.md` with `delegate_task`, `role: "review"`. Give it `requirements.md`, `plan.md` and `specs/architecture.md` only. Ask, with section and line: does every criterion have a task and a test on every device, are data changes reversible, does anything contradict the architecture, and what is likely to go wrong. Ask it not to edit. Fix what holds up; in step 7, say in one line what the review changed.
+6. **Plan review, risky features only** (risky as defined in `docs/sdd/models.md`; never at the `prototype` gear). For a simple feature, skip to step 7. Start the independent reviewer from `docs/sdd/models.md` with `delegate_task`, `role: "review"`. Give it `requirements.md`, `plan.md` and `specs/architecture.md` only. Ask, with section and line: does every criterion have a task and a test on every device, are data changes reversible, does anything contradict the architecture, and what is likely to go wrong. Ask it not to edit. Fix what holds up; in step 7, say in one line what the review changed.
 7. Send the owner the approach in five lines, the risks, and any one-way door as a question in the format in `docs/sdd/recommendation-format.md`. Don't paste the task list. Link to it.
 8. When they agree, set `Status: Agreed` in `plan.md`, record one-way doors with `sdd-adr`, and commit the feature folder on the main branch.
 

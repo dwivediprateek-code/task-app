@@ -30,7 +30,7 @@ List the concrete changes (at most ~10 tight improvements) and get a quick `go` 
 
 1. Apply the fixes cleanly using shared `src/web/ui/` primitives and tokens (never raw colours, radii or font sizes).
 2. Run `bash scripts/check.sh` (including `check-tokens.mjs`, contrast checks, accessibility checks and visual snapshots).
-3. Have Neon score the updated phone + desktop screenshots (light and dark) against the **10-point Visual Craft Scorecard** in `docs/sdd/design-craft.md`.
+3. Have Neon score the updated phone + desktop screenshots (light and dark), as one contact sheet per device size from `node scripts/contact-sheet.mjs`, against the **10-point Visual Craft Scorecard** in `docs/sdd/design-craft.md`.
 
 ## 4. Hand over
 

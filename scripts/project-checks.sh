@@ -15,10 +15,16 @@ step() { # name command...
   "$@" >"$log" 2>&1 || status=$?
   if [ "$status" = 0 ]; then
     echo "  ok    $name"
+    rm -f "$log"
   else
-    echo "  FAIL  $name"; cat "$log"
+    # Keep agent threads small: failing test names and the last lines only, full log on disk.
+    local saved="test-results/check-logs/$(tr -c 'a-z0-9\n' '-' <<<"$name" | tr -s '-').log"
+    mkdir -p test-results/check-logs; mv "$log" "$saved"
+    echo "  FAIL  $name (full log: $saved)"
+    grep -E '^\s+[0-9]+\) |✘|FAIL ' "$saved" | head -20 || true
+    echo "  ---- last 40 lines ----"
+    tail -40 "$saved"
   fi
-  rm -f "$log"
   return "$status"
 }
 

@@ -11,7 +11,7 @@ Routine bookkeeping isn't a question for the owner. Do it, and report it in one 
 
 Compare what was built (`git diff` against the main branch) with `requirements.md` and `plan.md`. Then update:
 
-- `specs/traceability.md`: test paths and status. Fix orphans in both directions
+- `specs/traceability.md`: test paths and status, taken from the criteria table of `bash scripts/review-packet.sh`. Fix orphans in both directions
 - `specs/risks.md`: new debt, closed risks
 - `specs/glossary.md`: new terms, and any concept that now has two names
 - `specs/architecture.md`: only if a boundary moved
