@@ -8,7 +8,7 @@ description: Turn an approved feature spec into an implementation plan with smal
 The builder may be a smaller model that never saw this chat, so the plan must stand on its own.
 
 1. Read `specs/features/NNN-slug/requirements.md`. If it isn't Approved, or Open questions isn't empty, stop.
-2. Read `specs/architecture.md`, `specs/conventions.md`, `specs/tech-stack.md`, `docs/sdd/react-rules.md`, related ADRs, and the code the feature will touch.
+2. Read `specs/architecture.md`, `specs/conventions.md`, `specs/tech-stack.md`, `docs/sdd/react-rules.md`, the `specs/capabilities/` files named on the `Capabilities:` line, related ADRs, and the code the feature will touch.
 3. Write `plan.md` from `docs/sdd/templates/plan.md`:
    - the approach, and the alternatives you rejected with reasons
    - data and API changes, with migration and rollback steps
