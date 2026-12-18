@@ -74,7 +74,8 @@ Feature status: `Draft → Approved → Implementing → Validated → Done`. On
 
 - `specs/product/`: brief, frozen product spec, journeys, screens, data model, permissions
 - `specs/interview/`: coverage map, decision log, open questions. Read these to resume an interview
-- `specs/features/NNN-slug/`: one folder per feature
+- `specs/features/NNN-slug/`: one folder per feature, the history of what each one asked for
+- `specs/capabilities/`: one file per area of the product, describing how it behaves today. Read these for current behaviour; `sdd-replan` keeps them up to date
 - `specs/`: `mission.md`, `tech-stack.md`, `roadmap.md`, `architecture.md`, `conventions.md`, `glossary.md`, `risks.md`, `traceability.md`
 - `docs/sdd/`: tool-independent rules (`design-craft.md`, `ui-rules.md`, `react-rules.md`, `security-rules.md`, `models.md`) and `templates/` for each spec file. Leave out sections that don't apply, and split files past about 200 lines
 

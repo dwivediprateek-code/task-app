@@ -11,6 +11,7 @@ Routine bookkeeping isn't a question for the owner. Do it, and report it in one 
 
 Compare what was built (`git diff` against the main branch) with `requirements.md` and `plan.md`. Then update:
 
+- `specs/capabilities/<area>.md` for each area on the `Capabilities:` line (new area: start from `docs/sdd/templates/capability.md`): add a rule for each new criterion or add its id to the rule it extends; rewrite rules named under "Changes to existing behaviour" to describe the new behaviour and add the new id; delete ids under "Removes", and a rule left with none. Describe behaviour as built, in plain sentences. Set `Last changed by:`. `bash scripts/check.sh --fast` fails until every criterion of a Done feature is named
 - `specs/traceability.md`: test paths and status, taken from the criteria table of `bash scripts/review-packet.sh`. Fix orphans in both directions
 - `specs/risks.md`: new debt, closed risks
 - `specs/glossary.md`: new terms, and any concept that now has two names
