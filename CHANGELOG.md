@@ -4,6 +4,8 @@ What changed for the person using the app, newest first.
 
 ## Unreleased
 
+## 1.0.0 — 2026-12-17
+
 ### Small finishing touches
 
 - More no longer jumps up a line when its counts arrive.
