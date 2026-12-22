@@ -9,26 +9,26 @@ The owner decided on 2026-12-22: until 2027-01-03, use the Claude account (`clau
 
 | Work | Provider instance | Model | Options |
 |---|---|---|---|
-| Build, simple | `claudeAgent_claude_personal` | `claude-sonnet-5-5` | `effort: medium` |
+| Build, simple | `claudeAgent_claude_personal` | `claude-sonnet-5-6` | `effort: medium` |
 | Chores | `claudeAgent_claude_personal` | `claude-haiku-5-5` | `effort: medium` |
-| Backup review | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` (report says "not independent") |
-| Second reviewer for sensitive features (`commercial-mvp`) | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` (report says "not independent") |
+| Backup review | `claudeAgent_claude_personal` | `claude-opus-5-6` | `effort: high` (report says "not independent") |
+| Second reviewer for sensitive features (`commercial-mvp`) | `claudeAgent_claude_personal` | `claude-opus-5-6` | `effort: high` (report says "not independent") |
 
-Unchanged: Think and judge (Opus), Build, risky (Sonnet), and Check, Independent review and Stuck (Neon). Don't use DeepSeek, GLM or Hydrogen in this period. The other Claude account (`claudeAgent`) is turned off in T3 Code, so backups that name it use `claudeAgent_claude_personal` instead.
+Unchanged: Think and judge (Opus), Build, risky (Sonnet), and Check, Independent review and Stuck (Neon). Don't use DeepSeek, GLM or Hydrogen in this period. Opus and Sonnet moved from 5.5 to 5.6 on 2026-12-22 at the owner's request, untested here before the switch; if 5.6 misbehaves, fall back to the 5.5 model of the same name. The other Claude account (`claudeAgent`) is turned off in T3 Code, so backups that name it use `claudeAgent_claude_personal` instead.
 
 **The principle: Claude and DeepSeek write, Google checks.** A model is poor at spotting its own family's mistakes, so whoever writes the spec or the code doesn't review it. Neon, Google's strongest model, does every checking job. Hydrogen does the chores. Antigravity runs only Google's own models.
 
 | Work | Steps | Provider instance | Model | Options |
 |---|---|---|---|---|
-| Think and judge | `spec-interview`, `sdd-foundation`, `spec-feature`, `sdd-plan`, the final verdict in `sdd-validate` (risky features, `commercial-mvp` gear) | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
+| Think and judge | `spec-interview`, `sdd-foundation`, `spec-feature`, `sdd-plan`, the final verdict in `sdd-validate` (risky features, `commercial-mvp` gear) | `claudeAgent_claude_personal` | `claude-opus-5-6` | `effort: high` |
 | Build, simple | `sdd-implement`, `sdd-quickfix`, non-risky `sdd-bugfix` | `opencode` | `opencode-go/deepseek-v4.1-flash` | `variant: low` |
-| Build, risky | `sdd-implement` for a risky feature (below), risky `sdd-bugfix`, `sdd-polish` | `claudeAgent_claude_personal` | `claude-sonnet-5-5` | `effort: high` |
+| Build, risky | `sdd-implement` for a risky feature (below), risky `sdd-bugfix`, `sdd-polish` | `claudeAgent_claude_personal` | `claude-sonnet-5-6` | `effort: high` |
 | Check | `sdd-validate` (read-only on product code; delegates fixes to Builder), and the merge in `sdd-replan` after it in the same thread | `antigravity` | `gemini-4-neon` | `thought_level: high` |
 | Independent review | `spec-review`, the plan review in `sdd-plan` (risky features), code + visual review inside `sdd-validate` (direct when `sdd-validate` runs on Neon; delegated to Neon if on backup) | `antigravity` | `gemini-4-neon` | `thought_level: high` |
 | Stuck | Diagnosis only, when `sdd-implement` is stuck (below) | `antigravity` | `gemini-4-neon` | `thought_level: xhigh` |
 | Chores | Helper tasks: the records step of `sdd-replan`, status, what's next, unmerged branches, merging a branch that merges cleanly, updating the live copy | `antigravity` | `gemini-4-hydrogen` | `thought_level: medium` |
 | Backup review | When Neon fails or is out of quota | `opencode` | `opencode-go/glm-5.3-flash` | `variant: high` |
-| Last-resort review | When both reviewers above fail | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` |
+| Last-resort review | When both reviewers above fail | `claudeAgent_claude_personal` | `claude-opus-5-6` | `effort: high` |
 
 A feature is **risky** if its requirements or plan touch saving, retrying, syncing, offline use, two devices, sign-in, personal data, deleting data, **multi-step workflows / state machines**, or **cross-feature shared state**. If unsure, it is risky.
 
@@ -36,12 +36,12 @@ A feature is **risky** if its requirements or plan touch saving, retrying, synci
 
 | Work | Backup |
 |---|---|
-| Think and judge | `claude-opus-5-5` on `claudeAgent` (the other Claude account) |
+| Think and judge | `claude-opus-5-6` on `claudeAgent` (the other Claude account) |
 | Build, simple | Build, risky |
-| Build, risky | `claude-sonnet-5-5` on `claudeAgent` (the other Claude account), `effort: high` |
-| Check | `claude-sonnet-5-5` on `claudeAgent_claude_personal`, `effort: medium` |
-| Stuck | `claude-opus-5-5` on `claudeAgent_claude_personal`, `effort: max` |
-| Chores | `claude-sonnet-5-5` on `claudeAgent_claude_personal`, `effort: low` |
+| Build, risky | `claude-sonnet-5-6` on `claudeAgent` (the other Claude account), `effort: high` |
+| Check | `claude-sonnet-5-6` on `claudeAgent_claude_personal`, `effort: medium` |
+| Stuck | `claude-opus-5-6` on `claudeAgent_claude_personal`, `effort: max` |
+| Chores | `claude-sonnet-5-6` on `claudeAgent_claude_personal`, `effort: low` |
 | Review | Backup review, then last-resort review (table above) |
 
 ## Rules
