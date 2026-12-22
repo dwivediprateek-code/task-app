@@ -3,6 +3,19 @@
 Which model does each step. `next` and the skills read this table. Change it here, not in the skills.
 Checked against T3 Code's `orchestrator_capabilities` on 2026-12-17, and tested on this project's own code that day (see "How these were chosen").
 
+## Until 2027-01-03: Claude first
+
+The owner decided on 2026-12-22: until 2027-01-03, use the Claude account (`claudeAgent_claude_personal`) for all writing and chores. Gemini stays only as the independent reviewer. These rows win over the table below. From 2027-01-03 on, ignore this section and use the table below again.
+
+| Work | Provider instance | Model | Options |
+|---|---|---|---|
+| Build, simple | `claudeAgent_claude_personal` | `claude-sonnet-5-5` | `effort: medium` |
+| Chores | `claudeAgent_claude_personal` | `claude-haiku-5-5` | `effort: medium` |
+| Backup review | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` (report says "not independent") |
+| Second reviewer for sensitive features (`commercial-mvp`) | `claudeAgent_claude_personal` | `claude-opus-5-5` | `effort: high` (report says "not independent") |
+
+Unchanged: Think and judge (Opus), Build, risky (Sonnet), and Check, Independent review and Stuck (Neon). Don't use DeepSeek, GLM or Hydrogen in this period. The other Claude account (`claudeAgent`) is turned off in T3 Code, so backups that name it use `claudeAgent_claude_personal` instead.
+
 **The principle: Claude and DeepSeek write, Google checks.** A model is poor at spotting its own family's mistakes, so whoever writes the spec or the code doesn't review it. Neon, Google's strongest model, does every checking job. Hydrogen does the chores. Antigravity runs only Google's own models.
 
 | Work | Steps | Provider instance | Model | Options |
