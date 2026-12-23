@@ -1,7 +1,7 @@
 # Models
 
 Which model does each step. `next` and the skills read this table. Change it here, not in the skills.
-Checked against T3 Code's `orchestrator_capabilities` on 2026-12-17, and tested on this project's own code that day (see "How these were chosen").
+Checked against T3 Code's `orchestrator_capabilities` on 2026-12-17, and tested on the task app's code that day. The kit owns this file and `sdd-sync.sh` copies it into every project; a project's own exceptions go in `docs/sdd/models-local.md`, with the same columns as the table below (Work, Provider instance, Model, Options) (see "How these were chosen").
 
 ## Until 2027-01-03: Claude first
 
@@ -15,6 +15,8 @@ The owner decided on 2026-12-22: until 2027-01-03, use the Claude account (`clau
 | Second reviewer for sensitive features (`commercial-mvp`) | `claudeAgent_claude_personal` | `claude-opus-5-6` | `effort: high` (report says "not independent") |
 
 Unchanged: Think and judge (Opus), Build, risky (Sonnet), and Check, Independent review and Stuck (Neon). Don't use DeepSeek, GLM or Hydrogen in this period. Opus and Sonnet moved from 5.5 to 5.6 on 2026-12-22 at the owner's request, untested here before the switch; if 5.6 misbehaves, fall back to the 5.5 model of the same name. The other Claude account (`claudeAgent`) is turned off in T3 Code, so backups that name it use `claudeAgent_claude_personal` instead.
+
+## Default models
 
 **The principle: Claude and DeepSeek write, Google checks.** A model is poor at spotting its own family's mistakes, so whoever writes the spec or the code doesn't review it. Neon, Google's strongest model, does every checking job. Hydrogen does the chores. Antigravity runs only Google's own models.
 
@@ -46,6 +48,7 @@ A feature is **risky** if its requirements or plan touch saving, retrying, synci
 
 ## Rules
 
+- **Look the model up when you start a thread.** Before every `t3_thread_launch` and `delegate_task`, run `node scripts/model-for.mjs "<Work>"` (such as `"Build, simple"`) and pass what it prints as `{instanceId, model, options}`. It applies an "Until" section that hasn't ended and `models-local.md`. Never take a model from memory, from an older brief or from the thread you are in, and name the Work row in the brief. A backup comes from the Backups table below.
 - **Antigravity runs Google models only:** Neon and Hydrogen. Never run Claude, GPT or any other company's model through it. The owner decided this on 2026-12-17.
 - **Never use** Grok (anywhere, including inside OpenCode), Claude Fable, Kimi K3.1 Pro, Gemini 4 Carbon, the Orchestrator models (Neon, Carbon or Argon), Gemini 4 Argon through OpenCode, or OpenCode's free and experimental models. Why:
   - The owner ruled out Grok, Fable and Kimi.
