@@ -1,0 +1,18 @@
+{
+  "src/web/data/saved-copies.test.ts": 1,
+  "src/web/data/unsaved-thoughts.test.ts": 3,
+  "tests/browser/done.spec.ts": 1,
+  "tests/browser/offline-accounts.spec.ts": 1,
+  "tests/browser/offline-copies.spec.ts": 1,
+  "tests/browser/offline-tabs.spec.ts": 1,
+  "tests/browser/offline-update-worker.spec.ts": 1,
+  "tests/browser/places-settings.spec.ts": 3,
+  "tests/browser/project-dates.spec.ts": 1,
+  "tests/browser/projects.spec.ts": 1,
+  "tests/browser/reset-trouble.spec.ts": 3,
+  "tests/browser/setup.ts": 1,
+  "tests/browser/shortcuts.spec.ts": 1,
+  "tests/browser/sorting.spec.ts": 2,
+  "tests/server/take-turn.test.ts": 2,
+  "tests/test-database.ts": 1
+}
