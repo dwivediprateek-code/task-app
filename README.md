@@ -229,3 +229,9 @@ bash scripts/dev.sh --built
 | [specs/tech-stack.md](specs/tech-stack.md) | Dependency choices, versions, and rationale |
 | [specs/roadmap.md](specs/roadmap.md) | Completed v1 phases and future Phase 3 scope |
 | [docs/adr/](docs/adr/) | Architecture Decision Records (`0001`–`0010`) |
+
+---
+
+## License
+
+MIT, see [LICENSE](LICENSE).
