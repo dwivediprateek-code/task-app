@@ -173,6 +173,8 @@ test("AC-005.8 restoring from Trash says it is coming back", async ({ page, use 
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
 
   await use(page.getByRole("button", { name: "Move to Trash" }));
+  // Restore can first draw disabled while the move settles, and a key press then is lost.
+  await expect(page.getByRole("button", { name: "Restore" })).toBeEnabled();
   await use(page.getByRole("button", { name: "Restore" }));
   await expect(
     page.getByText(`It's in Coming back until ${shortDay(bringBack, today)}.`),

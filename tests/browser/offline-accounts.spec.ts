@@ -36,6 +36,25 @@ async function storeCount(
   );
 }
 
+async function hasSavedAccount(page: import("@playwright/test").Page): Promise<boolean> {
+  return page.evaluate(
+    () =>
+      new Promise<boolean>((resolve, reject) => {
+        const request = indexedDB.open("taskapp");
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const database = request.result;
+          const count = database.transaction("meta").objectStore("meta").count("account");
+          count.onsuccess = () => {
+            resolve(count.result > 0);
+            database.close();
+          };
+          count.onerror = () => reject(count.error);
+        };
+      }),
+  );
+}
+
 async function signUpElsewhere(
   browser: import("@playwright/test").Browser,
   baseURL: string | undefined,
@@ -307,6 +326,10 @@ test("AC-010.5 offline, the sign-in form says it is offline, cannot send, and be
   await page.goto("/sign-in");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await expect(page.getByText("1 thought is waiting.", { exact: false })).toBeVisible();
+  // AC-010.7: asked once, not waited for. Sign-in only shows once the device is clear, so closing
+  // or leaving the page now leaves nothing for an offline reopen to show.
+  expect(await storeCount(page, "copies")).toBe(0);
+  expect(await hasSavedAccount(page)).toBe(false);
   let sessionGets = 0;
   page.on("request", (request) => {
     if (request.method() === "GET" && new URL(request.url()).pathname === "/api/session") {
