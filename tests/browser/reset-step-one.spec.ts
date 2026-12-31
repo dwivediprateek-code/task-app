@@ -115,8 +115,16 @@ test("AC-006.3 a thought still waiting to save stops the step clearing, and says
 }) => {
   await signUpByHand(page);
   await page.getByLabel("Catch a thought").fill("A loose end");
+  // The thought shows before it's sent, and the reset needs the server to have it.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/tasks" &&
+      response.ok(),
+  );
   await page.getByLabel("Catch a thought").press("Enter");
   await expect(page.getByText("A loose end")).toBeVisible();
+  await saved;
   await startResetByRequest(page);
 
   // The thought's save is cut off, so it stays on this device.

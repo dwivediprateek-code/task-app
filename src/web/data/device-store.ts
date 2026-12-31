@@ -1,60 +1,18 @@
 import { type IDBPDatabase, openDB } from "idb";
 import { useSyncExternalStore } from "react";
 
-/** One unsent thought as the device keeps it, before the server has it (AC-010.1). */
-export type StoredThought = {
-  id: string;
-  account: string;
-  words: string;
-  note: string;
-  status: "waiting" | "refused";
-  addedAt: number;
-  /** Older first: addedAt, then id to break ties. */
-  order: number;
-};
+import {
+  compareThoughtOrder,
+  copyKey,
+  type DeviceStore,
+  isMetaFor,
+  type StoredCopy,
+  type StoredThought,
+  savedMeta,
+} from "./device-records.ts";
 
-/** One saved answer for a screen, labelled with its account (AC-010.6, AC-010.7). */
-export type StoredCopy = {
-  account: string;
-  /** The query key as JSON. */
-  key: string;
-  data: unknown;
-  loadedAt: number;
-  usedAt: number;
-};
-
-export type StoredAccount = { id: string; email: string; timeZone: string };
-
-/**
- * The one door to the browser's own database. Everything is plain async functions, so the queue
- * and saved copies can be tested with the memory store and only this file touches IndexedDB.
- */
-export type DeviceStore = {
-  allThoughts: () => Promise<StoredThought[]>;
-  putThought: (thought: StoredThought) => Promise<void>;
-  deleteThought: (id: string) => Promise<void>;
-  deleteThoughts: (ids: readonly string[]) => Promise<void>;
-  clearThoughts: () => Promise<void>;
-  deleteThoughtsFor: (account: string) => Promise<void>;
-  deleteThoughtsNotFor: (account: string) => Promise<void>;
-  allCopies: () => Promise<StoredCopy[]>;
-  putCopy: (copy: StoredCopy) => Promise<void>;
-  deleteCopy: (account: string, key: string) => Promise<void>;
-  clearCopies: () => Promise<void>;
-  getMeta: (name: string) => Promise<unknown>;
-  setMeta: (name: string, value: unknown) => Promise<void>;
-  deleteMeta: (name: string) => Promise<void>;
-  clearAll: () => Promise<void>;
-};
-
-/** AC-010.2: oldest first, with the ID breaking a tie inside one millisecond. */
-export function compareThoughtOrder(a: StoredThought, b: StoredThought): number {
-  return a.order - b.order || a.id.localeCompare(b.id);
-}
-
-function copyKey(account: string, key: string): string {
-  return `${account}\u0000${key}`;
-}
+export type { DeviceStore, StoredAccount, StoredCopy, StoredThought } from "./device-records.ts";
+export { compareThoughtOrder } from "./device-records.ts";
 
 /** AC-010.8: when storage can't be opened or written, the app keeps running from memory. */
 export function createMemoryStore(): DeviceStore {
@@ -99,6 +57,11 @@ export function createMemoryStore(): DeviceStore {
     },
     async clearCopies() {
       copies.clear();
+    },
+    async clearSaved(keep) {
+      for (const [id, copy] of copies) if (copy.account !== keep) copies.delete(id);
+      if (isMetaFor(meta.get("account"), keep)) return;
+      for (const name of savedMeta) meta.delete(name);
     },
     async getMeta(name) {
       return meta.get(name);
@@ -194,6 +157,21 @@ export async function openIdbStore(): Promise<DeviceStore> {
     },
     async clearCopies() {
       await database.clear("copies");
+    },
+    async clearSaved(keep) {
+      const tx = database.transaction(["copies", "meta"], "readwrite");
+      const copies = tx.objectStore("copies");
+      const meta = tx.objectStore("meta");
+      if (keep === null) await copies.clear();
+      else {
+        for (const key of await copies.getAllKeys()) {
+          if (key[0] !== keep) await copies.delete(key);
+        }
+      }
+      if (!isMetaFor(await meta.get("account"), keep)) {
+        for (const name of savedMeta) await meta.delete(name);
+      }
+      await tx.done;
     },
     async getMeta(name) {
       return database.get("meta", name);
@@ -328,6 +306,7 @@ export function createResilientDeviceStore(
     putCopy: (copy) => runCopyWrite((inner) => inner.putCopy(copy)),
     deleteCopy: (account, key) => run((inner) => inner.deleteCopy(account, key)),
     clearCopies: () => run((inner) => inner.clearCopies()),
+    clearSaved: (keep) => run((inner) => inner.clearSaved(keep)),
     getMeta: (name) => run((inner) => inner.getMeta(name)),
     setMeta: (name, value) => run((inner) => inner.setMeta(name, value)),
     deleteMeta: (name) => run((inner) => inner.deleteMeta(name)),
