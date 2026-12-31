@@ -1,3 +1,5 @@
+import { isString, keptKeyOf, recentCopyLimit } from "./kept-keys.ts";
+
 /**
  * The records the device keeps and the helpers both stores share (memory and IndexedDB).
  * Split out of device-store.ts so each file stays reviewable.
@@ -26,9 +28,15 @@ export type StoredCopy = {
 
 export type StoredAccount = { id: string; email: string; timeZone: string };
 
+export function isStoredAccount(value: unknown): value is StoredAccount {
+  if (typeof value !== "object" || value === null) return false;
+  const account = value as Record<string, unknown>;
+  return isString(account["id"]) && isString(account["email"]) && isString(account["timeZone"]);
+}
+
 /**
  * The one door to the browser's own database. Everything is plain async functions, so the queue
- * and saved copies can be tested with the memory store and only this file touches IndexedDB.
+ * and saved copies can be tested with the memory store and only device-store.ts touches IndexedDB.
  */
 export type DeviceStore = {
   allThoughts: () => Promise<StoredThought[]>;
@@ -66,4 +74,19 @@ export function isMetaFor(account: unknown, keep: string | null): boolean {
 
 export function copyKey(account: string, key: string): string {
   return `${account}\u0000${key}`;
+}
+
+/** An account's recent-page copies past the newest 50, least recently used first (AC-010.7). */
+export function oldRecentCopies(copies: StoredCopy[], account: string): StoredCopy[] {
+  const recent = copies
+    .filter((copy) => {
+      if (copy.account !== account) return false;
+      try {
+        return keptKeyOf(JSON.parse(copy.key) as unknown[])?.kind === "recent";
+      } catch {
+        return false;
+      }
+    })
+    .sort((a, b) => a.usedAt - b.usedAt || a.key.localeCompare(b.key));
+  return recent.slice(0, Math.max(0, recent.length - recentCopyLimit));
 }

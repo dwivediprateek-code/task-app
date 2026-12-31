@@ -47,3 +47,12 @@ export function subscribeToday(listener: () => void): () => void {
 export function useToday(): string {
   return useSyncExternalStore(subscribeToday, todayNow, todayNow);
 }
+
+/** The device's own time zone, kept with a saved account until the server says (AC-010.6). */
+export function deviceTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
+  } catch {
+    return "UTC";
+  }
+}

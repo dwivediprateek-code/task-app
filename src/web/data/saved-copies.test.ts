@@ -854,4 +854,106 @@ describe("AC-010.7 races around the end of a session", () => {
       h.saved.stop();
     });
   }
+  test("a session write cut short by a switch in another tab never writes over the new account", async () => {
+    const memory = createMemoryStore();
+    const paused = pausable(memory);
+    const hub = createCopiesHub();
+    const one = await signedInAsA({ store: memory, channel: hub.connect() });
+    const two = await signedInAsA({ store: paused.store, channel: hub.connect() });
+    const put = paused.pauseNextPut();
+    two.client.setQueryData(["session"], { ...a }, { updatedAt: 10 });
+    await put.started;
+    one.setPage(b);
+    one.client.setQueryData(["session"], b, { updatedAt: 20 });
+    await settle(one);
+    put.release();
+    await settle(one, two);
+    expect((await memory.allCopies()).map((copy) => copy.account)).toEqual(["b"]);
+    expect(await memory.getMeta("account")).toMatchObject({ id: "b" });
+    expect(two.saved.accountNow()).toBeNull();
+    one.saved.stop();
+    two.saved.stop();
+  });
+
+  test("a tab told the browser now has another account saves nothing more of its own", async () => {
+    const h = await signedInAsA();
+    h.client.setQueryData(["session"], b, { updatedAt: 20 });
+    h.setNow(baseNow + 4000);
+    h.client.setQueryData(ready("a"), [{ id: "secret" }], { updatedAt: 30 });
+    await settle(h);
+    expect((await h.store.allCopies()).filter((copy) => copy.account === "a")).toEqual([]);
+    expect(await h.store.getMeta("account")).toBeUndefined();
+    h.saved.stop();
+  });
+
+  test("a slow load that the session's end overtakes shows and saves nothing", async () => {
+    const memory = createMemoryStore();
+    await memory.putCopy({
+      account: "a",
+      key: JSON.stringify(ready("a")),
+      data: [{ id: "old" }],
+      loadedAt: 20,
+      usedAt: 20,
+    });
+    await memory.setMeta("account", { ...a, timeZone: "UTC" });
+    await memory.setMeta("newestCopy", baseNow);
+    const reading = deferred();
+    const started = deferred();
+    let first = true;
+    const store: DeviceStore = {
+      ...memory,
+      async allCopies() {
+        if (first) {
+          first = false;
+          started.resolve();
+          await reading.promise;
+        }
+        return memory.allCopies();
+      },
+    };
+    const h = setup({ store });
+    const loading = h.saved.load();
+    await started.promise;
+    // The 300 ms wait gave up: listening starts, and the server says the session ended.
+    h.saved.start();
+    const ending = h.saved.ended();
+    reading.resolve();
+    expect(await loading).toBeNull();
+    await ending;
+    await settle(h);
+    expect(h.client.getQueryData(["session"])).toBeUndefined();
+    expect(h.client.getQueryData(ready("a"))).toBeUndefined();
+    await expectNothingSaved(memory);
+    h.saved.stop();
+  });
+
+  test("a sign-out clear that a new sign-in overtakes never tells the other tabs nobody is signed in", async () => {
+    const memory = createMemoryStore();
+    const paused = pausable(memory);
+    const hub = createCopiesHub();
+    const posts: Array<string | null> = [];
+    const channel = hub.connect();
+    const told: CopiesChannel = {
+      post(account) {
+        posts.push(account);
+        channel.post(account);
+      },
+      listen: (listener) => channel.listen(listener),
+    };
+    const one = await signedInAsA({ store: paused.store, channel: told });
+    const two = await signedInAsA({ store: memory, channel: hub.connect() });
+    const put = paused.pauseNextPut();
+    one.client.setQueryData(ready("a"), [{ id: "slow" }], { updatedAt: 10 });
+    await put.started;
+    const clearing = one.saved.clear();
+    one.setPage(b);
+    one.client.setQueryData(["session"], b, { updatedAt: 30 });
+    put.release();
+    await clearing;
+    await settle(one, two);
+    expect(posts.at(-1)).toBe("b");
+    expect((await memory.allCopies()).map((copy) => copy.account)).toEqual(["b"]);
+    one.saved.stop();
+    two.saved.stop();
+  });
 });

@@ -79,6 +79,34 @@ describe("the memory device store behaves like the browser's database", () => {
     expect(await store.allThoughts()).toEqual([]);
     expect(await store.allCopies()).toEqual([]);
   });
+
+  test("clearing saved copies keeps one account's copies and meta, and every thought", async () => {
+    const store = createMemoryStore();
+    const copy = (account: string) => ({
+      account,
+      key: '["session"]',
+      data: null,
+      loadedAt: 1,
+      usedAt: 1,
+    });
+    await store.putCopy(copy("account-a"));
+    await store.putCopy(copy("account-b"));
+    await store.putThought(thought("waiting", 1));
+    await store.setMeta("account", { id: "account-b", email: "b@example.com", timeZone: "UTC" });
+    await store.setMeta("today", "2026-12-16");
+    await store.clearSaved("account-b");
+    expect((await store.allCopies()).map((each) => each.account)).toEqual(["account-b"]);
+    expect(await store.getMeta("account")).toMatchObject({ id: "account-b" });
+    expect(await store.getMeta("today")).toBe("2026-12-16");
+    await store.clearSaved("account-a");
+    expect(await store.allCopies()).toEqual([]);
+    expect(await store.getMeta("account")).toBeUndefined();
+    expect(await store.getMeta("today")).toBeUndefined();
+    expect((await store.allThoughts()).map((each) => each.id)).toEqual(["waiting"]);
+    await store.putCopy(copy("account-a"));
+    await store.clearSaved(null);
+    expect(await store.allCopies()).toEqual([]);
+  });
 });
 
 describe("AC-010.8 when the browser's storage fails", () => {

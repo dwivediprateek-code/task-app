@@ -3,16 +3,23 @@ import { browserCopiesChannel, type CopiesChannel } from "./copies-channel.ts";
 import {
   type DeviceStore,
   deviceStore,
+  isStoredAccount,
+  oldRecentCopies,
   type StoredAccount,
-  type StoredCopy,
 } from "./device-store.ts";
-import { copyAgeLimitMs, isString, keptKeyOf, recentCopyLimit } from "./kept-keys.ts";
+import { copyAgeLimitMs, isString, keptKeyOf } from "./kept-keys.ts";
 import { queryClient } from "./query-client.ts";
 import { type Account, pageAccountNow, restorePageAccount, whenSessionEnds } from "./session.ts";
-import { setToday, todayNow } from "./today.ts";
+import { deviceTimeZone, setToday, todayNow } from "./today.ts";
 
 export type { CopiesChannel } from "./copies-channel.ts";
-export { keptKeyOf, keptKeys } from "./kept-keys.ts";
+export {
+  copyAgeLimitMs,
+  type KeptKind,
+  keptKeyOf,
+  keptKeys,
+  recentCopyLimit,
+} from "./kept-keys.ts";
 
 /**
  * AC-010.6 and AC-010.7 (D-114): the data behind the main screens, kept in the browser's own
@@ -32,20 +39,6 @@ export type SavedCopiesOptions = {
   /** Other tabs hear a sign-out, an ended session or a new account, so none writes the old one back. */
   channel?: CopiesChannel | undefined;
 };
-
-function isStoredAccount(value: unknown): value is StoredAccount {
-  if (typeof value !== "object" || value === null) return false;
-  const account = value as Record<string, unknown>;
-  return isString(account["id"]) && isString(account["email"]) && isString(account["timeZone"]);
-}
-
-function deviceTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC";
-  } catch {
-    return "UTC";
-  }
-}
 
 export function createSavedCopies({
   store,
@@ -123,6 +116,11 @@ export function createSavedCopies({
     }
   }
 
+  /** After a clear, unless somebody signed in while it ran: that sign-in was already told. */
+  function tellSignedOut(tell: boolean): void {
+    if (tell && lastSession === null) channel?.post(null);
+  }
+
   /** True once per change of account, so a signed-out page's minute checks say nothing. */
   function isNewSession(account: string | null): boolean {
     if (lastSession === account) return false;
@@ -130,26 +128,15 @@ export function createSavedCopies({
     return true;
   }
 
-  function pruneRecent(copies: StoredCopy[], account: string): StoredCopy[] {
-    const recent = copies
-      .filter((copy) => {
-        if (copy.account !== account) return false;
-        try {
-          return keptKeyOf(JSON.parse(copy.key) as unknown[])?.kind === "recent";
-        } catch {
-          return false;
-        }
-      })
-      .sort((a, b) => a.usedAt - b.usedAt || a.key.localeCompare(b.key));
-    return recent.slice(0, Math.max(0, recent.length - recentCopyLimit));
-  }
-
   async function writeCopy(
     queryKey: readonly unknown[],
     data: unknown,
     dataUpdatedAt: number,
     writtenAt: number,
+    token: number,
   ): Promise<void> {
+    // A sign-out, end or switch meanwhile cancels the rest, so the old account never comes back.
+    const cancelled = () => token !== generation;
     const kept = keptKeyOf(queryKey);
     if (!kept) return;
     const serialized = JSON.stringify(queryKey);
@@ -164,6 +151,7 @@ export function createSavedCopies({
       if (page && page.id !== account.id) return;
       // Another tab may have left an account's copies here that this one never loaded.
       if (savedAccountId !== account.id) await store.clearSaved(account.id);
+      if (cancelled()) return;
       savedAccountId = account.id;
       const zone = savedAccount?.id === account.id ? savedAccount.timeZone : localZone();
       savedAccount = { id: account.id, email: account.email, timeZone: zone };
@@ -174,9 +162,12 @@ export function createSavedCopies({
         loadedAt: dataUpdatedAt,
         usedAt: writtenAt,
       });
-      await store.setMeta("account", savedAccount);
-      await store.setMeta("today", today());
-      await store.setMeta("newestCopy", writtenAt);
+      if (cancelled()) return;
+      await Promise.all([
+        store.setMeta("account", savedAccount),
+        store.setMeta("today", today()),
+        store.setMeta("newestCopy", writtenAt),
+      ]);
       return;
     }
 
@@ -188,9 +179,11 @@ export function createSavedCopies({
     if (savedAccountId !== null && savedAccountId !== account) return;
     if (savedAccountId === null) {
       await store.clearSaved(account);
+      if (cancelled()) return;
       savedAccountId = account;
       savedAccount = { id: account, email: page.email, timeZone: localZone() };
       await store.setMeta("account", savedAccount);
+      if (cancelled()) return;
     }
 
     await store.putCopy({
@@ -200,14 +193,15 @@ export function createSavedCopies({
       loadedAt: dataUpdatedAt,
       usedAt: writtenAt,
     });
-    await store.setMeta("today", today());
-    await store.setMeta("newestCopy", writtenAt);
+    if (cancelled()) return;
+    await Promise.all([store.setMeta("today", today()), store.setMeta("newestCopy", writtenAt)]);
 
     // Keep the account's time zone with the saved account, for the offline "As of" line.
     if (queryKey[0] === "settings") {
       const zone = (data as { timeZone?: unknown } | undefined)?.timeZone;
       if (isString(zone)) {
         const storedAccount = await store.getMeta("account");
+        if (cancelled()) return;
         const base = savedAccount ?? (isStoredAccount(storedAccount) ? storedAccount : null);
         if (base && base.id === account) {
           savedAccount = { ...base, timeZone: zone };
@@ -216,8 +210,8 @@ export function createSavedCopies({
       }
     }
 
-    if (kept.kind === "recent") {
-      const remove = pruneRecent(await store.allCopies(), account);
+    if (kept.kind === "recent" && !cancelled()) {
+      const remove = oldRecentCopies(await store.allCopies(), account);
       for (const copy of remove) await store.deleteCopy(copy.account, copy.key);
     }
   }
@@ -246,7 +240,7 @@ export function createSavedCopies({
       const writtenAt = timestamp;
       void serial(async () => {
         if (token !== generation) return;
-        await writeCopy(queryKey, data, dataUpdatedAt, writtenAt);
+        await writeCopy(queryKey, data, dataUpdatedAt, writtenAt, token);
       }).catch(() => undefined);
       return;
     }
@@ -261,7 +255,7 @@ export function createSavedCopies({
         const token = generation;
         void serial(async () => {
           if (token !== generation) return;
-          await writeCopy(queryKey, query.state.data, query.state.dataUpdatedAt, writtenAt);
+          await writeCopy(queryKey, query.state.data, query.state.dataUpdatedAt, writtenAt, token);
         }).catch(() => undefined);
       },
       1000 - (timestamp - last),
@@ -302,29 +296,32 @@ export function createSavedCopies({
       const live = answered.data;
       if (!live || live.id !== account.id) {
         dropWrites();
-        await store.clearSaved(null);
+        await store.clearSaved(live?.id ?? null);
         return null;
       }
     }
 
     // Copies for another account never load (AC-010.7).
-    const mine = copies.filter((copy) => copy.account === account.id);
-    let newestLoadedAt = 0;
-    for (const copy of mine) {
-      let key: unknown[];
+    const mine: Array<{ key: unknown[]; copy: (typeof copies)[number] }> = [];
+    for (const copy of copies.filter((each) => each.account === account.id)) {
+      let key: unknown;
       try {
-        key = JSON.parse(copy.key) as unknown[];
+        key = JSON.parse(copy.key);
       } catch {
         continue;
       }
-      if (!Array.isArray(key) || !keptKeyOf(key)) {
-        await store.deleteCopy(copy.account, copy.key);
-        continue;
-      }
+      if (Array.isArray(key) && keptKeyOf(key)) mine.push({ key, copy });
+      else await store.deleteCopy(copy.account, copy.key);
+    }
+    // Overtaken by a session that ended or moved while loading slowly: nothing shows (AC-010.7).
+    if (held) return null;
+    let newestLoadedAt = 0;
+    for (const { key, copy } of mine) {
       // A fresher answer that arrived during a slow load is never replaced by an older copy.
       if ((client.getQueryState(key)?.dataUpdatedAt ?? 0) > 0) continue;
-      client.setQueryData(key, copy.data, { updatedAt: copy.loadedAt });
+      // Stamped first: setting the data tells the listener at once, which must know it's a copy.
       loadedStamps.set(JSON.stringify(key), copy.loadedAt);
+      client.setQueryData(key, copy.data, { updatedAt: copy.loadedAt });
       newestLoadedAt = Math.max(newestLoadedAt, copy.loadedAt);
     }
 
@@ -336,9 +333,9 @@ export function createSavedCopies({
     const session = client.getQueryData<Account | null>(["session"]);
     if (!session || session.id !== account.id) {
       const updatedAt = newestLoadedAt || newest;
-      client.setQueryData(["session"], { id: account.id, email: account.email }, { updatedAt });
       // Made here, so it must never pass for the server naming this account.
       loadedStamps.set('["session"]', updatedAt);
+      client.setQueryData(["session"], { id: account.id, email: account.email }, { updatedAt });
     }
     return account;
   }
@@ -360,16 +357,19 @@ export function createSavedCopies({
         removeSavedQueries();
         const tell = isNewSession(null);
         void clearStore()
-          .then(() => {
-            if (tell) channel?.post(null);
-          })
+          .then(() => tellSignedOut(tell))
           .catch(() => undefined);
         return;
       }
       if (loadedStamps.get(noted) === dataUpdatedAt) return;
       if (!account || !isString(account.id)) return;
       const page = pageAccount();
-      if (page && page.id !== account.id) return;
+      if (page && page.id !== account.id) {
+        // A tab still on another account saves nothing more; only the browser's account keeps any.
+        endAccount();
+        void clearStore(account.id).catch(() => undefined);
+        return;
+      }
       // Released here and not by the write below, which a clear can cancel.
       held = false;
       if (savedAccountId !== null && savedAccountId !== account.id) {
@@ -430,7 +430,7 @@ export function createSavedCopies({
       void client.cancelQueries(sessionFilter);
       await clearStore();
       if (held) removeSavedQueries();
-      channel?.post(null);
+      tellSignedOut(true);
     },
     /**
      * AC-010.7: the server says the session ended. Resolves once the device is clear. The screens'
@@ -441,7 +441,7 @@ export function createSavedCopies({
       const tell = isNewSession(null);
       // A device that can't be cleared must still be able to reach sign-in.
       await clearStore().catch(() => undefined);
-      if (tell) channel?.post(null);
+      tellSignedOut(tell);
     },
     /** The saved account loaded at start or written since, for the offline screens. */
     accountNow: (): StoredAccount | null => savedAccount,

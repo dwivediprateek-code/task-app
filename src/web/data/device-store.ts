@@ -12,7 +12,7 @@ import {
 } from "./device-records.ts";
 
 export type { DeviceStore, StoredAccount, StoredCopy, StoredThought } from "./device-records.ts";
-export { compareThoughtOrder } from "./device-records.ts";
+export { compareThoughtOrder, isStoredAccount, oldRecentCopies } from "./device-records.ts";
 
 /** AC-010.8: when storage can't be opened or written, the app keeps running from memory. */
 export function createMemoryStore(): DeviceStore {
